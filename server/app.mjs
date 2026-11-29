@@ -7,29 +7,129 @@
 // token), `staffFor` (the caller's verified Directory identity, resolved with
 // the caller's own token; an optional `?unit=` selects among verified units),
 // `packProjection` (the public presentation of the installed pack), `core`
-// (the delegated-user transport to DX-OS, server/core-user.mjs) and `now`.
+// (the user-bearer transport to DX-OS), `taskCore` (workflow task commands
+// and events over that transport), `taskReferences` and `now`.
 // In same-client mode (`sameClient`, Workspace #15) the desk's case routes are
 // additionally served from server/cases.mjs under the caller's delegated
 // authority; without it they stay 404 and the public-client demo is unchanged.
 // Errors are `{ error: code }`.
 // Nothing is ever logged here: no tokens, no note or file content.
+import { once } from "node:events";
+import { StringDecoder } from "node:string_decoder";
 import { auditEventsPath, auditExportPath, auditPageOf, auditVerificationOf } from "./audit.mjs";
 import { ApiError } from "./errors.mjs";
 import { AuthError } from "./jwt.mjs";
 import { readOperationsSummary } from "./operations.mjs";
 import { CaseServiceError, createCaseService } from "./cases.mjs";
 import { COLLECTIONS, createFile, createNote, createNotice, filesForExecution, latestNotices, notesForExecution, readFile } from "./store.mjs";
+import { TaskCoreError } from "./tasks.mjs";
 import { WorkspaceError } from "./workspace-api.mjs";
 
 export { ApiError } from "./errors.mjs";
 
 const EXECUTION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const TASK_ID = /^[A-Za-z0-9:_-]{1,128}$/;
+const DEFINITION_KEY = /^[a-z][a-z0-9_]{2,63}$/;
+const CURSOR = /^[A-Za-z0-9_-]{1,1024}$/;
+const IDEMPOTENCY_KEY = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const MAX_JSON = 64 * 1024;
 const MAX_FILE = 5 * 1024 * 1024;
 const FILE_TYPES = new Set(["application/pdf", "image/png", "image/jpeg"]);
 const NOTICE_TITLE = { min: 1, max: 120 };
 const NOTICE_BODY = { min: 1, max: 2000 };
 const NOTE_TEXT = { min: 1, max: 1000 };
+
+const TASK_RECORD_COLLECTIONS = new Set(["ws_case_notes", "ws_case_files"]);
+const TASK_IDENTITY_FIELDS = ["id", "author", "openedBy", "createdAt", "updatedAt", "createdBy", "updatedBy", "owner", "ownerAppId", "tenantId"];
+const TASK_CONFLICTS = new Set(["task_claimed", "task_already_completed", "task_conflict"]);
+const TASK_EVENTS = new Set(["workflow.task.created", "workflow.task.due_soon", "workflow.task.overdue"]);
+
+const isRecord = value => value !== null && typeof value === "object" && !Array.isArray(value);
+const validDateTime = value => typeof value === "string"
+  && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(value)
+  && Number.isFinite(Date.parse(value));
+
+const taskLimit = value => {
+  if (value === null) return 50;
+  if (!/^\d{1,3}$/.test(value)) throw new ApiError(400, "invalid_input");
+  const limit = Number(value);
+  if (limit < 1 || limit > 100) throw new ApiError(400, "invalid_input");
+  return limit;
+};
+
+const taskCursor = value => {
+  if (value === null) return undefined;
+  if (!CURSOR.test(value)) throw new ApiError(400, "invalid_input");
+  return value;
+};
+
+const taskOverdue = value => {
+  if (value === null) return undefined;
+  if (value === "true") return true;
+  if (value === "false") return false;
+  throw new ApiError(400, "invalid_input");
+};
+
+/** One upstream task, joined with its case and shaped as the Workspace contract. */
+function taskOf(task) {
+  if (!isRecord(task) || typeof task.taskId !== "string" || !TASK_ID.test(task.taskId)
+    || typeof task.executionId !== "string" || !TASK_ID.test(task.executionId)
+    || typeof task.definitionKey !== "string" || !DEFINITION_KEY.test(task.definitionKey)
+    || typeof task.stepKey !== "string" || !TASK_ID.test(task.stepKey)
+    || !within(task.name, { min: 0, max: 120 })
+    || typeof task.unit !== "string" || !/^[a-z][a-z0-9-]{1,63}$/.test(task.unit)
+    || !Array.isArray(task.candidateGroups) || task.candidateGroups.length === 0
+    || new Set(task.candidateGroups).size !== task.candidateGroups.length
+    || !task.candidateGroups.every(group => typeof group === "string" && /^[a-z][a-z0-9-]{1,63}$/.test(group))
+    || !(task.dueAt === null || validDateTime(task.dueAt))
+    || typeof task.overdue !== "boolean"
+    || (task.claimedBy === null ? task.claimedUntil !== null
+      : !within(task.claimedBy, { min: 1, max: 255 }) || !validDateTime(task.claimedUntil))) {
+    throw new ApiError(503, "junctura_unavailable");
+  }
+  return {
+    taskId: task.taskId,
+    executionId: task.executionId,
+    definitionKey: task.definitionKey,
+    stepKey: task.stepKey,
+    name: task.name,
+    unit: task.unit,
+    candidateGroups: [...task.candidateGroups],
+    dueAt: task.dueAt,
+    overdue: task.overdue,
+    claimedBy: task.claimedBy ?? null,
+    claimedUntil: task.claimedUntil ?? null,
+  };
+}
+
+/** A conflict or refusal from the workflow-task surface, mapped to the Workspace envelope. */
+function taskErrorOf(error) {
+  if (!(error instanceof TaskCoreError)) return null;
+  const details = {};
+  if (error.requestId) details.requestId = error.requestId;
+  if (error.status === 400) return new ApiError(400, "invalid_input", details);
+  if (error.status === 401) return new ApiError(401, "unauthorized");
+  if (error.status === 403) {
+    return new ApiError(403, error.code === "task_group_required" ? "task_group_required" : "forbidden", details);
+  }
+  if (error.status === 404) return new ApiError(404, "not_found");
+  if (error.status === 409) {
+    if (!TASK_CONFLICTS.has(error.code)) return new ApiError(503, "junctura_unavailable");
+    if (error.code === "task_claimed") {
+      if (!within(error.body?.claimedBy, { min: 1, max: 255 }) || !validDateTime(error.body?.claimedUntil)) {
+        return new ApiError(503, "junctura_unavailable");
+      }
+      details.claimedBy = error.body.claimedBy;
+      details.claimedUntil = error.body.claimedUntil;
+    }
+    return new ApiError(409, error.code, details);
+  }
+  if (error.status === 413) return new ApiError(413, "too_large");
+  if (error.status === 422) {
+    return new ApiError(422, error.code === "idempotency_key_reused" ? error.code : "invalid_input", details);
+  }
+  return new ApiError(503, "junctura_unavailable");
+}
 
 const lengthOf = value => [...String(value)].length;
 const authorOf = staff => ({ displayName: staff.displayName, facility: staff.facility });
@@ -102,7 +202,7 @@ const coreFailure = status => new ApiError(
 );
 
 /** The route returns a response, or throws. `token` is the caller's access token. */
-export function createApp({ verifyToken, junctura, fetchExecution, staffFor, redeemToken, packProjection, core = null, workspace = null, now = () => new Date(), sameClient = null }) {
+export function createApp({ verifyToken, junctura, fetchExecution, staffFor, redeemToken, packProjection, core = null, workspace = null, taskCore, taskReferences, now = () => new Date(), sameClient = null }) {
   /** One DX-OS call with the caller's own bearer, never the application identity. */
   async function coreResponse(token, path, init) {
     if (typeof core !== "function") throw new ApiError(503, "junctura_unavailable");
@@ -212,7 +312,224 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
     if (!outcome?.ok) throw new ApiError(503, "junctura_unavailable");
   }
 
-  async function route(req, url, { staff, token, subject }) {
+  function tasksCore() {
+    if (!taskCore) throw new ApiError(503, "junctura_unavailable");
+    return taskCore;
+  }
+
+  async function taskPage(caller, options) {
+    const { token, subject, staff } = caller;
+    if (!taskReferences || !subject) throw new ApiError(503, "junctura_unavailable");
+    let upstream;
+    try {
+      upstream = await tasksCore().listTasks(token, { ...options, unit: staff.facility });
+    } catch (error) {
+      throw taskErrorOf(error) ?? new ApiError(503, "junctura_unavailable");
+    }
+    if (!Array.isArray(upstream?.items) || upstream.items.length > options.limit
+      || (upstream.nextCursor !== null && (typeof upstream.nextCursor !== "string" || !CURSOR.test(upstream.nextCursor)
+        || upstream.nextCursor === options.cursor))) {
+      throw new ApiError(503, "junctura_unavailable");
+    }
+
+    const tasks = upstream.items.map(taskOf);
+    if (tasks.some(task => task.unit !== staff.facility ||
+      !task.candidateGroups.some(group => staff.groups.includes(`/${task.unit}/${group}`)))) {
+      throw new ApiError(503, "junctura_unavailable");
+    }
+    const caseIds = cases && tasks.length
+      ? await cases.taskCaseIds(caller, [...new Set(tasks.map(task => task.executionId))])
+      : new Map();
+    const items = tasks.map(task => {
+      const caseId = caseIds.get(task.executionId) ?? null;
+      return { ...task, caseId, taskRef: taskReferences.issue({ ...task, caseId }, subject) };
+    });
+    return { items, nextCursor: upstream.nextCursor };
+  }
+
+  function taskStep(task) {
+    if (!packProjection) throw new ApiError(503, "junctura_unavailable");
+    const workflow = packProjection.workflows.find(candidate => candidate.id === task.definitionKey);
+    const step = workflow?.steps.find(candidate => candidate.id === task.stepKey);
+    if (!step) throw new ApiError(400, "invalid_input");
+    return step;
+  }
+
+  function validateTaskForm(step, input, subject, taskId) {
+    const decision = step.decisions.find(candidate => candidate.id === input.decision);
+    if (!decision || (decision.requiresReason && !input.reason?.trim())) throw new ApiError(400, "invalid_input");
+
+    const fields = new Map((step.form?.fields ?? []).map(field => [field.id, field]));
+    const form = new Map();
+    for (const [id, value] of Object.entries(input.form ?? {})) {
+      const field = fields.get(id);
+      if (field?.type === "file") {
+        const objectId = taskReferences.readFile(value, subject, taskId);
+        if (!objectId) throw new ApiError(400, "invalid_input");
+        form.set(id, objectId);
+        continue;
+      }
+      const valid = field?.type === "number" ? Number.isFinite(value)
+        : typeof value === "string" && (
+          field?.type === "text" || field?.type === "text-multiline"
+          || (field?.type === "select" && field.options.includes(value))
+          || (field?.type === "date" && /^\d{4}-\d{2}-\d{2}$/.test(value)
+            && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value)
+        );
+      if (!valid) throw new ApiError(400, "invalid_input");
+      form.set(id, value);
+    }
+    for (const field of fields.values()) {
+      const value = form.get(field.id);
+      if (field.required && (value === undefined || (typeof value === "string" && !value.trim()))) {
+        throw new ApiError(400, "invalid_input");
+      }
+    }
+    return Object.fromEntries(form);
+  }
+
+  function recordsOf(input, task) {
+    if (input.records === undefined) return undefined;
+    if (!Array.isArray(input.records) || input.records.length < 1 || input.records.length > 10) throw new ApiError(400, "invalid_input");
+    for (const record of input.records) {
+      if (!isRecord(record) || !TASK_RECORD_COLLECTIONS.has(record.collection) || !isRecord(record.data)
+        || Object.keys(record).some(key => key !== "collection" && key !== "data")) throw new ApiError(400, "invalid_input");
+      const { data } = record;
+      if (TASK_IDENTITY_FIELDS.some(field => Object.hasOwn(data, field))) throw new ApiError(400, "invalid_input");
+      if (!Object.hasOwn(data, "caseId") && !Object.hasOwn(data, "executionId")) {
+        throw new ApiError(400, "invalid_input");
+      }
+      if ((Object.hasOwn(data, "caseId") && (!task.caseId || data.caseId !== task.caseId))
+        || (Object.hasOwn(data, "executionId") && data.executionId !== task.executionId)
+        || (Object.hasOwn(data, "unit") && data.unit !== task.unit)
+        || Object.hasOwn(data, "senderUnit") || Object.hasOwn(data, "receiverUnit")) throw new ApiError(400, "invalid_input");
+    }
+    return input.records;
+  }
+
+  function readTaskReference(reference, { subject, staff }, taskId) {
+    if (!taskReferences || !subject) throw new ApiError(503, "junctura_unavailable");
+    const task = taskReferences.read(reference, subject, taskId);
+    if (!task) throw new ApiError(400, "invalid_input");
+    if (task.unit !== staff.facility) throw new ApiError(403, "forbidden");
+    return task;
+  }
+
+  async function completeTask(req, caller, taskId) {
+    const { token, subject } = caller;
+    const key = req.headers["idempotency-key"];
+    if (typeof key !== "string" || !IDEMPOTENCY_KEY.test(key)) throw new ApiError(400, "invalid_input");
+    const input = await readJson(req);
+    if (Object.keys(input).some(field => !["taskRef", "decision", "reason", "form", "records"].includes(field))
+      || !within(input.decision, { min: 1, max: 120 })
+      || (input.reason !== undefined && !within(input.reason, { min: 1, max: 500 }))
+      || (input.form !== undefined && !isRecord(input.form))) throw new ApiError(400, "invalid_input");
+
+    const task = readTaskReference(input.taskRef, caller, taskId);
+    const form = validateTaskForm(taskStep(task), input, subject, taskId);
+    const records = recordsOf(input, task);
+    const output = {
+      decision: input.decision,
+      ...(input.reason !== undefined ? { reason: input.reason } : {}),
+      ...(input.form !== undefined ? { form } : {}),
+    };
+    try {
+      await tasksCore().completeTask(token, task.executionId, { taskId, output, records }, key);
+    } catch (error) {
+      throw taskErrorOf(error) ?? new ApiError(503, "junctura_unavailable");
+    }
+    return [202, { taskId, caseId: task.caseId, completionStatus: "pending" }];
+  }
+
+  async function uploadTaskFile(req, caller, taskId) {
+    const { token, subject } = caller;
+    const key = req.headers["idempotency-key"];
+    if (typeof key !== "string" || !IDEMPOTENCY_KEY.test(key)) throw new ApiError(400, "invalid_input");
+    const task = readTaskReference(req.headers["x-task-ref"], caller, taskId);
+    if (!taskStep(task).form?.fields.some(field => field.type === "file")) throw new ApiError(400, "invalid_input");
+    const { bytes } = await readFileBody(req);
+    await claimTask(token, taskId);
+    const id = taskReferences.fileId(key, subject, taskId);
+    try {
+      await tasksCore().uploadFile(token, id, bytes, key);
+    } catch (error) {
+      if (error?.status === 422 && error.code === "malware_detected") throw new ApiError(422, "malware_detected");
+      if (error?.status === 409 && error.code === "staging_conflict") throw new ApiError(409, "staging_conflict");
+      throw taskErrorOf(error) ?? new ApiError(503, "junctura_unavailable");
+    }
+    return [200, { fileRef: taskReferences.issueFile(id, subject, taskId) }];
+  }
+
+  async function claimTask(token, taskId) {
+    let upstream;
+    try {
+      upstream = await tasksCore().claimTask(token, taskId);
+    } catch (error) {
+      throw taskErrorOf(error) ?? new ApiError(503, "junctura_unavailable");
+    }
+    if (!isRecord(upstream) || !within(upstream.claimedBy, { min: 1, max: 255 }) || !validDateTime(upstream.claimedUntil)) {
+      throw new ApiError(503, "junctura_unavailable");
+    }
+    return [200, { taskId, claimedBy: upstream.claimedBy, claimedUntil: upstream.claimedUntil }];
+  }
+
+  /** SSE proxy of DX-OS `GET /v1/events`; live-only, the browser refreshes after every reconnect. */
+  async function streamTasks(res, token) {
+    const controller = new AbortController();
+    const close = () => controller.abort();
+    res.once("close", close);
+    const deadline = setTimeout(close, 15_000);
+    let upstream;
+    try {
+      upstream = await tasksCore().streamEvents(token, controller.signal);
+      if (!upstream.body || !/^text\/event-stream(?:;|$)/i.test(upstream.headers.get("content-type") ?? "")) {
+        throw new ApiError(503, "junctura_unavailable");
+      }
+    } catch (error) {
+      close();
+      res.off("close", close);
+      throw taskErrorOf(error) ?? new ApiError(503, "junctura_unavailable");
+    } finally {
+      clearTimeout(deadline);
+    }
+    if (res.destroyed) return;
+    res.writeHead(200, {
+      "content-type": "text/event-stream; charset=utf-8",
+      "cache-control": "no-store, no-transform",
+      "x-accel-buffering": "no",
+      "x-content-type-options": "nosniff",
+    });
+    res.write(": connected\n\n");
+    const decoder = new StringDecoder("utf8");
+    const idle = setTimeout(close, 30_000);
+    let buffer = "";
+    try {
+      for await (const chunk of upstream.body) {
+        idle.refresh();
+        buffer = (buffer + decoder.write(Buffer.from(chunk))).replace(/\r\n|\r(?!$)/g, "\n");
+        for (let end = buffer.indexOf("\n\n"); end >= 0; end = buffer.indexOf("\n\n")) {
+          if (end > MAX_JSON) return;
+          const frame = buffer.slice(0, end);
+          buffer = buffer.slice(end + 2);
+          const event = /^event: ([^\n]+)\n/.exec(frame)?.[1];
+          if ((frame === ": heartbeat" || TASK_EVENTS.has(event)) && !res.write(`${frame}\n\n`)) {
+            await once(res, "drain", { signal: controller.signal });
+          }
+        }
+        if (buffer.length > MAX_JSON) break;
+      }
+    } catch {
+      // The live-only feed reconnects and reads the current inbox on interruption.
+    } finally {
+      clearTimeout(idle);
+      res.off("close", close);
+      close();
+      if (!res.destroyed) res.end();
+    }
+  }
+
+  async function route(req, url, caller) {
+    const { staff, token, subject } = caller;
     const { method } = req;
     const path = url.pathname;
     const segments = path.split("/").filter(Boolean);
@@ -274,6 +591,36 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
         "x-audit-chain-sequence": String(head.sequence),
         "x-audit-chain-hash": head.hash,
       }];
+    }
+
+    if (path === "/api/tasks" && method === "GET") {
+      checkQuery(url.searchParams, ["unit", "limit", "cursor", "overdue"]);
+      const page = await taskPage(caller, {
+        limit: taskLimit(url.searchParams.get("limit")),
+        cursor: taskCursor(url.searchParams.get("cursor")),
+        overdue: taskOverdue(url.searchParams.get("overdue")),
+      });
+      return [200, page];
+    }
+
+    // Task mutations use the caller's bearer on every upstream request.
+    if (segments.length === 4 && segments[0] === "api" && segments[1] === "tasks"
+      && ["complete", "claim", "files"].includes(segments[3])) {
+      let taskId;
+      try {
+        taskId = decodeURIComponent(segments[2]);
+      } catch {
+        throw new ApiError(400, "invalid_input");
+      }
+      if (!TASK_ID.test(taskId)) throw new ApiError(400, "invalid_input");
+      if (method !== "POST") return [404, { error: "not_found" }];
+      checkQuery(url.searchParams, ["unit"]);
+      if (segments[3] === "complete") return completeTask(req, caller, taskId);
+      if (segments[3] === "files") return uploadTaskFile(req, caller, taskId);
+      const input = await readJson(req);
+      if (Object.keys(input).some(key => key !== "taskRef")) throw new ApiError(400, "invalid_input");
+      readTaskReference(input.taskRef, caller, taskId);
+      return claimTask(token, taskId);
     }
 
     if (workspace && path === "/api/notices") {
@@ -405,6 +752,11 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
       }
 
       const caller = await authenticate(req, url);
+      if (url.pathname === "/api/tasks/events") {
+        if (req.method !== "GET") return send(res, 404, { error: "not_found" });
+        checkQuery(url.searchParams, ["unit"]);
+        return await streamTasks(res, caller.token);
+      }
       const outcome = await caseRoute(req, url, caller) ?? await route(req, url, caller);
       if (!outcome) return send(res, 404, { error: "not_found" });
       const [status, body, headers] = outcome;
@@ -414,7 +766,8 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
       }
       return send(res, status, body, headers);
     } catch (error) {
-      if (error instanceof ApiError) return send(res, error.status, { error: error.code });
+      if (res.destroyed) return;
+      if (error instanceof ApiError) return send(res, error.status, { error: error.code, ...error.details });
       if (error instanceof WorkspaceError) return send(res, error.status, {
         error: error.code,
         ...(error.requestId ? { requestId: error.requestId } : {}),

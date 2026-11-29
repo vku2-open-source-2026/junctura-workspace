@@ -1,0 +1,15 @@
+{
+  "operationId": "streamTaskEvents",
+  "scenario": "success",
+  "description": "Luồng sự kiện trực tiếp của DX-OS qua backend: sự kiện tạo việc mới chỉ mang tham chiếu taskId và executionId, không kèm dữ liệu nghiệp vụ; máy khách nối lại và làm mới danh sách sau khi đứt kết nối.",
+  "request": {
+    "headers": {},
+    "query": {},
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "media": "text/event-stream",
+    "body": "event: workflow.task.created\ndata: {\"taskId\":\"task-23\",\"executionId\":\"exec-17\"}\n\n"
+  }
+}

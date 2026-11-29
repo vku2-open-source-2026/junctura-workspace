@@ -436,6 +436,24 @@ export function createCaseService({ junctura, juncturaUrl, expectedTenant, pack,
   }
 
   return {
+    /** Look up case links for the already authorized task page under the same participant scope. */
+    async taskCaseIds(caller, executionIds) {
+      const { bearer } = await authorize(caller);
+      const caseIds = new Map();
+      for (let offset = 0; offset < executionIds.length; offset += 10) {
+        await Promise.all(executionIds.slice(offset, offset + 10).map(async executionId => {
+          const result = await call(bearer, `/v1/workflows/executions/${encodeURIComponent(executionId)}`);
+          if (result.status === 404) return;
+          mapUpstreamStatus(result.status, result.body?.error, "reading the case of a task");
+          if (result.body?.id !== executionId || (result.body.caseId != null && !matches(UUID, result.body.caseId))) {
+            throw unavailable("the delegated execution does not match the task");
+          }
+          if (result.body.caseId) caseIds.set(executionId, result.body.caseId);
+        }));
+      }
+      return caseIds;
+    },
+
     /** Authorized options: openable workflows with forms, the installed receiver unit ids/names, unit types and groups. */
     async options(caller) {
       const { groups } = await authorize(caller);

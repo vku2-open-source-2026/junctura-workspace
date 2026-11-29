@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Junctura Contributors
 // SPDX-License-Identifier: Apache-2.0
-import { act, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ReactElement } from "react";
 import {
@@ -9,8 +9,9 @@ import {
   TodayPage,
   type DeskApi,
 } from "../src/desk";
+import type { Task, TaskClaim } from "../src/desk/data";
 import { deskStrings as s } from "../src/desk/strings";
-import { EDUCATION_PACK, EDUCATION_OFFICER, COORDINATOR, renderDeskPack, staffOf } from "./helpers";
+import { EDUCATION_PACK, EDUCATION_OFFICER, COORDINATOR, fieldLabel, renderDeskPack, staffOf } from "./helpers";
 
 afterEach(() => { window.location.hash = ""; });
 
@@ -133,13 +134,14 @@ describe("today page", () => {
       if (path.includes("/executions?")) return executions;
       if (path.includes("definitions")) return DEFINITIONS;
       if (path.includes("/api/notices")) return NOTICES;
+      if (path.startsWith("/api/tasks?")) return { items: [], nextCursor: null };
       return {};
     });
 
   it("greets the staff by name and unit and fetches today's feeds", async () => {
     const api = todayApi({ items: [WAITING_VAN_THU] });
     const view = renderDesk(<TodayPage />, EDUCATION_OFFICER, api.api);
-    expect(api.gets[0]).toBe("/v1/workflows/executions?limit=100&status=running");
+    expect(api.gets).toContain("/v1/workflows/executions?limit=100&status=running");
     await screen.findByText(s.today.waitingMine);
     expect(view.container.textContent).toContain(s.today.greeting);
     expect(view.container.textContent).toContain("Nguyễn Văn A");
@@ -177,10 +179,10 @@ describe("today page", () => {
     let attempts = 0;
     const api = makeApi(path => {
       if (path === "/api/notices?limit=3") return ++attempts === 1 ? failure(503) : NOTICES;
-      return { items: [] };
+      return { items: [], nextCursor: null };
     });
     renderDesk(<TodayPage />, EDUCATION_OFFICER, api.api);
-    await screen.findByText(s.errors.generic);
+    await screen.findByText(s.errors.unavailable);
     expect(screen.queryByText(s.today.noNotices)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: s.errors.retry }));
     await screen.findByText("Tin một");
@@ -216,11 +218,241 @@ describe("today page", () => {
   });
 
   it("renders the network failure with a working retry action", async () => {
-    const api = makeApi(() => { throw new TypeError("fetch failed"); });
+    const path = "/v1/workflows/executions?limit=100&status=running";
+    const api = makeApi(url => url === path ? new TypeError("fetch failed") : { items: [], nextCursor: null });
     renderDesk(<TodayPage />, EDUCATION_OFFICER, api.api);
     await screen.findByText(s.errors.networkTitle);
     fireEvent.click(screen.getByRole("button", { name: s.errors.retry }));
-    await waitFor(() => expect(api.gets.length).toBeGreaterThan(4));
+    await waitFor(() => expect(api.gets.filter(url => url === path)).toHaveLength(2));
+  });
+});
+
+const TASK_MINE = {
+  taskId: "task-1",
+  taskRef: "ref-task-1",
+  caseId: "11111111-1111-4111-8111-111111111111",
+  executionId: "44444444-4444-4444-8444-444444444444",
+  definitionKey: "chuyentruong",
+  stepKey: "tiep-nhan-ho-so",
+  name: "Tiếp nhận hồ sơ",
+  unit: "phong-giao-duc",
+  candidateGroups: ["van-thu"],
+  dueAt: "2020-11-20T08:00:00Z",
+  overdue: true,
+  claimedBy: "Nguyễn Văn A",
+  claimedUntil: "2099-01-01T10:00:00Z",
+};
+
+const TASK_GROUP = {
+  taskId: "task-2",
+  taskRef: "ref-task-2",
+  caseId: "22222222-2222-4222-8222-222222222222",
+  executionId: "chuyentruong:12:222",
+  definitionKey: "chuyentruong",
+  stepKey: "xet-duyet",
+  name: "Xét duyệt chuyển trường",
+  unit: "phong-giao-duc",
+  candidateGroups: ["lanh-dao"],
+  dueAt: null,
+  overdue: false,
+  claimedBy: null,
+  claimedUntil: null,
+};
+
+const TASK_HELD = {
+  ...TASK_GROUP,
+  taskId: "task-3",
+  caseId: "33333333-3333-4333-8333-333333333333",
+  executionId: "chuyentruong:13:333",
+  stepKey: "thong-bao-ket-qua",
+  name: "Thông báo kết quả về trường cũ",
+  candidateGroups: ["hoc-vu"],
+  claimedBy: "Trần Thị B",
+  claimedUntil: "2099-01-01T11:00:00Z",
+};
+
+// ---------------------------------------------------------------- H · Việc hôm nay
+
+interface TaskPost {
+  path: string;
+  body: unknown;
+  opts?: { idempotencyKey?: string };
+}
+
+/** The task API fake: list, claim, complete and the live event stream. */
+function makeTaskApi({ tasks = [TASK_MINE, TASK_GROUP, TASK_HELD], fail, streamOnce = false }: {
+  tasks?: readonly Task[];
+  fail?: Error;
+  streamOnce?: boolean;
+} = {}) {
+  let current: Task[] = [...tasks];
+  let streamCount = 0;
+  let emit: ((event: string, data: unknown) => void) | null = null;
+  const gets: string[] = [];
+  const posts: TaskPost[] = [];
+  const api: DeskApi = {
+    getJson: async <T,>(path: string): Promise<T> => {
+      gets.push(path);
+      if (path === "/api/notices?limit=3") return NOTICES as T;
+      if (!path.startsWith("/api/tasks?")) return { items: [], nextCursor: null } as T;
+      if (fail) throw fail;
+      return { items: current, nextCursor: null } as T;
+    },
+    postJson: async <T,>(path: string, body?: unknown, opts?: { idempotencyKey?: string }): Promise<T | null> => {
+      posts.push({ path, body, opts });
+      const taskId = decodeURIComponent(path.split("/")[3] ?? "");
+      if (path.endsWith("/claim")) {
+        const claimed: TaskClaim = { taskId, claimedBy: "Nguyễn Văn A", claimedUntil: "2099-01-01T01:00:00Z" };
+        current = current.map(task => task.taskId === taskId
+          ? { ...task, claimedBy: claimed.claimedBy, claimedUntil: claimed.claimedUntil }
+          : task);
+        return claimed as T;
+      }
+      if (path.endsWith("/complete")) {
+        const task = current.find(candidate => candidate.taskId === taskId);
+        current = current.filter(candidate => candidate.taskId !== taskId);
+        return { taskId, caseId: task?.caseId ?? "", completionStatus: "pending" } as T;
+      }
+      return null;
+    },
+    getBlob: async (): Promise<Blob> => { throw new Error("not used here"); },
+    postBytes: async <T,>(): Promise<T> => { throw new Error("not used here"); },
+    streamEvents: async (_path, { signal, onOpen, onEvent }) => {
+      streamCount += 1;
+      if (streamOnce && streamCount === 1) return;
+      emit = onEvent;
+      onOpen?.();
+      await new Promise<void>(resolve => {
+        if (signal?.aborted) return resolve();
+        signal?.addEventListener("abort", () => resolve(), { once: true });
+      });
+    },
+  };
+  return {
+    api,
+    gets,
+    posts,
+    get streams() { return streamCount; },
+    setTasks(next: readonly Task[]) { current = [...next]; },
+    emit(event: string, data: unknown) { emit?.(event, data); },
+  };
+}
+
+const renderToday = (api: DeskApi, staff = staffOf("phong-giao-duc", ["/phong-giao-duc/van-thu"])) =>
+  renderDesk(<TodayPage />, staff, api);
+
+const cardOf = (title: string): HTMLElement => {
+  const heading = screen.getAllByRole("heading", { level: 2 }).find(candidate => candidate.textContent?.startsWith(title));
+  if (!heading?.parentElement?.parentElement) throw new Error(`không có thẻ ${title}`);
+  return heading.parentElement.parentElement;
+};
+
+describe("today task inbox", () => {
+  it("lists my claimed tasks and the group's pending tasks from GET /api/tasks", async () => {
+    const api = makeTaskApi();
+    renderToday(api.api);
+    expect(api.gets).toContain("/api/tasks?limit=100");
+    await screen.findByText(s.today.mineTitle);
+    const mine = cardOf(s.today.mineTitle);
+    const group = cardOf(s.today.groupTitle);
+    expect(within(mine).getByRole("link", { name: TASK_MINE.name })).toBeTruthy();
+    expect(within(mine).queryByText(TASK_GROUP.name)).toBeNull();
+    expect(within(group).getByText(TASK_GROUP.name)).toBeTruthy();
+    expect(within(group).getByText(TASK_HELD.name)).toBeTruthy();
+    expect(within(group).getByText(/Trần Thị B/)).toBeTruthy();
+    expect(within(mine).getByRole("link", { name: TASK_MINE.name }).getAttribute("href")).toBe(`#/ho-so/${TASK_MINE.executionId}`);
+  });
+
+  it("shows tasks, same-client cases and bulletin notices together", async () => {
+    const api = makeTaskApi({ tasks: [TASK_MINE] });
+    const staff = staffOf("phong-giao-duc", ["/phong-giao-duc/van-thu"]);
+    renderDeskPack(EDUCATION_PACK, staff, <TodayPage />, api.api, () => {}, true);
+    expect((await screen.findByRole("link", { name: TASK_MINE.name })).getAttribute("href")).toBe(`#/ho-so/${TASK_MINE.caseId}`);
+    expect(await screen.findByText("Tin một")).toBeTruthy();
+    expect(await screen.findByText(s.today.openedByYou)).toBeTruthy();
+    expect(api.gets).toContain("/api/cases?status=running&limit=20");
+  });
+
+  it("flags tasks whose handling deadline has passed", async () => {
+    const api = makeTaskApi();
+    renderToday(api.api);
+    await screen.findByText(s.today.mineTitle);
+    const mine = cardOf(s.today.mineTitle);
+    const group = cardOf(s.today.groupTitle);
+    expect(within(mine).getByText(s.today.overdue)).toBeTruthy();
+    expect(within(group).queryByText(s.today.overdue)).toBeNull();
+  });
+
+  it("claims an unclaimed group task and moves it into my tasks", async () => {
+    const api = makeTaskApi({ tasks: [TASK_GROUP] });
+    renderToday(api.api);
+    await screen.findByText(TASK_GROUP.name);
+    fireEvent.click(screen.getByRole("button", { name: s.today.claim }));
+    await waitFor(() => expect(api.posts).toHaveLength(1));
+    expect(api.posts[0]).toEqual({ path: `/api/tasks/${TASK_GROUP.taskId}/claim`, body: { taskRef: TASK_GROUP.taskRef }, opts: undefined });
+    await waitFor(() => {
+      const mine = cardOf(s.today.mineTitle);
+      expect(within(mine).getByText(TASK_GROUP.name)).toBeTruthy();
+    });
+    expect(screen.getByRole("status").textContent).toBe(s.today.claimed);
+  });
+
+  it("completes a task with the pack step form and an idempotency key", async () => {
+    const api = makeTaskApi({ tasks: [TASK_MINE] });
+    renderToday(api.api);
+    await screen.findByText(s.today.mineTitle);
+    fireEvent.change(screen.getByLabelText(fieldLabel(s.today.decisionLabel)), { target: { value: "tiep-nhan" } });
+    fireEvent.change(screen.getByLabelText("Ghi chú tiếp nhận"), { target: { value: "Đã nhận hồ sơ" } });
+    fireEvent.click(screen.getByRole("button", { name: s.today.submit }));
+    await waitFor(() => expect(api.posts).toHaveLength(1));
+    expect(api.posts[0].path).toBe(`/api/tasks/${TASK_MINE.taskId}/complete`);
+    expect(api.posts[0].body).toEqual({ taskRef: TASK_MINE.taskRef, decision: "tiep-nhan", form: { "ghi-chu-tiep-nhan": "Đã nhận hồ sơ" } });
+    expect(api.posts[0].opts?.idempotencyKey).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+    await waitFor(() => expect(screen.queryByRole("link", { name: TASK_MINE.name })).toBeNull());
+  });
+
+  it("requires a reason when the selected pack decision declares one", async () => {
+    const api = makeTaskApi({ tasks: [TASK_MINE] });
+    renderToday(api.api);
+    await screen.findByText(s.today.mineTitle);
+    fireEvent.change(screen.getByLabelText(fieldLabel(s.today.decisionLabel)), { target: { value: "tu-choi-tiep-nhan" } });
+    expect(screen.getByLabelText(fieldLabel(s.today.reasonLabel))).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: s.today.submit }));
+    await screen.findByText(s.today.reasonRequired);
+    expect(api.posts).toHaveLength(0);
+  });
+
+  it("shows a new task after a live event without reloading the page", async () => {
+    const api = makeTaskApi({ tasks: [TASK_GROUP] });
+    renderToday(api.api);
+    await screen.findByText(TASK_GROUP.name);
+    await waitFor(() => expect(api.streams).toBe(1));
+    api.setTasks([TASK_GROUP, TASK_MINE]);
+    await act(async () => {
+      api.emit("workflow.task.created", { taskId: TASK_MINE.taskId, executionId: TASK_MINE.executionId });
+      await Promise.resolve();
+    });
+    await screen.findByRole("link", { name: TASK_MINE.name });
+    expect(api.gets.filter(path => path.startsWith("/api/tasks?")).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("reconnects and refreshes after the event stream disconnects", async () => {
+    const api = makeTaskApi({ tasks: [TASK_GROUP], streamOnce: true });
+    renderToday(api.api);
+    await screen.findByText(TASK_GROUP.name);
+    await waitFor(() => expect(api.gets.filter(path => path.startsWith("/api/tasks?")).length).toBeGreaterThanOrEqual(2));
+    api.setTasks([TASK_GROUP, TASK_MINE]);
+    await screen.findByRole("link", { name: TASK_MINE.name }, { timeout: 3000 });
+    expect(api.streams).toBeGreaterThan(1);
+  });
+
+  it("renders 403 and 503 failures in plain Vietnamese", async () => {
+    for (const [status, title] of [[403, s.errors.forbiddenTitle], [503, s.errors.unavailableTitle]] as const) {
+      const api = makeTaskApi({ fail: failure(status) });
+      const view = renderToday(api.api);
+      await screen.findByText(title);
+      view.unmount();
+    }
   });
 });
 

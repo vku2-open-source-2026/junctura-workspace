@@ -1,0 +1,20 @@
+{
+  "operationId": "uploadTaskFile",
+  "scenario": "replay-conflict",
+  "description": "Cùng key với byte khác bị DX-OS từ chối.",
+  "request": {
+    "headers": {
+      "Idempotency-Key": "b1b2c3d4-3333-4444-8555-666677778888",
+      "Content-Type": "application/pdf",
+      "X-Task-Ref": "example_task_routing_payload.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "X-File-Name": "document.pdf"
+    },
+    "body": "%PDF-1.7"
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "error": "idempotency_key_reused"
+    }
+  }
+}

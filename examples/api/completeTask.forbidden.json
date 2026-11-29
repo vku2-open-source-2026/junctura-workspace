@@ -3,10 +3,15 @@
   "scenario": "forbidden",
   "description": "Bác sĩ không thuộc nhóm y-ta giữ bước tiếp nhận (đơn vị đúng nhưng nhóm sai): bị từ chối 403 task_group_required theo ngữ nghĩa của lõi DX-OS.",
   "request": {
-    "headers": { "Idempotency-Key": "b1b2c3d4-3333-4444-8555-666677778888" },
+    "headers": {
+      "Idempotency-Key": "b1b2c3d4-3333-4444-8555-666677778888"
+    },
     "body": {
+      "taskRef": "example_task_routing_payload.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
       "decision": "tiep-nhan",
-      "form": { "ma-chuyen-tuyen": "CT-2026-0001" }
+      "form": {
+        "ma-chuyen-tuyen": "CT-2026-0001"
+      }
     }
   },
   "response": {
