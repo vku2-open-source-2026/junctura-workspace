@@ -1,0 +1,83 @@
+{
+  "pack": "health",
+  "recordType": "chuyen-tuyen",
+  "description": "Quy trình chuyển tuyến của gói Y tế ghim (.junctura-health/pack tại .junctura-health-version 53b0a404…): y tá nhóm y-ta của Trạm Y tế xã Y mở hồ sơ với Idempotency-Key, định tuyến về Bệnh viện X (đơn vị định tuyến mặc định lưu lúc mở), với taskUnits ghi đè bước phản hồi phan-hoi-ket-qua về chính trạm gửi (BPMN kết thúc tại trạm); trạm liệt kê execution trong tư cách gửi, bệnh viện tra cứu đúng caseId dưới token của mình và thấy cùng một execution; phát lại cùng key cùng thân trả lại biên nhận gốc với đúng một execution. Biên nhận trong fixture là tập khẳng định rút gọn caseId/dueAt của biên nhận ủy quyền.",
+  "open": {
+    "request": {
+      "headers": { "Idempotency-Key": "4f2b6d81-0a3c-4e7f-9b5d-2c8e1a6f4d90" },
+      "body": {
+        "definitionId": "chuyentuyen:1:1028",
+        "input": {
+          "ly-do-chuyen-tuyen": "Cần phẫu thuật chuyên sâu",
+          "muc-uu-tien": "Khẩn"
+        },
+        "unit": "benh-vien-x",
+        "taskUnits": { "phan-hoi-ket-qua": "tram-y-te-y" },
+        "dueInDays": 1
+      }
+    },
+    "receipt": {
+      "caseId": "9b4f2c76-8d1a-4e3f-b2c5-6a0e9d4f7c18",
+      "dueAt": "2026-11-28T10:30:00Z"
+    }
+  },
+  "senderAfterReplay": {
+    "query": { "limit": 20 },
+    "response": {
+      "items": [
+        {
+          "caseId": "9b4f2c76-8d1a-4e3f-b2c5-6a0e9d4f7c18",
+          "id": "chuyentuyen:12:345",
+          "definition": { "id": "chuyentuyen:1:1028", "key": "chuyentuyen", "name": "Chuyển tuyến", "version": 1 },
+          "status": "running",
+          "dueAt": "2026-11-28T10:30:00Z",
+          "startedAt": "2026-11-27T10:30:00Z",
+          "updatedAt": "2026-11-27T10:30:00Z",
+          "senderUnit": "tram-y-te-y",
+          "receiverUnit": "benh-vien-x"
+        }
+      ],
+      "limit": 20,
+      "nextCursor": null
+    }
+  },
+  "receiver": {
+    "query": { "caseId": "9b4f2c76-8d1a-4e3f-b2c5-6a0e9d4f7c18" },
+    "response": {
+      "items": [
+        {
+          "caseId": "9b4f2c76-8d1a-4e3f-b2c5-6a0e9d4f7c18",
+          "id": "chuyentuyen:12:345",
+          "definition": { "id": "chuyentuyen:1:1028", "key": "chuyentuyen", "name": "Chuyển tuyến", "version": 1 },
+          "status": "running",
+          "dueAt": "2026-11-28T10:30:00Z",
+          "startedAt": "2026-11-27T10:30:00Z",
+          "updatedAt": "2026-11-27T10:30:00Z",
+          "senderUnit": "tram-y-te-y",
+          "receiverUnit": "benh-vien-x"
+        }
+      ],
+      "limit": 20,
+      "nextCursor": null
+    }
+  },
+  "replay": {
+    "request": {
+      "headers": { "Idempotency-Key": "4f2b6d81-0a3c-4e7f-9b5d-2c8e1a6f4d90" },
+      "body": {
+        "definitionId": "chuyentuyen:1:1028",
+        "input": {
+          "ly-do-chuyen-tuyen": "Cần phẫu thuật chuyên sâu",
+          "muc-uu-tien": "Khẩn"
+        },
+        "unit": "benh-vien-x",
+        "taskUnits": { "phan-hoi-ket-qua": "tram-y-te-y" },
+        "dueInDays": 1
+      }
+    },
+    "receipt": {
+      "caseId": "9b4f2c76-8d1a-4e3f-b2c5-6a0e9d4f7c18",
+      "dueAt": "2026-11-28T10:30:00Z"
+    }
+  }
+}

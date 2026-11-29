@@ -1,0 +1,14 @@
+{
+  "operationId": "setNoticePinned",
+  "scenario": "invalid-input",
+  "description": "Cờ ghim không phải boolean bị schema từ chối; phản hồi là 400 invalid_input và bản ghi không đổi.",
+  "request": {
+    "headers": {},
+    "query": {},
+    "body": { "pinned": "yes" }
+  },
+  "response": {
+    "status": 400,
+    "body": { "error": "invalid_input" }
+  }
+}
