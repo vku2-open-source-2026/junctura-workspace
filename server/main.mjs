@@ -14,6 +14,7 @@ import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
 import { createJuncturaClient } from "@junctura/server-client";
 import { createApp } from "./app.mjs";
+import { createUserCore } from "./core-user.mjs";
 import { createVerifier } from "./jwt.mjs";
 import { projectPack } from "./pack-projection.mjs";
 import { readPack } from "./packs.mjs";
@@ -52,8 +53,10 @@ const backendClientId = required("JUNCTURA_APP_CLIENT_ID");
 const backendClientSecret = required("JUNCTURA_APP_CLIENT_SECRET");
 
 let junctura;
+let core;
 try {
   junctura = createJuncturaClient({ baseUrl: juncturaUrl, clientId: backendClientId, clientSecret: backendClientSecret });
+  core = createUserCore({ baseUrl: juncturaUrl });
 } catch (error) {
   console.error(`Cannot create the Junctura client: ${error.message}`);
   process.exit(1);
@@ -167,7 +170,7 @@ const sameClient = portalMode === "same-client"
   : null;
 
 
-const server = createServer(createApp({ verifyToken: verifier, junctura, fetchExecution, staffFor, packProjection, redeemToken, workspace, sameClient }));
+const server = createServer(createApp({ verifyToken: verifier, junctura, fetchExecution, staffFor, packProjection, redeemToken, core, workspace, sameClient }));
 server.listen(port, host, () => {
   console.log(`Junctura Workspace portal API listening on http://${host}:${server.address().port}`);
 });

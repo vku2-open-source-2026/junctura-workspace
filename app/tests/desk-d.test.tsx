@@ -87,6 +87,17 @@ const SUMMARY: WorkflowSummary = {
   totals: { definitions: 2, running: 2, completed: 8, cancelled: 1 },
 };
 
+const OPERATIONS = {
+  collection: "ws_cases",
+  generatedAt: "2026-11-19T09:00:00Z",
+  total: { count: 3, source: { collection: "ws_cases", measure: "count", filters: [], groupBy: [] }, query: "/v2/data/ws_cases/aggregate?count" },
+  dimensions: [{
+    id: "status", groupBy: "status", query: "/v2/data/ws_cases/aggregate?count&groupBy=status",
+    source: { collection: "ws_cases", measure: "count", filters: [], groupBy: [{ field: "status" }] },
+    items: [{ key: ["running"], count: 3 }],
+  }],
+};
+
 const hoursAgo = (hours: number): string => new Date(Date.now() - hours * 3_600_000).toISOString();
 
 const runningItem = (id: string, groups: string[], updatedAt: string): ExecutionItem => ({
@@ -178,7 +189,7 @@ describe("space D routing", () => {
 
   it("exports one route with hash per sub-page", () => {
     expect(DATA_ROUTES.map(route => route.hash)).toEqual([
-      "#/dieu-hanh", "#/dieu-hanh/trao-doi", "#/dieu-hanh/du-lieu", "#/dieu-hanh/chia-se",
+      "#/dieu-hanh", "#/dieu-hanh/doi-soat", "#/dieu-hanh/trao-doi", "#/dieu-hanh/du-lieu", "#/dieu-hanh/chia-se",
     ]);
   });
 
@@ -238,6 +249,7 @@ describe("audit classification", () => {
 
 describe("data overview page", () => {
   const overviewApi = () => makeApi(path => {
+    if (path === "/api/operations/summary") return OPERATIONS;
     if (path.includes("summary")) return SUMMARY;
     if (path.includes("applications/stats")) return STATS;
     if (path.includes("status=running")) return RUNNING;
@@ -248,7 +260,7 @@ describe("data overview page", () => {
   it("shows the headline counts and the waiting cases per facility with the overdue count", async () => {
     const api = overviewApi();
     renderPage(dataPageFor("/dieu-hanh")!, api.api);
-    expect(api.gets[0]).toBe("/v1/workflows/summary");
+    expect(api.gets).toContain("/v1/workflows/summary");
     await screen.findByText(d.overview.waitingTitle);
     expect(screen.getAllByText("Phòng Giáo dục").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Trường học").length).toBeGreaterThan(0);

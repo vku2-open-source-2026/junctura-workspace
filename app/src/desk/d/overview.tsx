@@ -17,6 +17,8 @@ import {
   waitingByFacility,
   type AppStats,
 } from "./logic";
+import { OperationsReport } from "./report";
+import { isOperationsSummary, type OperationsSummary } from "./reporting";
 
 const REFRESH_MS = 30_000;
 
@@ -49,11 +51,28 @@ export function DataOverviewPage() {
   const [stats, setStats] = useState<AppStats | null>(null);
   const [running, setRunning] = useState<readonly ExecutionItem[] | null>(null);
   const [completed, setCompleted] = useState<readonly ExecutionItem[] | null>(null);
+  const [operations, setOperations] = useState<OperationsSummary | null>(null);
+  const [operationsError, setOperationsError] = useState<unknown>(null);
   const [loadedAt, setLoadedAt] = useState<Date | null>(null);
   const [error, setError] = useState<unknown>(null);
 
+  // The operations report loads apart from the other widgets: when its
+  // collection or authority is missing it fails closed inside its own card
+  // and the rest of the page keeps working.
+  const loadOperations = useCallback(() => {
+    setOperationsError(null);
+    return api.getJson<unknown>("/api/operations/summary").then(value => {
+      if (!isOperationsSummary(value)) throw new Error("operations_summary_invalid");
+      setOperations(value);
+    }).catch(failure => {
+      setOperations(null);
+      setOperationsError(failure);
+    });
+  }, [api]);
+
   const load = useCallback(() => {
     setError(null);
+    void loadOperations();
     return Promise.all([
       api.getJson<WorkflowSummary>("/v1/workflows/summary").then(setSummary),
       api.getJson<AppStats>("/v1/applications/stats").then(setStats),
@@ -62,7 +81,7 @@ export function DataOverviewPage() {
     ])
       .then(() => setLoadedAt(new Date()))
       .catch(setError);
-  }, [api]);
+  }, [api, loadOperations]);
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => {
@@ -102,6 +121,8 @@ export function DataOverviewPage() {
           </p>
         )}
       </div>
+
+      <OperationsReport summary={operations} error={operationsError} onRetry={() => void loadOperations()} />
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label={d.overview.running} value={formatNumber(summary.totals.running)} tone="brand" />
