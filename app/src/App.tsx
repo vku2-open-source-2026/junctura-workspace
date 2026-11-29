@@ -156,7 +156,7 @@ function PortalContent() {
   return (
     <StaffGate config={config}>
       {staff => (
-        <DeskProvider staff={staff} api={deskApi} signOut={() => { void signOut(config); }}>
+        <DeskProvider staff={staff} api={deskApi} signOut={() => { void signOut(config); }} sameClient={config.oidcMode === "same-client"}>
           {deskPageFor(route) ?? deskPageFor(DESK_HOME)}
         </DeskProvider>
       )}
