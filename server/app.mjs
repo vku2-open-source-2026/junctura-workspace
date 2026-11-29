@@ -6,20 +6,17 @@
 // application), `fetchExecution` (profile existence on Layer 1 with the caller's
 // token), `staffFor` (the caller's verified Directory identity, resolved with
 // the caller's own token; an optional `?unit=` selects among verified units),
-// `packProjection` (the public presentation of the installed pack) and `now`.
+// `packProjection` (the public presentation of the installed pack), `core`
+// (the delegated-user transport to DX-OS, server/core-user.mjs) and `now`.
 // Errors are `{ error: code }`.
 // Nothing is ever logged here: no tokens, no note or file content.
+import { auditEventsPath, auditExportPath, auditPageOf, auditVerificationOf } from "./audit.mjs";
+import { ApiError } from "./errors.mjs";
 import { AuthError } from "./jwt.mjs";
+import { readOperationsSummary } from "./operations.mjs";
 import { COLLECTIONS, createFile, createNote, createNotice, filesForExecution, latestNotices, notesForExecution, readFile } from "./store.mjs";
 
-export class ApiError extends Error {
-  constructor(status, code) {
-    super(code);
-    this.name = "ApiError";
-    this.status = status;
-    this.code = code;
-  }
-}
+export { ApiError } from "./errors.mjs";
 
 const EXECUTION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const MAX_JSON = 64 * 1024;
@@ -87,13 +84,77 @@ async function readFileBody(req) {
   return { name, type, bytes };
 }
 
+const coreFailure = status => new ApiError(
+  status === 400 ? 400 : status === 401 ? 401 : status === 403 ? 403 : status === 404 ? 404 : 503,
+  status === 400 ? "invalid_input" : status === 401 ? "unauthorized" : status === 403 ? "forbidden" : status === 404 ? "not_found" : "junctura_unavailable",
+);
+
 /** The route returns a response, or throws. `token` is the caller's access token. */
-export function createApp({ verifyToken, junctura, fetchExecution, staffFor, redeemToken, packProjection, now = () => new Date() }) {
+export function createApp({ verifyToken, junctura, fetchExecution, staffFor, redeemToken, packProjection, core = null, now = () => new Date() }) {
+  /** One DX-OS call with the caller's own bearer, never the application identity. */
+  async function coreResponse(token, path, init) {
+    if (typeof core !== "function") throw new ApiError(503, "junctura_unavailable");
+    let response;
+    try {
+      response = await core(token, path, init);
+    } catch {
+      throw new ApiError(503, "junctura_unavailable");
+    }
+    if (!response || typeof response.status !== "number") throw new ApiError(503, "junctura_unavailable");
+    if (!response.ok) {
+      try { await response.body?.cancel(); } catch { /* the error answer is not repeated */ }
+      throw coreFailure(response.status);
+    }
+    return response;
+  }
+
+  /** A JSON DX-OS answer with the caller's authority; authorization and input errors pass through. */
+  async function readCoreJson(token, path, init) {
+    const response = await coreResponse(token, path, init);
+    try {
+      const value = await response.json();
+      if (value === null || typeof value !== "object") throw new Error("not an object");
+      return value;
+    } catch {
+      throw new ApiError(503, "junctura_unavailable");
+    }
+  }
+
+  /** The inspection query without the portal-only unit selector; DX-OS never sees it. */
+  function auditParams(url) {
+    const params = new URLSearchParams(url.searchParams);
+    params.delete("portalUnit");
+    return params;
+  }
+
+  /** The head line of an audit export must be the chain head Core promises. */
+  function chainHeadOf(bytes) {
+    const line = bytes.toString("utf8").split("\n", 1)[0];
+    let head;
+    try {
+      head = JSON.parse(line);
+    } catch {
+      throw new ApiError(503, "junctura_unavailable");
+    }
+    if (head === null || typeof head !== "object" || head.type !== "chainHead"
+      || !Number.isInteger(head.sequence) || head.sequence < 0
+      || typeof head.hash !== "string" || !/^sha256:[0-9a-f]{64}$/.test(head.hash)) {
+      throw new ApiError(503, "junctura_unavailable");
+    }
+    return head;
+  }
+
   async function authenticate(req, url) {
     const match = /^Bearer (\S+)$/.exec(String(req.headers.authorization ?? ""));
     if (!match) throw new ApiError(401, "unauthorized");
     const claims = await verifyToken(match[1]);
-    const outcome = await staffFor(match[1], claims, url.searchParams.get("unit"));
+    // `unit` is the DX-OS audit filter on inspection routes, so the portal
+    // unit selection there travels as `portalUnit`; elsewhere `unit` stays
+    // the existing verified-unit selector.
+    const requestedUnit = url.pathname.startsWith("/api/audit/")
+      ? url.searchParams.get("portalUnit")
+      : url.searchParams.get("unit");
+    const outcome = await staffFor(match[1], claims, requestedUnit);
     if (!outcome.ok) throw new ApiError(outcome.status, outcome.code);
     return { staff: outcome.staff, token: match[1] };
   }
@@ -118,6 +179,54 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
         facility: staff.facility,
         groups: staff.groups,
         canPublish: staff.canPublish,
+      }];
+    }
+
+    // The operations report reads the case mirror with the caller's bearer:
+    // DX-OS owns the count and its replayable source, the portal owns neither.
+    if (path === "/api/operations/summary") {
+      if (method !== "GET") return [404, { error: "not_found" }];
+      if ([...url.searchParams.keys()].some(name => name !== "unit")) throw new ApiError(400, "invalid_input");
+      return [200, await readOperationsSummary({
+        readJson: corePath => readCoreJson(token, corePath),
+        now,
+      })];
+    }
+
+    // Audit inspection: only the documented filters and paging reach DX-OS;
+    // a user without management audit.read gets Core's 403, never the app's.
+    if (path === "/api/audit/events") {
+      if (method !== "GET") return [404, { error: "not_found" }];
+      return [200, auditPageOf(await readCoreJson(token, auditEventsPath(auditParams(url))))];
+    }
+
+    if (path === "/api/audit/verify") {
+      if (method !== "POST") return [404, { error: "not_found" }];
+      if ([...url.searchParams.keys()].some(name => name !== "portalUnit")) throw new ApiError(400, "invalid_input");
+      const verification = await readCoreJson(token, "/v1/audit-events/verify", {
+        method: "POST",
+        body: "{}",
+        headers: { "content-type": "application/json" },
+      });
+      return [200, auditVerificationOf(verification)];
+    }
+
+    if (path === "/api/audit/export") {
+      if (method !== "GET") return [404, { error: "not_found" }];
+      const response = await coreResponse(token, auditExportPath(auditParams(url)));
+      let bytes;
+      try {
+        bytes = Buffer.from(await response.arrayBuffer());
+      } catch {
+        throw new ApiError(503, "junctura_unavailable");
+      }
+      const head = chainHeadOf(bytes);
+      return [200, bytes, {
+        "content-type": "application/x-ndjson; charset=utf-8",
+        "content-disposition": `attachment; filename="audit-${stamp().replace(/[:.]/g, "-")}.ndjson"`,
+        "cache-control": "no-store",
+        "x-audit-chain-sequence": String(head.sequence),
+        "x-audit-chain-hash": head.hash,
       }];
     }
 
