@@ -19,6 +19,7 @@ import { createVerifier } from "./jwt.mjs";
 import { projectPack } from "./pack-projection.mjs";
 import { readPack } from "./packs.mjs";
 import { createStaffFor } from "./staff.mjs";
+import { createTaskCore, createTaskReferences } from "./tasks.mjs";
 import { createTokenRedemption } from "./oidc-token.mjs";
 import { createWorkspace } from "./workspace-api.mjs";
 
@@ -119,11 +120,7 @@ console.log(`Serving the pack projection of "${packProjection.pack.name}" (${pac
 /** The caller's verified identity on Layer 1, with the caller's own token; never logged. */
 const fetchIdentity = async token => {
   try {
-    const response = await fetch(`${juncturaUrl}/v1/identity`, {
-      headers: { authorization: `Bearer ${token}` },
-      redirect: "error",
-      signal: AbortSignal.timeout(10_000),
-    });
+    const response = await core(token, "/v1/identity");
     if (!response.ok) {
       await response.body?.cancel();
       return { status: response.status };
@@ -141,11 +138,7 @@ const staffFor = createStaffFor({ expectedTenant, fetchIdentity });
 /** Profile existence on Layer 1, with the caller's own token; never logged. */
 const fetchExecution = async (executionId, token) => {
   try {
-    const response = await fetch(`${juncturaUrl}/v1/workflows/executions/${executionId}`, {
-      headers: { authorization: `Bearer ${token}` },
-      redirect: "error",
-      signal: AbortSignal.timeout(10_000),
-    });
+    const response = await core(token, `/v1/workflows/executions/${encodeURIComponent(executionId)}`);
     await response.body?.cancel();
     return { ok: response.ok, status: response.status };
   } catch {
@@ -170,7 +163,11 @@ const sameClient = portalMode === "same-client"
   : null;
 
 
-const server = createServer(createApp({ verifyToken: verifier, junctura, fetchExecution, staffFor, packProjection, redeemToken, core, workspace, sameClient }));
+const taskCore = createTaskCore(core);
+const taskReferences = createTaskReferences(backendClientSecret);
+const server = createServer(createApp({
+  verifyToken: verifier, junctura, fetchExecution, staffFor, packProjection, redeemToken, core, workspace, sameClient, taskCore, taskReferences,
+}));
 server.listen(port, host, () => {
   console.log(`Junctura Workspace portal API listening on http://${host}:${server.address().port}`);
 });

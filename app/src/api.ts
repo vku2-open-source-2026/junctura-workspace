@@ -105,3 +105,62 @@ export async function postBytes<T>(path: string, file: Blob, headers: Record<str
   await checked(response);
   return response.json() as Promise<T>;
 }
+
+/** Calls the data callback for every complete SSE frame; malformed JSON frames are ignored. */
+function feedEvent(buffer: string, onEvent: (event: string, data: unknown) => void): string {
+  let remaining = buffer;
+  for (let end = remaining.indexOf("\n\n"); end >= 0; end = remaining.indexOf("\n\n")) {
+    const frame = remaining.slice(0, end);
+    remaining = remaining.slice(end + 2);
+    let event = "message";
+    const data: string[] = [];
+    for (const line of frame.split("\n")) {
+      if (!line || line.startsWith(":")) continue;
+      const colon = line.indexOf(":");
+      if (colon < 0) continue;
+      const field = line.slice(0, colon);
+      const value = line.slice(colon + 1).replace(/^ /, "");
+      if (field === "event") event = value;
+      else if (field === "data") data.push(value);
+    }
+    if (data.length === 0) continue;
+    try {
+      onEvent(event, JSON.parse(data.join("\n")) as unknown);
+    } catch { /* a malformed frame is not an event */ }
+  }
+  return remaining;
+}
+
+/**
+ * Reads a server-sent event stream with the session token and returns when it
+ * ends. The caller reconnects and refreshes its source lists after disconnect,
+ * as the DX-OS live feed has no replay.
+ */
+export async function streamEvents(
+  path: string,
+  { signal, onOpen, onEvent }: { signal?: AbortSignal; onOpen?: () => void; onEvent: (event: string, data: unknown) => void },
+): Promise<void> {
+  const response = await request(path, { headers: { Accept: "text/event-stream" }, signal });
+  await checked(response);
+  if (!response.body || !/^text\/event-stream(?:;|$)/i.test(response.headers.get("content-type") ?? "")) {
+    await response.body?.cancel();
+    throw new ApiError(response.status, "invalid_response");
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  try {
+    onOpen?.();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      // Hold a trailing CR until the next chunk, which may start with its LF.
+      buffer = feedEvent((buffer + decoder.decode(value, { stream: true })).replace(/\r\n|\r(?!$)/g, "\n"), onEvent);
+      if (buffer.length > 64 * 1024) throw new ApiError(response.status, "invalid_response");
+    }
+    feedEvent((buffer + decoder.decode()).replace(/\r\n?/g, "\n"), onEvent);
+  } finally {
+    await reader.cancel().catch(() => undefined);
+    reader.releaseLock();
+  }
+}

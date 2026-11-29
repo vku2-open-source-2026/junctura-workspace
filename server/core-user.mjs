@@ -15,7 +15,8 @@ const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
 /**
  * Creates `request(token, path, init)`, returning the raw `Response` of the
  * Gateway. `init` may set the method, and a JSON or binary body; it is never
- * used to override the caller's Authorization header.
+ * used to override the caller's Authorization header. Streaming callers own
+ * the connection deadline and cancellation through their signal.
  */
 export function createUserCore({ baseUrl, fetcher = fetch, timeoutMs = 10_000 } = {}) {
   let base;
@@ -34,7 +35,7 @@ export function createUserCore({ baseUrl, fetcher = fetch, timeoutMs = 10_000 } 
     throw new TypeError("the Gateway timeout must be an integer between 1 and 60000 milliseconds");
   }
 
-  return async function request(token, path, { method = "GET", body, headers = {} } = {}) {
+  return async function request(token, path, { method = "GET", body, headers = {}, signal, stream = false } = {}) {
     if (typeof token !== "string" || token.length === 0) throw new TypeError("a user bearer is required");
     if (typeof path !== "string" || !VERSIONED_PATH.test(path) || UNSAFE_PATH.test(path)) {
       throw new TypeError("use a versioned public Gateway path");
@@ -52,7 +53,9 @@ export function createUserCore({ baseUrl, fetcher = fetch, timeoutMs = 10_000 } 
       },
       ...(body === undefined ? {} : { body }),
       redirect: "error",
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: stream ? signal : signal
+        ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)])
+        : AbortSignal.timeout(timeoutMs),
     });
   };
 }

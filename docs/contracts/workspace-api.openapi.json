@@ -3,7 +3,7 @@
   "info": {
     "title": "Junctura Workspace API (Tier 3)",
     "version": "0.1.0-draft",
-    "description": "Contract for the Workspace API that Tier 3 apps call to work cross-unit cases, tasks, files, notices and the directory. The five case operations are implemented for the same-client portal, and the notice board and directory routes run in the portal backend. The remaining Tier 3 operations are planned per docs/PLAN.md and the Layer 1 release conditions.\n\nIdentity: every request carries the signed-in user's Junctura access token. The Workspace backend verifies it (RS256 via JWKS), exchanges it through POST /v1/token-exchange for a short-lived delegated Core bearer and calls DX-OS on the user's behalf, so group and unit authorization keep being checked in the core. Tenant or app IDs in headers or bodies never supply authority.\n\nData sources: per decision #43 (docs/decisions/043-independent-participant-discovery-and-replay.md) the participant-scoped workflow execution is the authoritative case record for same-client/Tier 3 — listing and the exact caseId lookup go through GET /v1/workflows/executions with the delegated bearer, and there is no ws_cases mirror; notes, files and notices are app-owned records and objects in DX-OS; directory entries are read from the DX-OS directory. See docs/API.md for the weighting rules, pagination, error codes, idempotency semantics and the records/outbox payload.\n\nUpstream evidence: composed from the pinned DX-OS checkout excerpt .junctura/dxos-reference (revision 3e0ce519530057f47112f1a6b4f544202deb8bd9, file docs/contracts/foundation-api.openapi.json, SDK @junctura/server-client 0.3.0-rc.1). The delegated case routes also use the upstream contract reviewed in decision #43. Each operation lists the exact upstream calls under x-workspace-upstream.\n\nAuthority notes: the pinned DX-OS directory list operations require an enrolled tenant directory administrator, so GET /api/directory serves only callers whose own delegated authority carries it; the Workspace preserves the user's scope with no admin fallback (it never substitutes the app identity to widen access). Case routes currently verify azp against the enrolled same-client portal client. The Tier 3 onboarding allowlist remains planned. Every 503 junctura_unavailable after an upstream-dependent call may leave the outcome unknown when DX-OS has possibly already accepted a mutation; the documented recovery is an exact same-key retry. Pinned taskDueAt is absolute per step activation and does not establish per-activation relative step deadlines without a verified runtime mapping."
+    "description": "Contract for the Workspace API that Tier 3 apps call to work cross-unit cases, tasks, files, notices and the directory. The five case operations are implemented for the same-client portal, and the notice board and directory routes run in the portal backend. The remaining Tier 3 operations are planned per docs/PLAN.md and the Layer 1 release conditions.\n\nIdentity: every request carries the signed-in user's Junctura access token. The Workspace backend verifies it (RS256 via JWKS), exchanges it through POST /v1/token-exchange for a short-lived delegated Core bearer and calls DX-OS on the user's behalf, so group and unit authorization keep being checked in the core. Tenant or app IDs in headers or bodies never supply authority.\n\nData sources: per decision #43 (docs/decisions/043-independent-participant-discovery-and-replay.md) the participant-scoped workflow execution is the authoritative case record for same-client/Tier 3 — listing and the exact caseId lookup go through GET /v1/workflows/executions with the delegated bearer, and there is no ws_cases mirror; notes, files and notices are app-owned records and objects in DX-OS; directory entries are read from the DX-OS directory. See docs/API.md for the weighting rules, pagination, error codes, idempotency semantics and the records/outbox payload.\n\nUpstream evidence: composed from the pinned DX-OS checkout excerpt .junctura/dxos-reference (revision 3e0ce519530057f47112f1a6b4f544202deb8bd9, file docs/contracts/foundation-api.openapi.json, SDK @junctura/server-client 0.3.0-rc.1). The delegated case routes also use the upstream contract reviewed in decision #43. Each operation lists the exact upstream calls under x-workspace-upstream.\n\nAuthority notes: the pinned DX-OS directory list operations require an enrolled tenant directory administrator, so GET /api/directory serves only callers whose own delegated authority carries it; the Workspace preserves the user's scope with no admin fallback (it never substitutes the app identity to widen access). Case routes currently verify azp against the enrolled same-client portal client. The Tier 3 onboarding allowlist remains planned. Every 503 junctura_unavailable after an upstream-dependent call may leave the outcome unknown when DX-OS has possibly already accepted a mutation; the documented recovery is an exact same-key retry. Pinned taskDueAt is absolute per step activation and does not establish per-activation relative step deadlines without a verified runtime mapping. The task inbox, claims, completion, form uploads and live events use the login bearer for DX-OS."
   },
   "servers": [
     {
@@ -243,20 +243,28 @@
       "get": {
         "operationId": "listTasks",
         "summary": "List the caller's pending step tasks",
-        "description": "Lists the pending workflow tasks of the caller's verified groups and units, deadline ascending with undated tasks last. Access cannot be widened by filters. Each task carries the case it belongs to.",
+        "description": "Lists pending tasks in the selected verified unit for the caller's candidate groups, deadline ascending with undated tasks last. Pass nextCursor unchanged with the same filters. Each task carries a signed taskRef. Same-client case links use an execution read scoped to the caller; caseId is null if the authorized execution supplies no case UUID or the caller has task access only.",
         "tags": ["tasks"],
         "security": [{ "userBearer": [] }],
-        "x-workspace-status": "planned",
+        "x-workspace-status": "implemented",
         "x-workspace-upstream": [
-          "verify user token via JWKS",
-          "POST /v1/token-exchange (exchangeUserToken)",
-          "GET /v1/workflows/tasks (listWorkflowTasks)",
-          "GET /v2/data/ws_cases (listFilteredRecords, case join)"
+          "verify user token via JWKS and GET /v1/identity",
+          "GET /v1/workflows/tasks (login bearer, selected verified unit, cursor and overdue passed through)",
+          "In same-client mode: POST /v1/token-exchange and GET /v1/identity, then GET /v1/workflows/executions/{executionId} (delegated bearer for participant-scoped case links)"
         ],
         "parameters": [
-          { "$ref": "#/components/parameters/PageLimit" },
-          { "$ref": "#/components/parameters/PageCursor" },
-          { "$ref": "#/components/parameters/OverdueFilter" }
+          {
+            "$ref": "#/components/parameters/PageLimit"
+          },
+          {
+            "$ref": "#/components/parameters/PageCursor"
+          },
+          {
+            "$ref": "#/components/parameters/OverdueFilter"
+          },
+          {
+            "$ref": "#/components/parameters/CaseUnit"
+          }
         ],
         "responses": {
           "200": {
@@ -265,7 +273,10 @@
           },
           "400": { "$ref": "#/components/responses/BadRequest" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
-          "503": { "$ref": "#/components/responses/UpstreamUnavailable" }
+          "503": { "$ref": "#/components/responses/UpstreamUnavailable" },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
         }
       }
     },
@@ -273,18 +284,24 @@
       "post": {
         "operationId": "completeTask",
         "summary": "Complete a step task with a decision",
-        "description": "Completes the caller's step with one pack decision plus the reason when the decision requires one, optional form values, and optional records: up to 10 creates in the allowlisted Workspace collections that DX-OS validates and commits atomically with the step transition through its durable completion outbox. The response 202 means the transition is still pending; read the case and its history afterwards. A 503 after DX-OS may have accepted the completion leaves the outcome unknown; retry with the exact same Idempotency-Key and body. An identical retry with the original Idempotency-Key returns the first recorded result even if the task has since completed.",
+        "description": "Completes the caller's task using the signed inbox taskRef and the selected pack step. The decision and reason are output keys and the pack fields are nested under output.form. DX-OS checks current unit, candidate group and write authority, validates optional case records and commits them with the durable outbox. A 202 means transition pending. Retry a lost response with the same taskRef, Idempotency-Key and body to retrieve the first accepted outcome from DX-OS.",
         "tags": ["tasks"],
         "security": [{ "userBearer": [] }],
-        "x-workspace-status": "planned",
+        "x-workspace-status": "implemented",
         "x-workspace-upstream": [
-          "verify user token via JWKS",
-          "POST /v1/token-exchange (exchangeUserToken)",
-          "POST /v1/workflows/executions/{executionId}/complete (completeWorkflowTask: decision/reason as output, form as variables, records forwarded; durable completion outbox)"
+          "verify user token via JWKS and GET /v1/identity",
+          "POST /v1/workflows/executions/{executionId}/complete (login bearer, executionId from the signed taskRef, output and records)"
         ],
         "parameters": [
-          { "$ref": "#/components/parameters/TaskIdPath" },
-          { "$ref": "#/components/parameters/IdempotencyKeyRequired" }
+          {
+            "$ref": "#/components/parameters/TaskIdPath"
+          },
+          {
+            "$ref": "#/components/parameters/CaseUnit"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKeyRequired"
+          }
         ],
         "requestBody": {
           "required": true,
@@ -296,7 +313,8 @@
                 "form": { "ma-chuyen-tuyen": "CT-2026-0001" },
                 "records": [
                   { "collection": "ws_case_notes", "data": { "caseId": "9f1d2c3a-1111-4222-8333-444455556666", "text": "Đã tiếp nhận bệnh nhân" } }
-                ]
+                ],
+                "taskRef": "example_task_routing_payload.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
               }
             }
           }
@@ -311,8 +329,23 @@
           "403": { "$ref": "#/components/responses/TaskForbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
           "409": { "$ref": "#/components/responses/TaskConflict" },
-          "422": { "$ref": "#/components/responses/IdempotencyKeyReused" },
-          "503": { "$ref": "#/components/responses/UpstreamUnavailable" }
+          "422": {
+            "description": "Idempotency-Key reused for a different request, or DX-OS rejected the record content.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": { "$ref": "#/components/responses/UpstreamUnavailable" },
+          "413": {
+            "$ref": "#/components/responses/JsonTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/CaseBodyUnsupported"
+          }
         }
       }
     },
@@ -477,6 +510,239 @@
           "503": { "$ref": "#/components/responses/UpstreamUnavailable" }
         }
       }
+    },
+    "/api/tasks/{taskId}/claim": {
+      "post": {
+        "operationId": "claimTask",
+        "summary": "Claim a pending step task",
+        "description": "Claims the task in the selected verified unit. Send the inbox taskRef in a JSON body. DX-OS checks the current unit, candidate group and write authority using the login bearer. Repeating a claim as the current holder returns the existing expiry. A task held by another caller returns 409.",
+        "tags": [
+          "tasks"
+        ],
+        "security": [
+          {
+            "userBearer": []
+          }
+        ],
+        "x-workspace-status": "implemented",
+        "x-workspace-upstream": [
+          "verify user token via JWKS",
+          "POST /v1/workflows/tasks/{taskId}/claim (claimWorkflowTask with the user login bearer)"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TaskIdPath"
+          },
+          {
+            "$ref": "#/components/parameters/CaseUnit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Active claim for the caller.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskClaim"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/TaskForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/TaskConflict"
+          },
+          "503": {
+            "$ref": "#/components/responses/UpstreamUnavailable"
+          },
+          "413": {
+            "$ref": "#/components/responses/JsonTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/CaseBodyUnsupported"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskClaimWrite"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tasks/events": {
+      "get": {
+        "operationId": "streamTaskEvents",
+        "summary": "Stream the caller's live task events",
+        "description": "Proxies the DX-OS live event stream with the caller's own login bearer. Each SSE event has a named event field and one JSON data line containing references only; workflow.task.created, workflow.task.due_soon and workflow.task.overdue are the task-related names. The feed is live-only with no event IDs or replay; a client that disconnects reconnects and refreshes GET /api/tasks. DX-OS closes the stream when authentication expires or the connection is unhealthy.",
+        "tags": [
+          "tasks"
+        ],
+        "security": [
+          {
+            "userBearer": []
+          }
+        ],
+        "x-workspace-status": "implemented",
+        "x-workspace-upstream": [
+          "verify user token via JWKS",
+          "GET /v1/events (streamAuthorizedEvents with the user login bearer)"
+        ],
+        "responses": {
+          "200": {
+            "description": "UTF-8 server-sent event stream; comment-only heartbeat frames carry no data.",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "event: workflow.task.created\ndata: {\"taskId\":\"task-23\",\"executionId\":\"exec-17\"}\n\n"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "503": {
+            "$ref": "#/components/responses/UpstreamUnavailable"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CaseUnit"
+          }
+        ]
+      }
+    },
+    "/api/tasks/{taskId}/files": {
+      "post": {
+        "operationId": "uploadTaskFile",
+        "tags": ["tasks"],
+        "summary": "Upload a file for a task step form",
+        "description": "Uploads PDF, PNG or JPEG bytes (1 byte to 5 MiB). Workspace validates the inbox reference, checks the active claim with DX-OS and uploads with the user's login bearer. DX-OS enforces object authority and scans the bytes. Send the returned fileRef as the file field value in the completion form. Retry a lost response with the same bytes and Idempotency-Key while the task is active.",
+        "x-workspace-upstream": [
+          "POST /v1/workflows/tasks/{taskId}/claim (login bearer)",
+          "PUT /v2/objects/{id} (login bearer, stable Workspace-derived UUID, application/octet-stream, Idempotency-Key)"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TaskIdPath"
+          },
+          {
+            "$ref": "#/components/parameters/CaseUnit"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKeyRequired"
+          },
+          {
+            "name": "X-Task-Ref",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/TaskReference"
+            }
+          },
+          {
+            "name": "X-File-Name",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Percent-encoded original file name, 1 to 120 characters after decoding."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/pdf": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/png": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/jpeg": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Signed file receipt.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskFileReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/TaskForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/TaskConflict"
+          },
+          "503": {
+            "$ref": "#/components/responses/UpstreamUnavailable"
+          },
+          "413": {
+            "$ref": "#/components/responses/FileTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMedia"
+          },
+          "422": {
+            "description": "Malware detected or Idempotency-Key reused for different bytes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -535,9 +801,15 @@
       "TaskConflictError": {
         "type": "object",
         "properties": {
-          "error": { "enum": ["task_claimed", "task_already_completed"] },
+          "error": {
+            "enum": ["task_claimed", "task_already_completed", "task_conflict", "staging_conflict"]
+          },
           "requestId": { "$ref": "#/components/schemas/Uuid" },
-          "claimedBy": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "claimedBy": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
           "claimedUntil": { "$ref": "#/components/schemas/DateTime" }
         },
         "required": ["error"],
@@ -711,18 +983,59 @@
         "type": "object",
         "properties": {
           "taskId": { "$ref": "#/components/schemas/TaskId" },
-          "caseId": { "$ref": "#/components/schemas/Uuid" },
+          "caseId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Authorized case UUID when DX-OS exposes it, otherwise null."
+          },
           "executionId": { "$ref": "#/components/schemas/ExecutionId" },
+          "definitionKey": {
+            "$ref": "#/components/schemas/DefinitionKey"
+          },
           "stepKey": { "$ref": "#/components/schemas/TaskId" },
           "name": { "type": "string", "maxLength": 120 },
           "unit": { "$ref": "#/components/schemas/UnitId" },
           "candidateGroups": { "type": "array", "items": { "$ref": "#/components/schemas/UnitId" }, "minItems": 1, "uniqueItems": true },
           "dueAt": { "anyOf": [{ "$ref": "#/components/schemas/DateTime" }, { "type": "null" }] },
           "overdue": { "type": "boolean" },
-          "claimedBy": { "anyOf": [{ "type": "string", "minLength": 1, "maxLength": 120 }, { "type": "null" }] },
-          "claimedUntil": { "anyOf": [{ "$ref": "#/components/schemas/DateTime" }, { "type": "null" }] }
+          "claimedBy": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "claimedUntil": { "anyOf": [{ "$ref": "#/components/schemas/DateTime" }, { "type": "null" }] },
+          "taskRef": {
+            "$ref": "#/components/schemas/TaskReference"
+          }
         },
-        "required": ["taskId", "caseId", "executionId", "stepKey", "name", "unit", "candidateGroups", "dueAt", "overdue", "claimedBy", "claimedUntil"],
+        "required": [
+          "taskId",
+          "caseId",
+          "executionId",
+          "definitionKey",
+          "stepKey",
+          "name",
+          "unit",
+          "candidateGroups",
+          "dueAt",
+          "overdue",
+          "claimedBy",
+          "claimedUntil",
+          "taskRef"
+        ],
         "additionalProperties": false
       },
       "TaskListPage": {
@@ -738,31 +1051,77 @@
         "type": "object",
         "properties": {
           "collection": {
-            "enum": ["ws_cases", "ws_case_notes", "ws_case_files", "ws_notices"],
-            "description": "Explicit allowlist of the Workspace collections records may create in (docs/API.md); any other collection such as registry_records is rejected as invalid_input before forwarding."
+            "enum": ["ws_case_notes", "ws_case_files"],
+            "description": "Case notes or file metadata for this task."
           },
-          "data": { "type": "object" }
+          "data": {
+            "type": "object",
+            "propertyNames": {
+              "not": {
+                "enum": ["id", "author", "openedBy", "createdAt", "updatedAt", "createdBy", "updatedBy", "owner", "ownerAppId", "tenantId", "senderUnit", "receiverUnit"]
+              }
+            },
+            "properties": {
+              "caseId": {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              "executionId": {
+                "$ref": "#/components/schemas/ExecutionId"
+              },
+              "unit": {
+                "$ref": "#/components/schemas/UnitId"
+              }
+            },
+            "anyOf": [
+              {
+                "required": [
+                  "caseId"
+                ]
+              },
+              {
+                "required": [
+                  "executionId"
+                ]
+              }
+            ]
+          }
         },
         "required": ["collection", "data"],
         "additionalProperties": false,
-        "description": "Mirrors the upstream RecordCreateInput: 1 to 10 creates per completion, validated and committed by DX-OS with the step transition through the durable completion outbox. At runtime the Workspace checks the caller's scope over the owning case and unit for every collection and rejects caller-supplied identity fields — ownership, attribution and timestamps are derived from the verified token, never from the request; legitimate records are still forwarded unchanged."
+        "description": "Creates are validated by DX-OS with the durable completion outbox. A caseId or executionId must match the task; if both are present both must match. Any unit must match the task. Workspace rejects caller-supplied ownership, attribution and timestamp fields."
       },
       "TaskCompletion": {
         "type": "object",
         "properties": {
           "decision": { "type": "string", "minLength": 1, "maxLength": 120, "description": "A decisions[].id of the task's pack step; the reason must be supplied when that decision sets requiresReason." },
           "reason": { "type": "string", "minLength": 1, "maxLength": 500 },
-          "form": { "type": "object", "description": "Values of the step's form fields." },
-          "records": { "type": "array", "items": { "$ref": "#/components/schemas/RecordCreate" }, "minItems": 1, "maxItems": 10 }
+          "form": {
+            "type": "object",
+            "description": "Values of the step's form fields. Forwarded to DX-OS as one structured output.form value because pack field ids may contain characters DX-OS does not accept in variable names."
+          },
+          "records": { "type": "array", "items": { "$ref": "#/components/schemas/RecordCreate" }, "minItems": 1, "maxItems": 10 },
+          "taskRef": {
+            "$ref": "#/components/schemas/TaskReference"
+          }
         },
-        "required": ["decision"],
+        "required": ["taskRef", "decision"],
         "additionalProperties": false
       },
       "PendingCompletion": {
         "type": "object",
         "properties": {
           "taskId": { "$ref": "#/components/schemas/TaskId" },
-          "caseId": { "$ref": "#/components/schemas/Uuid" },
+          "caseId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Authorized case UUID when DX-OS exposes it, otherwise null."
+          },
           "completionStatus": { "const": "pending" }
         },
         "required": ["taskId", "caseId", "completionStatus"],
@@ -912,6 +1271,60 @@
         },
         "required": ["items", "nextCursor"],
         "additionalProperties": false
+      },
+      "DefinitionKey": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]{2,63}$",
+        "description": "The deployed BPMN process key, exactly as DX-OS reports it on the task."
+      },
+      "TaskClaim": {
+        "type": "object",
+        "properties": {
+          "taskId": {
+            "$ref": "#/components/schemas/TaskId"
+          },
+          "claimedBy": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "claimedUntil": {
+            "$ref": "#/components/schemas/DateTime"
+          }
+        },
+        "required": [
+          "taskId",
+          "claimedBy",
+          "claimedUntil"
+        ],
+        "additionalProperties": false
+      },
+      "TaskReference": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,1024}\\.[A-Za-z0-9_-]{43}$",
+        "description": "Opaque signed routing reference from the caller's inbox for this task. Send it unchanged."
+      },
+      "TaskClaimWrite": {
+        "type": "object",
+        "properties": {
+          "taskRef": {
+            "$ref": "#/components/schemas/TaskReference"
+          }
+        },
+        "required": ["taskRef"],
+        "additionalProperties": false
+      },
+      "TaskFileReceipt": {
+        "type": "object",
+        "properties": {
+          "fileRef": {
+            "type": "string",
+            "pattern": "^[a-f0-9-]{36}\\.[A-Za-z0-9_-]{43}$",
+            "description": "Signed receipt for a file field of this task and caller."
+          }
+        },
+        "required": ["fileRef"],
+        "additionalProperties": false
       }
     },
     "parameters": {
@@ -941,7 +1354,7 @@
         "in": "query",
         "required": false,
         "schema": { "$ref": "#/components/schemas/UnitId" },
-        "description": "Selects one verified unit. It must equal the unit authorized by the delegation."
+        "description": "Selects one verified unit. Delegated operations also require a bearer scoped to that unit."
       },
       "PageLimit": {
         "name": "limit",
@@ -1051,7 +1464,7 @@
         "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
       },
       "TaskConflict": {
-        "description": "The task is claimed by another caller or is already complete.",
+        "description": "Task claim or completion conflict, or concurrent upload staging conflict.",
         "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TaskConflictError" } } }
       },
       "JsonTooLarge": {

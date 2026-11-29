@@ -5,6 +5,7 @@
 
 ## Unreleased
 
+- Add the live task inbox with group claims, overdue flags and pack-driven completion alongside today’s notices.
 - Add the operations report (DX-OS `ws_cases` aggregates by status, record type, sender unit, receiver unit and UTC day, with the replayable source shown and a UTF-8 BOM CSV built from the same rows) and the audit inspection page (unit/action/subject/time filters, chain verification and an authorized NDJSON export carrying the chain head) to space D, backed by minimal portal routes that call DX-OS with the caller's own bearer.
 - Add recipient-filtered notices, publishing and pinning, and paged DX-OS directory queries to the Workspace API and portal.
 - Add same-client case opening, participant-scoped listing and history, and replay with the original DX-OS receipt.
