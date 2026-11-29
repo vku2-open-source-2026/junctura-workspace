@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { actorIdsOf, workflowKeys, waitsForActor } from "../pack/data";
+import type { PackFormField } from "../pack/types";
+import type { ExecutionStatus } from "./strings";
 
 /**
  * Engine shapes the desk reads, plus the pack-fed matching. The desk shows no
@@ -140,4 +142,78 @@ export interface FileMeta {
 
 export interface FileList {
   items: readonly FileMeta[];
+}
+
+// ---------------------------------------------------------------- same-client cases
+
+/**
+ * The same-client case shapes of the authorized `/api/cases*` routes
+ * (Workspace #15): the execution is the authoritative record; a summary
+ * carries the contract's small subject field, and the submitted form input
+ * and internal metadata travel through the authorized case detail alone.
+ */
+
+export interface CaseSummary {
+  caseId: string;
+  executionId: string;
+  recordType: string;
+  status: ExecutionStatus;
+  senderUnit: string;
+  receiverUnit: string;
+  /** Short display description of the case. */
+  subject: string;
+  urgency?: string;
+  dueAt: string | null;
+  overdue: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CaseListPage {
+  items: readonly CaseSummary[];
+  nextCursor: string | null;
+}
+
+/** The authorized case detail: the summary plus the server-generated metadata and submitted form input. */
+export interface CaseDetail extends CaseSummary {
+  openedBy: { displayName: string; unit: string };
+  input: Record<string, string>;
+}
+
+/** One completed step of the case history, as the standard history route reports it. */
+export interface CaseHistoryEntry {
+  taskId: string;
+  stepKey: string;
+  unit: string;
+  decision?: string | null;
+  reason?: string | null;
+  completedAt: string;
+}
+
+export interface CaseHistoryPage {
+  items: readonly CaseHistoryEntry[];
+  nextCursor: string | null;
+}
+
+export interface CaseOptionsWorkflow {
+  id: string;
+  name: string;
+  description?: string;
+  recordType: string;
+  recordTypeName?: string;
+  senderGroups: readonly string[];
+  receiverGroups: readonly string[];
+  openRole: string;
+  openForm: { fields: readonly { id: string; label: string; type: PackFormField["type"]; required?: boolean; options?: readonly string[] }[] };
+  receiverUnitTypes: readonly string[];
+  receiverUnits: readonly { id: string; name: string; unitType: string }[];
+  dueInDays: number | null;
+}
+
+/** The authorized open options of the caller's verified unit, resolved from the active pack. */
+export interface CaseOptions {
+  senderUnit: { id: string; name: string };
+  unitTypes: readonly { id: string; name: string }[];
+  groups: readonly { id: string; name: string }[];
+  workflows: readonly CaseOptionsWorkflow[];
 }

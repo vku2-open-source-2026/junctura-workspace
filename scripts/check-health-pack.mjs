@@ -6,9 +6,11 @@
 // a nonempty full commit revision and the pinned checkout must sit exactly at
 // it (git -C .junctura-health rev-parse HEAD). Only then does it read the
 // checkout's pack (docs/PACK_FORMAT.md) through server/packs.mjs readPack and
-// assert the canonical pack id and its two definition keys. The pinned pack is
-// the only industry pack that is not a Workspace fixture, so a stale checkout,
-// a missing or malformed pack, or a drift in its definition keys must fail CI.
+// assert the canonical pack id and its two definition keys. The pack files must
+// also be committed exactly as checked out, so local edits cannot hide. The
+// pinned pack is the only industry pack that is not a Workspace fixture, so a
+// stale checkout, a missing or malformed pack, local changes in the pack, or a
+// drift in its definition keys must fail CI.
 // `checkHealthPack` returns the problems and `main` exits nonzero on the first
 // of them; server tests exercise the checker with the HEAD handed in as a
 // value, so neither a local checkout nor git is required to run them.
@@ -39,7 +41,7 @@ const REVISION = /^[0-9a-f]{40}$/;
 const KEY_SECTIONS = ["recordTypes", "workflows"];
 
 /** Reads `git -C <checkout> rev-parse HEAD`, or null when git cannot report it. */
-async function readHead(checkout) {
+export async function readHead(checkout) {
   try {
     return (await exec("git", ["-C", checkout, "rev-parse", "HEAD"], { encoding: "utf8" })).stdout.trim();
   } catch {
@@ -116,13 +118,28 @@ export async function checkHealthPack(versionFile, packDir, expected = PINNED_HE
   return problems;
 }
 
+/** Checks the pin and makes sure the pack files come from that checkout. */
+export async function checkHealthCheckout(versionFile, packDir) {
+  const checkout = path.dirname(packDir);
+  const problems = await checkHealthPack(versionFile, packDir, PINNED_HEALTH_PACK, await readHead(checkout));
+  if (problems.length) return problems;
+
+  try {
+    const { stdout } = await exec("git", ["--no-optional-locks", "-C", checkout,
+      "status", "--porcelain", "--untracked-files=all", "--", path.basename(packDir)], { encoding: "utf8" });
+    return stdout.trim() ? ["the pinned Health pack has local changes"] : [];
+  } catch (error) {
+    return [`the pinned Health pack status could not be verified: ${error.message}`];
+  }
+}
+
 /** Runs the check on the Workspace root paths and exits 1 when it fails. */
 export async function main() {
   const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
   const versionFile = path.join(root, ".junctura-health-version");
   const checkout = path.join(root, ".junctura-health");
   const packDir = path.join(checkout, "pack");
-  const problems = await checkHealthPack(versionFile, packDir, PINNED_HEALTH_PACK, await readHead(checkout));
+  const problems = await checkHealthCheckout(versionFile, packDir);
   if (problems.length) {
     process.stderr.write(`the pinned Junctura Health pack fails its checks:\n${problems.map(problem => `  - ${problem}`).join("\n")}\n`);
     process.exitCode = 1;

@@ -1,0 +1,438 @@
+// SPDX-FileCopyrightText: 2026 Junctura Contributors
+// SPDX-License-Identifier: Apache-2.0
+// The same-client desk of Workspace #15: list, open and detail run on the
+// authorized `/api/cases*` routes (never the legacy gateway paths), the list
+// exposes "Tải thêm" while the core reports a nextCursor — even on an empty
+// filtered page — and the open form loads the authorized options with the
+// actual receiver units, then creates the case with a retry key tied to the
+// exact submitted payload (an unchanged draft retries with its key, a
+// modified draft gets a new one). The summaries carry the contract's small
+// subject field and never the submitted form input; the detail renders the
+// core history (taskId/stepKey/unit/decision, completedAt) with its own
+// Load More. The legacy public-client desk keeps its own behavior (covered by
+// desk.test.tsx); the fixtures here are the two pack sectors, Education
+// transfer and Health referral, with synthetic receiver units.
+import { act, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { render } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { ReactElement } from "react";
+import { PortalApp } from "../src/App";
+import { auth } from "../src/auth";
+import { CaseDetailPage, ExecutionsPage, OpenCasePage, type DeskApi } from "../src/desk";
+import { deskStrings as s } from "../src/desk/strings";
+import type { CaseOptions, CaseSummary } from "../src/desk/data";
+import { EDUCATION_PACK, HEALTH_PACK, EDUCATION_OFFICER, fieldLabel, renderDeskPack, staffOf, workflowOf } from "./helpers";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  auth.clear("logout");
+  window.location.hash = "";
+});
+
+// ---------------------------------------------------------------- fake DeskApi
+
+interface PostCall {
+  path: string;
+  body: unknown;
+  opts?: { idempotencyKey?: string };
+}
+
+const makeApi = (options: {
+  get?: (path: string) => unknown;
+  post?: (path: string, body: unknown, opts?: { idempotencyKey?: string }) => unknown;
+}): { api: DeskApi; gets: string[]; posts: PostCall[] } => {
+  const gets: string[] = [];
+  const posts: PostCall[] = [];
+  return {
+    gets,
+    posts,
+    api: {
+      getJson: async path => {
+        gets.push(path);
+        const result = options.get?.(path);
+        if (result instanceof Error) throw result;
+        return (result ?? {}) as never;
+      },
+      postJson: async (path, body, opts) => {
+        posts.push({ path, body, opts });
+        const result = options.post?.(path, body, opts);
+        if (result instanceof Error) throw result;
+        return (result ?? null) as never;
+      },
+      getBlob: async () => { throw new Error("not used here"); },
+      postBytes: async () => { throw new Error("not used here"); },
+    },
+  };
+};
+
+const renderSameClient = (pack: typeof EDUCATION_PACK, ui: ReactElement, api: DeskApi, staff = EDUCATION_OFFICER) =>
+  renderDeskPack(pack, staff, ui, api, () => {}, true);
+
+// ---------------------------------------------------------------- fixtures
+
+const EDU_WORKFLOW = workflowOf(EDUCATION_PACK, "chuyentruong");
+
+const educationOptions: CaseOptions = {
+  senderUnit: { id: "truong-tieu-hoc-a1", name: "Tiểu học A1" },
+  unitTypes: EDUCATION_PACK.unitTypes,
+  groups: EDUCATION_PACK.groups,
+  workflows: [
+    {
+      id: EDU_WORKFLOW.id,
+      name: EDU_WORKFLOW.name,
+      recordType: EDU_WORKFLOW.recordType,
+      recordTypeName: "Hồ sơ chuyển trường",
+      senderGroups: [...EDU_WORKFLOW.senderGroups],
+      receiverGroups: [...EDU_WORKFLOW.receiverGroups],
+      openRole: EDU_WORKFLOW.open.role,
+      openForm: { fields: [...EDU_WORKFLOW.open.form.fields] },
+      receiverUnitTypes: [...EDU_WORKFLOW.receiverUnitTypes],
+      receiverUnits: [
+        { id: "phong-giao-duc-huyen-a", name: "Phòng Giáo dục Huyện A", unitType: "phong-giao-duc" },
+      ],
+      dueInDays: 2,
+    },
+  ],
+};
+
+const healthOptions: CaseOptions = {
+  senderUnit: { id: "tram-y-te-y", name: "Trạm Y tế xã Y" },
+  unitTypes: [{ id: "tram-y-te", name: "Trạm Y tế" }, { id: "benh-vien", name: "Bệnh viện" }],
+  groups: [{ id: "y-ta", name: "Y tá, y sĩ" }, { id: "bac-si", name: "Bác sĩ" }],
+  workflows: [
+    {
+      id: "chuyentuyen",
+      name: "Chuyển tuyến",
+      recordType: "chuyen-tuyen",
+      recordTypeName: "Hồ sơ chuyển tuyến",
+      senderGroups: ["y-ta"],
+      receiverGroups: ["y-ta", "bac-si"],
+      openRole: "y-ta",
+      openForm: { fields: [
+        { id: "ly-do-chuyen-tuyen", label: "Lý do chuyển tuyến", type: "text-multiline", required: true },
+        { id: "muc-uu-tien", label: "Mức ưu tiên", type: "select", options: ["Thường", "Khẩn", "Cấp cứu"] },
+      ] },
+      receiverUnitTypes: ["benh-vien", "tram-y-te"],
+      receiverUnits: [{ id: "benh-vien-x", name: "Bệnh viện X", unitType: "benh-vien" }],
+      dueInDays: 1,
+    },
+  ],
+};
+
+const CASE_ID = "9f1d2c3a-1111-4222-8333-444455556666";
+const CASE_ID_2 = "8a4f2c76-8d1a-4e3f-b2c5-6a0e9d4f7c18";
+const CASE_ID_3 = "7a1c9e02-4b6d-4c8e-9a12-3f5c8b70d201";
+const SUBJECT_TEXT = "Hồ sơ của Trần Thị B";
+
+const summary = (caseId: string, overrides: Partial<CaseSummary> = {}): CaseSummary => ({
+  caseId,
+  executionId: "chuyentruong:12:1",
+  recordType: "chuyen-truong",
+  status: "running",
+  senderUnit: "truong-tieu-hoc-a1",
+  receiverUnit: "phong-giao-duc-huyen-a",
+  subject: SUBJECT_TEXT,
+  dueAt: "2026-11-29T09:00:00Z",
+  overdue: false,
+  createdAt: "2026-11-27T09:00:00Z",
+  updatedAt: "2026-11-27T09:00:00Z",
+  ...overrides,
+});
+
+const DETAIL = {
+  ...summary(CASE_ID),
+  openedBy: { displayName: "Nguyễn Văn A", unit: "truong-tieu-hoc-a1" },
+  input: { "ho-ten-hoc-sinh": "Trần Thị B", "lop-hien-tai": "4A", "truong-chuyen-den": "THCS A2" },
+};
+
+const HISTORY = {
+  items: [{
+    taskId: `${DETAIL.executionId}:task-1`, stepKey: "tiep-nhan-ho-so", unit: "phong-giao-duc-huyen-a",
+    decision: "tu-choi-tiep-nhan", reason: "Hồ sơ thiếu thông tin.", completedAt: "2026-11-27T09:00:00Z",
+  }],
+  nextCursor: null,
+};
+
+// ---------------------------------------------------------------- open case
+
+const fillEducationForm = (subject = SUBJECT_TEXT) => {
+  fireEvent.change(screen.getByLabelText(fieldLabel(s.openCase.subject)), { target: { value: subject } });
+  fireEvent.change(screen.getByLabelText(fieldLabel("Họ tên học sinh")), { target: { value: "Trần Thị B" } });
+  fireEvent.change(screen.getByLabelText(fieldLabel("Lớp hiện tại")), { target: { value: "4A" } });
+  fireEvent.change(screen.getByLabelText(fieldLabel("Trường muốn chuyển đến")), { target: { value: "THCS A2" } });
+};
+
+describe("same-client open form", () => {
+  it("loads the authorized options and creates the case on /api/cases with a stable retry key", async () => {
+    const api = makeApi({
+      get: path => (path === "/api/cases/options" ? educationOptions : {}),
+      post: () => ({ ...summary(CASE_ID) }),
+    });
+    renderSameClient(EDUCATION_PACK, <OpenCasePage />, api.api);
+    await screen.findByText(s.openCase.submit);
+    expect(api.gets).toEqual(["/api/cases/options"]);
+    const workflow = screen.getByLabelText(s.openCase.workflow) as HTMLSelectElement;
+    expect([...workflow.options].map(option => option.value)).toEqual(["chuyentruong"]);
+    const receiver = screen.getByLabelText(fieldLabel(s.openCase.receiver)) as HTMLSelectElement;
+    expect([...receiver.options].map(option => option.textContent)).toEqual(["Phòng Giáo dục Huyện A"]);
+    fillEducationForm();
+    fireEvent.click(screen.getByRole("button", { name: s.openCase.submit }));
+    await waitFor(() => expect(api.posts).toHaveLength(1));
+    expect(api.posts[0].path).toBe("/api/cases");
+    expect(api.posts[0].body).toEqual({
+      recordType: "chuyen-truong",
+      receiverUnit: "phong-giao-duc-huyen-a",
+      subject: SUBJECT_TEXT,
+      input: { "ho-ten-hoc-sinh": "Trần Thị B", "lop-hien-tai": "4A", "truong-chuyen-den": "THCS A2" },
+    });
+    expect(api.posts[0].opts?.idempotencyKey).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+    await waitFor(() => expect(window.location.hash).toBe(`#/ho-so/${CASE_ID}`));
+  });
+
+  it("keeps the retry key of an unchanged draft and gives a modified draft a new one", async () => {
+    const api = makeApi({
+      get: path => (path === "/api/cases/options" ? educationOptions : {}),
+      post: () => Object.assign(new Error("api"), { status: 503, code: "junctura_unavailable" }),
+    });
+    renderSameClient(EDUCATION_PACK, <OpenCasePage />, api.api);
+    await screen.findByText(s.openCase.submit);
+    fillEducationForm();
+    fireEvent.click(screen.getByRole("button", { name: s.openCase.submit }));
+    await waitFor(() => expect(api.posts).toHaveLength(1));
+    fireEvent.click(screen.getByRole("button", { name: s.openCase.submit }));
+    await waitFor(() => expect(api.posts).toHaveLength(2));
+    expect(api.posts[0].opts?.idempotencyKey).toBeTruthy();
+    expect(api.posts[1].opts?.idempotencyKey).toBe(api.posts[0].opts?.idempotencyKey);
+    fireEvent.change(screen.getByLabelText(fieldLabel(s.openCase.subject)), { target: { value: "Hồ sơ đã sửa" } });
+    fireEvent.click(screen.getByRole("button", { name: s.openCase.submit }));
+    await waitFor(() => expect(api.posts).toHaveLength(3));
+    expect(api.posts[2].opts?.idempotencyKey).not.toBe(api.posts[0].opts?.idempotencyKey);
+    fireEvent.change(screen.getByLabelText(fieldLabel(s.openCase.subject)), { target: { value: SUBJECT_TEXT } });
+    fireEvent.click(screen.getByRole("button", { name: s.openCase.submit }));
+    await waitFor(() => expect(api.posts).toHaveLength(4));
+    expect(api.posts[3].opts?.idempotencyKey).toBe(api.posts[0].opts?.idempotencyKey);
+    expect(api.posts[0].body).toEqual(api.posts[3].body);
+  });
+
+  it("blocks the submit while the subject or a required field is missing", async () => {
+    const api = makeApi({
+      get: path => (path === "/api/cases/options" ? educationOptions : {}),
+      post: () => ({ ...summary(CASE_ID) }),
+    });
+    renderSameClient(EDUCATION_PACK, <OpenCasePage />, api.api);
+    await screen.findByText(s.openCase.submit);
+    fireEvent.click(screen.getByRole("button", { name: s.openCase.submit }));
+    await screen.findByText(s.openCase.subjectRequired);
+    fireEvent.change(screen.getByLabelText(fieldLabel(s.openCase.subject)), { target: { value: SUBJECT_TEXT } });
+    fireEvent.click(screen.getByRole("button", { name: s.openCase.submit }));
+    await screen.findByText(s.openCase.requiredEmpty);
+    expect(api.posts).toHaveLength(0);
+  });
+
+  it("leaves optional blank inputs out of the wire body", async () => {
+    const api = makeApi({
+      get: path => (path === "/api/cases/options" ? healthOptions : {}),
+      post: () => ({ ...summary(CASE_ID), recordType: "chuyen-tuyen", receiverUnit: "benh-vien-x" }),
+    });
+    renderSameClient(HEALTH_PACK, <OpenCasePage />, api.api, staffOf("tram-y-te-y", ["/tram-y-te-y/y-ta"]));
+    await screen.findByText(s.openCase.submit);
+    const receiver = screen.getByLabelText(fieldLabel(s.openCase.receiver)) as HTMLSelectElement;
+    expect([...receiver.options].map(option => option.textContent)).toEqual(["Bệnh viện X"]);
+    fireEvent.change(screen.getByLabelText(fieldLabel(s.openCase.subject)), { target: { value: "Hồ sơ của Bệnh nhân An" } });
+    fireEvent.change(screen.getByLabelText(fieldLabel("Lý do chuyển tuyến")), { target: { value: "Cần phẫu thuật chuyên sâu" } });
+    fireEvent.click(screen.getByRole("button", { name: s.openCase.submit }));
+    await waitFor(() => expect(api.posts).toHaveLength(1));
+    expect(api.posts[0].body).toMatchObject({
+      recordType: "chuyen-tuyen",
+      receiverUnit: "benh-vien-x",
+      subject: "Hồ sơ của Bệnh nhân An",
+    });
+    expect((api.posts[0].body as { input: Record<string, unknown> }).input).toEqual({ "ly-do-chuyen-tuyen": "Cần phẫu thuật chuyên sâu" });
+    await waitFor(() => expect(window.location.hash).toBe(`#/ho-so/${CASE_ID}`));
+  });
+
+  it("disables the submit for a workflow without any eligible receiver unit", async () => {
+    const api = makeApi({
+      get: path => (path === "/api/cases/options"
+        ? { ...educationOptions, workflows: [{ ...educationOptions.workflows[0], receiverUnits: [] }] }
+        : {}),
+      post: () => ({ ...summary(CASE_ID) }),
+    });
+    renderSameClient(EDUCATION_PACK, <OpenCasePage />, api.api);
+    await screen.findByText(s.openCase.noReceiver);
+    const submit = screen.getByRole("button", { name: s.openCase.submit }) as HTMLButtonElement;
+    expect(submit.disabled).toBe(true);
+    expect(api.posts).toHaveLength(0);
+  });
+
+  it("shows the empty state when the verified unit may open no workflow", async () => {
+    const api = makeApi({ get: path => (path === "/api/cases/options" ? { ...educationOptions, workflows: [] } : {}) });
+    renderSameClient(EDUCATION_PACK, <OpenCasePage />, api.api);
+    await screen.findByText(s.openCase.noWorkflow);
+    expect(screen.queryByRole("button", { name: s.openCase.submit })).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------- case list
+
+describe("same-client case list", () => {
+  it("renders the authorized summaries and paginates with Load More", async () => {
+    const api = makeApi({
+      get: path => {
+        if (path.includes("cursor=page-2")) return { items: [summary(CASE_ID_3, { executionId: "chuyentruong:12:3" })], nextCursor: null };
+        return { items: [summary(CASE_ID), summary(CASE_ID_2, { executionId: "chuyentruong:12:2" })], nextCursor: "page-2" };
+      },
+    });
+    renderSameClient(EDUCATION_PACK, <ExecutionsPage />, api.api);
+    await screen.findAllByText(SUBJECT_TEXT);
+    expect(api.gets[0]).toBe("/api/cases?limit=50");
+    fireEvent.click(screen.getByRole("button", { name: s.cases.loadMore }));
+    await waitFor(() => expect(api.gets[1]).toBe("/api/cases?limit=50&cursor=page-2"));
+    expect(screen.getAllByText(SUBJECT_TEXT).length).toBe(3);
+    expect(screen.queryByRole("button", { name: s.cases.loadMore })).toBeNull();
+  });
+
+  it("keeps Load More available on an empty filtered page while the core still reports a cursor", async () => {
+    const api = makeApi({
+      get: path => {
+        if (path.includes("cursor=page-2")) return { items: [summary(CASE_ID)], nextCursor: null };
+        return { items: [], nextCursor: "page-2" };
+      },
+    });
+    renderSameClient(EDUCATION_PACK, <ExecutionsPage />, api.api);
+    await screen.findByRole("button", { name: s.cases.loadMore });
+    expect(screen.queryByText(SUBJECT_TEXT)).toBeNull();
+    expect(screen.queryByText(s.cases.none)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: s.cases.loadMore }));
+    await screen.findByText(SUBJECT_TEXT);
+  });
+
+  it("shows the empty state only when the whole participation is exhausted", async () => {
+    const api = makeApi({ get: () => ({ items: [], nextCursor: null }) });
+    renderSameClient(EDUCATION_PACK, <ExecutionsPage />, api.api);
+    await screen.findByText(s.cases.none);
+    expect(screen.queryByRole("button", { name: s.cases.loadMore })).toBeNull();
+  });
+
+  it("passes the status filter to the authorized list and uses the pack's record type label", async () => {
+    const api = makeApi({ get: () => ({ items: [summary(CASE_ID)], nextCursor: null }) });
+    renderSameClient(EDUCATION_PACK, <ExecutionsPage />, api.api);
+    await screen.findByText(SUBJECT_TEXT);
+    fireEvent.click(screen.getByRole("button", { name: s.status.completed }));
+    await waitFor(() => expect(api.gets[1]).toBe("/api/cases?limit=50&status=completed"));
+    const row = screen.getByText(SUBJECT_TEXT).closest("tr")!;
+    expect(row.textContent).toContain("Hồ sơ chuyển trường");
+    expect(row.textContent).toContain("truong-tieu-hoc-a1");
+    expect(row.textContent).toContain("phong-giao-duc-huyen-a");
+  });
+
+  it("ignores an old continuation response after changing the status filter", async () => {
+    let finishOldPage!: (page: { items: CaseSummary[]; nextCursor: string | null }) => void;
+    const oldPage = new Promise(resolve => { finishOldPage = resolve; });
+    const api = makeApi({
+      get: path => {
+        if (path.includes("cursor=")) return oldPage;
+        if (path.includes("status=")) return { items: [summary(CASE_ID_2, { subject: "Hồ sơ đã hoàn tất", status: "completed" })], nextCursor: null };
+        return { items: [summary(CASE_ID)], nextCursor: "page-2" };
+      },
+    });
+    renderSameClient(EDUCATION_PACK, <ExecutionsPage />, api.api);
+    fireEvent.click(await screen.findByRole("button", { name: s.cases.loadMore }));
+    fireEvent.click(screen.getByRole("button", { name: s.status.completed }));
+    await screen.findByText("Hồ sơ đã hoàn tất");
+    await act(async () => finishOldPage({ items: [summary(CASE_ID_3)], nextCursor: "page-3" }));
+    expect(screen.queryByText(SUBJECT_TEXT)).toBeNull();
+    expect(screen.queryByRole("button", { name: s.cases.loadMore })).toBeNull();
+  });
+
+  it("renders the 403 message as plain Vietnamese", async () => {
+    const api = makeApi({ get: () => Object.assign(new Error("api"), { status: 403, code: null }) });
+    renderSameClient(EDUCATION_PACK, <ExecutionsPage />, api.api);
+    await screen.findByText(s.errors.forbidden);
+  });
+});
+
+// ---------------------------------------------------------------- case detail
+
+describe("same-client case detail", () => {
+  it("shows the authorized record and the core history without the legacy app-authority sections", async () => {
+    const api = makeApi({
+      get: path => {
+        if (path === `/api/cases/${CASE_ID}`) return DETAIL;
+        if (path === `/api/cases/${CASE_ID}/history`) return HISTORY;
+        throw new Error(`unexpected ${path}`);
+      },
+    });
+    renderSameClient(EDUCATION_PACK, <CaseDetailPage id={CASE_ID} />, api.api);
+    await screen.findByText(DETAIL.subject);
+    expect(api.gets).toEqual([`/api/cases/${CASE_ID}`, `/api/cases/${CASE_ID}/history`]);
+    expect(within(screen.getByRole("main")).getByText("Trần Thị B")).toBeTruthy();
+    const historyEntry = screen.getByText("Tiếp nhận hồ sơ").closest("li")!;
+    expect(within(historyEntry).getByText("Từ chối tiếp nhận")).toBeTruthy();
+    expect(within(historyEntry).getByText("phong-giao-duc-huyen-a")).toBeTruthy();
+    expect(screen.queryByText(s.detail.notes.title)).toBeNull();
+    expect(screen.queryByText(s.detail.files.title)).toBeNull();
+    expect(screen.queryByRole("button", { name: new RegExp(s.detail.completeStep) })).toBeNull();
+    expect(screen.getByRole("link", { name: `← ${s.detail.backToList}` }).getAttribute("href")).toBe("#/ho-so");
+  });
+
+  it("keeps the history Load More while the history page reports a cursor", async () => {
+    const api = makeApi({
+      get: path => {
+        if (path === `/api/cases/${CASE_ID}`) return DETAIL;
+        if (path.includes("cursor=hist-2")) return { items: [], nextCursor: null };
+        if (path === `/api/cases/${CASE_ID}/history`) return { items: [...HISTORY.items], nextCursor: "hist-2" };
+        throw new Error(`unexpected ${path}`);
+      },
+    });
+    renderSameClient(EDUCATION_PACK, <CaseDetailPage id={CASE_ID} />, api.api);
+    await screen.findByText("Tiếp nhận hồ sơ");
+    fireEvent.click(screen.getByRole("button", { name: s.detail.historyLoadMore }));
+    await waitFor(() => expect(api.gets[2]).toBe(`/api/cases/${CASE_ID}/history?cursor=hist-2`));
+    expect(screen.queryByRole("button", { name: s.detail.historyLoadMore })).toBeNull();
+  });
+
+  it("renders the 404 message for a case hidden from the caller", async () => {
+    const api = makeApi({ get: () => Object.assign(new Error("api"), { status: 404, code: null }) });
+    renderSameClient(EDUCATION_PACK, <CaseDetailPage id={CASE_ID} />, api.api);
+    await screen.findByText(s.errors.notFound);
+  });
+
+  it("renders the 403 message for a revoked assignment", async () => {
+    const api = makeApi({ get: () => Object.assign(new Error("api"), { status: 403, code: null }) });
+    renderSameClient(EDUCATION_PACK, <CaseDetailPage id={CASE_ID} />, api.api);
+    await screen.findByText(s.errors.forbidden);
+  });
+});
+
+// ---------------------------------------------------------------- app wiring
+
+describe("the app shell wires the desk to the same-client mode from its configuration", () => {
+  it("serves the case list through the authorized routes and never calls the gateway directly", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("config.json")) {
+        return new Response(JSON.stringify({
+          juncturaUrl: "", issuer: "https://identity.example.test/realms/junctura", clientId: "health-portal-web", oidcMode: "same-client",
+        }), { status: 200 });
+      }
+      if (url.endsWith("api/me")) {
+        return new Response(JSON.stringify({ username: "nv-truong", displayName: "Nguyễn Văn A", facility: "truong-tieu-hoc-a1", groups: ["/truong-tieu-hoc-a1/hoc-vu"], canPublish: false }), { status: 200 });
+      }
+      if (url.endsWith("api/pack")) return new Response(JSON.stringify(EDUCATION_PACK), { status: 200 });
+      if (url.includes("/api/cases")) return new Response(JSON.stringify({ items: [summary(CASE_ID)], nextCursor: null }), { status: 200 });
+      return new Response("{}", { status: 404 });
+    }));
+    auth.set({ accessToken: "e30.e30.sig" });
+    window.location.hash = "#/ho-so";
+    render(<PortalApp />);
+    await screen.findByText(SUBJECT_TEXT);
+    const fetchMock = vi.mocked(fetch);
+    const caseCalls = fetchMock.mock.calls.filter(call => String(call[0]).includes("/api/cases"));
+    expect(caseCalls.length).toBeGreaterThan(0);
+    for (const call of fetchMock.mock.calls) {
+      expect(String(call[0])).not.toMatch(/\/v1\//);
+    }
+  });
+});
