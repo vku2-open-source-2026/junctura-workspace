@@ -8,13 +8,18 @@
 // the caller's own token; an optional `?unit=` selects among verified units),
 // `packProjection` (the public presentation of the installed pack), `core`
 // (the delegated-user transport to DX-OS, server/core-user.mjs) and `now`.
+// In same-client mode (`sameClient`, Workspace #15) the desk's case routes are
+// additionally served from server/cases.mjs under the caller's delegated
+// authority; without it they stay 404 and the public-client demo is unchanged.
 // Errors are `{ error: code }`.
 // Nothing is ever logged here: no tokens, no note or file content.
 import { auditEventsPath, auditExportPath, auditPageOf, auditVerificationOf } from "./audit.mjs";
 import { ApiError } from "./errors.mjs";
 import { AuthError } from "./jwt.mjs";
 import { readOperationsSummary } from "./operations.mjs";
+import { CaseServiceError, createCaseService } from "./cases.mjs";
 import { COLLECTIONS, createFile, createNote, createNotice, filesForExecution, latestNotices, notesForExecution, readFile } from "./store.mjs";
+import { WorkspaceError } from "./workspace-api.mjs";
 
 export { ApiError } from "./errors.mjs";
 
@@ -31,6 +36,12 @@ const authorOf = staff => ({ displayName: staff.displayName, facility: staff.fac
 
 const within = (value, { min, max }) => typeof value === "string" && lengthOf(value) >= min && lengthOf(value) <= max;
 
+function checkQuery(params, allowed) {
+  for (const key of params.keys()) {
+    if (!allowed.includes(key) || params.getAll(key).length > 1) throw new ApiError(400, "invalid_input");
+  }
+}
+
 const send = (res, status, body, headers = {}) => {
   res.writeHead(status, {
     "content-type": "application/json; charset=utf-8",
@@ -43,7 +54,8 @@ const send = (res, status, body, headers = {}) => {
 
 /** A JSON body of a write: `application/json` only, at most 64 KiB, one object. */
 async function readJson(req) {
-  if (!/^application\/json\b/i.test(String(req.headers["content-type"] ?? ""))) throw new ApiError(415, "unsupported_type");
+  const mediaType = String(req.headers["content-type"] ?? "").split(";", 1)[0].trim().toLowerCase();
+  if (mediaType !== "application/json") throw new ApiError(415, "unsupported_type");
   const chunks = [];
   let size = 0;
   for await (const chunk of req) {
@@ -90,7 +102,7 @@ const coreFailure = status => new ApiError(
 );
 
 /** The route returns a response, or throws. `token` is the caller's access token. */
-export function createApp({ verifyToken, junctura, fetchExecution, staffFor, redeemToken, packProjection, core = null, now = () => new Date() }) {
+export function createApp({ verifyToken, junctura, fetchExecution, staffFor, redeemToken, packProjection, core = null, workspace = null, now = () => new Date(), sameClient = null }) {
   /** One DX-OS call with the caller's own bearer, never the application identity. */
   async function coreResponse(token, path, init) {
     if (typeof core !== "function") throw new ApiError(503, "junctura_unavailable");
@@ -144,19 +156,53 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
     return head;
   }
 
+  // Same-client mode (Workspace #15): when wired, the desk's case routes go
+  // through this service under the caller's delegated authority. Without it
+  // the public-client demo keeps its routes and `/api/cases*` stays 404.
+  const cases = sameClient ? createCaseService({ junctura, now, ...sameClient }) : null;
+
+  /** The same-client case routes; null when the path is not one of them. The
+   * caller carries the verified staff, their token and the session subject
+   * (`sub`) the delegated identity must match exactly. */
+  async function caseRoute(req, url, caller) {
+    if (!cases) return null;
+    const { method } = req;
+    const path = url.pathname;
+    if ((path === "/api/cases" || path.startsWith("/api/cases/")) && url.searchParams.getAll("unit").length > 1) {
+      throw new ApiError(400, "invalid_input");
+    }
+    if (path === "/api/cases/options" && method === "GET") return [200, await cases.options(caller)];
+    if (path === "/api/cases") {
+      if (method === "POST") {
+        const body = await readJson(req);
+        return [201, await cases.create(caller, { idempotencyKey: req.headers["idempotency-key"], body })];
+      }
+      if (method === "GET") return [200, await cases.list(caller, url)];
+      return null;
+    }
+    const segments = path.split("/").filter(Boolean);
+    if (segments.length === 3 && segments[0] === "api" && segments[1] === "cases" && method === "GET") {
+      return [200, await cases.detail(caller, segments[2])];
+    }
+    if (segments.length === 4 && segments[0] === "api" && segments[1] === "cases" && segments[3] === "history" && method === "GET") {
+      return [200, await cases.history(caller, segments[2], url)];
+    }
+    return null;
+  }
+
   async function authenticate(req, url) {
     const match = /^Bearer (\S+)$/.exec(String(req.headers.authorization ?? ""));
     if (!match) throw new ApiError(401, "unauthorized");
     const claims = await verifyToken(match[1]);
     // `unit` is the DX-OS audit filter on inspection routes, so the portal
-    // unit selection there travels as `portalUnit`; elsewhere `unit` stays
-    // the existing verified-unit selector.
+    // unit selection there travels as `portalUnit`; the directory takes no
+    // unit selector; elsewhere `unit` stays the verified-unit selector.
     const requestedUnit = url.pathname.startsWith("/api/audit/")
       ? url.searchParams.get("portalUnit")
-      : url.searchParams.get("unit");
+      : url.pathname === "/api/directory" ? null : url.searchParams.get("unit");
     const outcome = await staffFor(match[1], claims, requestedUnit);
     if (!outcome.ok) throw new ApiError(outcome.status, outcome.code);
-    return { staff: outcome.staff, token: match[1] };
+    return { staff: outcome.staff, token: match[1], subject: typeof claims?.sub === "string" ? claims.sub : null };
   }
 
   /** The record must exist on Layer 1, checked with the caller's own token. */
@@ -166,7 +212,7 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
     if (!outcome?.ok) throw new ApiError(503, "junctura_unavailable");
   }
 
-  async function route(req, url, { staff, token }) {
+  async function route(req, url, { staff, token, subject }) {
     const { method } = req;
     const path = url.pathname;
     const segments = path.split("/").filter(Boolean);
@@ -230,6 +276,59 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
       }];
     }
 
+    if (workspace && path === "/api/notices") {
+      if (method === "GET") {
+        checkQuery(url.searchParams, ["unit", "limit", "cursor"]);
+        return [200, await workspace.listNotices({
+          token,
+          staff,
+          subject,
+          limit: url.searchParams.get("limit"),
+          cursor: url.searchParams.get("cursor"),
+        })];
+      }
+      if (method === "POST") {
+        if (staff.canPublish !== true) throw new ApiError(403, "forbidden");
+        checkQuery(url.searchParams, ["unit"]);
+        const input = await readJson(req);
+        return [201, await workspace.publishNotice({
+          token,
+          staff,
+          subject,
+          input,
+          idempotencyKey: req.headers["idempotency-key"] ?? null,
+        })];
+      }
+      return [404, { error: "not_found" }];
+    }
+
+    // /api/notices/{noticeId}/pin
+    if (workspace && method === "POST" && segments.length === 4 && segments[0] === "api" && segments[1] === "notices" && segments[3] === "pin") {
+      if (staff.canPublish !== true) throw new ApiError(403, "forbidden");
+      checkQuery(url.searchParams, ["unit"]);
+      const input = await readJson(req);
+      if (Object.keys(input).length !== 1 || req.headers["idempotency-key"] !== undefined) throw new ApiError(400, "invalid_input");
+      return [200, await workspace.pinNotice({
+        token,
+        staff,
+        subject,
+        noticeId: segments[2],
+        pinned: input.pinned,
+      })];
+    }
+
+    if (workspace && path === "/api/directory" && method === "GET") {
+      checkQuery(url.searchParams, ["type", "unit", "q", "limit", "cursor"]);
+      return [200, await workspace.listDirectory({
+        token,
+        type: url.searchParams.get("type") ?? "units",
+        q: url.searchParams.get("q"),
+        unit: url.searchParams.get("unit"),
+        limit: url.searchParams.get("limit"),
+        cursor: url.searchParams.get("cursor"),
+      })];
+    }
+
     if (path === "/api/bang-tin") {
       if (method === "GET") return [200, { items: await latestNotices(junctura) }];
       if (method === "POST") {
@@ -241,6 +340,8 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
       }
       return [404, { error: "not_found" }];
     }
+
+    if (cases && (segments[1] === "ho-so" || segments[1] === "tep")) return null;
 
     // /api/ho-so/{executionId}/ghi-chu and /api/ho-so/{executionId}/tep
     if (segments.length === 4 && segments[0] === "api" && segments[1] === "ho-so" && (segments[3] === "ghi-chu" || segments[3] === "tep")) {
@@ -304,7 +405,7 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
       }
 
       const caller = await authenticate(req, url);
-      const outcome = await route(req, url, caller);
+      const outcome = await caseRoute(req, url, caller) ?? await route(req, url, caller);
       if (!outcome) return send(res, 404, { error: "not_found" });
       const [status, body, headers] = outcome;
       if (Buffer.isBuffer(body)) {
@@ -314,6 +415,11 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
       return send(res, status, body, headers);
     } catch (error) {
       if (error instanceof ApiError) return send(res, error.status, { error: error.code });
+      if (error instanceof WorkspaceError) return send(res, error.status, {
+        error: error.code,
+        ...(error.requestId ? { requestId: error.requestId } : {}),
+      });
+      if (error instanceof CaseServiceError) return send(res, error.status, { error: error.code });
       if (error instanceof AuthError) return send(res, 401, { error: "unauthorized" });
       const upstream = error?.name === "JuncturaError";
       if (upstream && error.status === 404) return send(res, 404, { error: "not_found" });
