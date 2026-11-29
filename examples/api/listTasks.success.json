@@ -15,6 +15,7 @@
           "taskId": "task-12-tiep-nhan-benh-nhan",
           "caseId": "9f1d2c3a-1111-4222-8333-444455556666",
           "executionId": "chuyen-tuyen:12:345",
+          "definitionKey": "chuyentuyen",
           "stepKey": "tiep-nhan-benh-nhan",
           "name": "Tiếp nhận bệnh nhân",
           "unit": "benh-vien-b",

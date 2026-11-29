@@ -1,0 +1,17 @@
+{
+  "operationId": "claimTask",
+  "scenario": "success",
+  "description": "Y tá Trần Thị B nhận việc tiếp nhận bệnh nhân: DX-OS trả claim đang giữ bởi chính người gọi, hạn claim 30 phút.",
+  "request": {
+    "headers": {},
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "taskId": "task-12-tiep-nhan-benh-nhan",
+      "claimedBy": "Trần Thị B",
+      "claimedUntil": "2026-11-27T09:30:00Z"
+    }
+  }
+}

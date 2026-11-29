@@ -17,6 +17,7 @@ import { createApp } from "./app.mjs";
 import { createVerifier } from "./jwt.mjs";
 import { readPackProjection } from "./pack-projection.mjs";
 import { createStaffFor } from "./staff.mjs";
+import { createTaskCore, createTaskReferences } from "./tasks.mjs";
 import { createTokenRedemption } from "./oidc-token.mjs";
 
 const WEB_CLIENT_ID = "health-portal-web";
@@ -138,7 +139,14 @@ const fetchExecution = async (executionId, token) => {
   }
 };
 
-const server = createServer(createApp({ verifyToken: verifier, junctura, fetchExecution, staffFor, packProjection, redeemToken }));
+// Workflow tasks and their live event feed use the caller's own login bearer:
+// DX-OS keeps the delegated token-exchange path for workflow starts only. The
+// workspace-app records and objects the tasks reference (the ws_cases join and
+// the case-bound files) go through the SDK app identity. Nothing is stored.
+const taskCore = createTaskCore({ baseUrl: juncturaUrl, recordClient: junctura });
+
+const taskReferences = createTaskReferences(backendClientSecret);
+const server = createServer(createApp({ verifyToken: verifier, junctura, fetchExecution, staffFor, packProjection, taskCore, taskReferences, redeemToken }));
 server.listen(port, host, () => {
   console.log(`Junctura Workspace portal API listening on http://${host}:${server.address().port}`);
 });

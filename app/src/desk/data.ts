@@ -126,3 +126,35 @@ export interface FileMeta {
 export interface FileList {
   items: readonly FileMeta[];
 }
+
+// ---------------------------------------------------------------- task inbox (GET /api/tasks)
+
+/** One pending workflow task of the caller's verified groups and units. */
+export interface Task {
+  taskId: string;
+  taskRef: string;
+  caseId: string;
+  executionId: string;
+  definitionKey: string;
+  stepKey: string;
+  name: string;
+  unit: string;
+  candidateGroups: readonly string[];
+  dueAt: string | null;
+  overdue: boolean;
+  claimedBy: string | null;
+  claimedUntil: string | null;
+}
+
+export interface TaskList {
+  items: readonly Task[];
+  nextCursor: string | null;
+}
+
+/** The active claim DX-OS returned for the caller. */
+export interface TaskClaim {
+  taskId: string;
+  claimedBy: string;
+  claimedUntil: string;
+}
+

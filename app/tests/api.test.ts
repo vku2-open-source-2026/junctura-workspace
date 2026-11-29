@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { auth } from "../src/auth";
-import { ApiError, configureApi, getBlob, getJson, postBytes, postJson } from "../src/api";
+import { ApiError, configureApi, getBlob, getJson, postBytes, postJson, streamEvents } from "../src/api";
 
 const json = (status: number, body: unknown): Response =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -48,6 +48,38 @@ describe("getJson", () => {
     stubFetch(() => new Response("gateway down", { status: 502 }));
     const error = await getJson("/v1/audit").catch(reason => reason);
     expect(error).toMatchObject({ status: 502, code: null });
+  });
+});
+
+
+describe("streamEvents", () => {
+  it("parses SSE frames split across chunks and sends the session token", async () => {
+    auth.set({ accessToken: "token-1" });
+    const encoder = new TextEncoder();
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(encoder.encode("event: workflow.task.created\ndata: {\"taskId\":\"task-1\","));
+        controller.enqueue(encoder.encode("\"executionId\":\"exec-1\"}\n\nevent: workflow.task.overdue\ndata: {"));
+        controller.enqueue(encoder.encode("\"taskId\":\"task-2\"}\n\n"));
+        controller.close();
+      },
+    });
+    stubFetch(() => new Response(body, { status: 200, headers: { "Content-Type": "text/event-stream" } }));
+    const events: [string, unknown][] = [];
+    await streamEvents("/api/tasks/events", { onEvent: (event, data) => events.push([event, data]) });
+    expect(events).toEqual([
+      ["workflow.task.created", { taskId: "task-1", executionId: "exec-1" }],
+      ["workflow.task.overdue", { taskId: "task-2" }],
+    ]);
+    expect(new Headers(calls[0].init?.headers).get("Authorization")).toBe("Bearer token-1");
+    expect(new Headers(calls[0].init?.headers).get("Accept")).toBe("text/event-stream");
+  });
+
+  it("throws ApiError when the stream is refused", async () => {
+    stubFetch(() => json(503, { error: "junctura_unavailable" }));
+    const error = await streamEvents("/api/tasks/events", { onEvent: () => {} }).catch(reason => reason);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ status: 503, code: "junctura_unavailable" });
   });
 });
 

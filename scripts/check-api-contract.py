@@ -7,9 +7,10 @@ Dev-only check, sibling of scripts/check-pack-schemas.py: validates the
 OpenAPI document at docs/contracts/workspace-api.openapi.json and the
 synthetic fixtures under examples/api/ against it, without any network or
 runtime. For every fixture the recorded response body must match the
-contract schema of its status. Fixtures whose operation accepts a JSON body
-must validate against the request schema, while invalid-input fixtures must
-be rejected by it. Replay fixtures reuse one Idempotency-Key with an
+contract schema of its status; an SSE fixture records one event-stream frame
+as a string. Fixtures whose operation accepts a JSON body must validate
+against the request schema, while invalid-input fixtures must be rejected by
+it. Replay fixtures reuse one Idempotency-Key with an
 identical body and an identical recorded response, and every mutating
 operation must also carry a same-key different-body case recorded as 409/422
 idempotency_key_reused. Coverage is enforced: each operation needs a success
@@ -41,6 +42,7 @@ SCENARIOS = ("success", "replay", "replay-conflict", "forbidden", "invalid-input
 UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 CURSOR_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 JSON_MEDIA = "application/json"
+EVENT_MEDIA = "text/event-stream"
 
 # The contract document, set once in main; local $refs resolve against it.
 document_holder = [None]
@@ -128,13 +130,19 @@ def json_request_schema(operation):
     return content.get(JSON_MEDIA, {}).get("schema")
 
 
-def response_schema(operation, status):
+def response_representation(operation, status):
+    """The declared media type and schema of one response status; (None, None) when undeclared."""
     response = operation.get("responses", {}).get(str(status))
     if response is None:
-        return None
+        return None, None
     if "$ref" in response:
         response = pointer_get(document_holder[0], response["$ref"])
-    return response.get("content", {}).get(JSON_MEDIA, {}).get("schema")
+    content = response.get("content", {})
+    if JSON_MEDIA in content:
+        return JSON_MEDIA, content[JSON_MEDIA].get("schema")
+    if EVENT_MEDIA in content:
+        return EVENT_MEDIA, content[EVENT_MEDIA].get("schema")
+    return None, None
 
 
 def required_idempotency_key(operation):
@@ -178,10 +186,19 @@ def fixture_problems(fixture, label, operations, registry):
             problems.append(f"{label}: cursor {value!r} is not an opaque cursor")
 
     # Response: the status must be declared and the body must match its schema.
+    # SSE fixtures record one event-stream frame as a string; JSON fixtures are
+    # validated against the response schema of the status.
     status = response.get("status")
-    schema = response_schema(operation, status)
-    if schema is None:
+    media, schema = response_representation(operation, status)
+    if media is None:
         problems.append(f"{label}: status {status!r} is not declared for {method} {path}")
+    elif media == EVENT_MEDIA:
+        if not isinstance(response.get("body"), str):
+            problems.append(f"{label}: SSE response body must be the recorded event-stream string")
+        if fixture.get("response", {}).get("media", EVENT_MEDIA) != EVENT_MEDIA:
+            problems.append(f"{label}: media must be {EVENT_MEDIA!r} for this operation")
+    elif schema is None:
+        problems.append(f"{label}: status {status!r} has no response schema")
     else:
         validator = ref_validator(schema_pointer(schema), registry)
         errors = list(validator.iter_errors(response.get("body")))
