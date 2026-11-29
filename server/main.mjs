@@ -14,11 +14,14 @@ import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
 import { createJuncturaClient } from "@junctura/server-client";
 import { createApp } from "./app.mjs";
+import { createUserCore } from "./core-user.mjs";
 import { createVerifier } from "./jwt.mjs";
-import { readPackProjection } from "./pack-projection.mjs";
+import { projectPack } from "./pack-projection.mjs";
+import { readPack } from "./packs.mjs";
 import { createStaffFor } from "./staff.mjs";
 import { createTaskCore, createTaskReferences } from "./tasks.mjs";
 import { createTokenRedemption } from "./oidc-token.mjs";
+import { createWorkspace } from "./workspace-api.mjs";
 
 const WEB_CLIENT_ID = "health-portal-web";
 const DEFAULT_PORT = 5190;
@@ -51,8 +54,10 @@ const backendClientId = required("JUNCTURA_APP_CLIENT_ID");
 const backendClientSecret = required("JUNCTURA_APP_CLIENT_SECRET");
 
 let junctura;
+let core;
 try {
   junctura = createJuncturaClient({ baseUrl: juncturaUrl, clientId: backendClientId, clientSecret: backendClientSecret });
+  core = createUserCore({ baseUrl: juncturaUrl });
 } catch (error) {
   console.error(`Cannot create the Junctura client: ${error.message}`);
   process.exit(1);
@@ -90,27 +95,32 @@ if (portalMode === "same-client") {
 // the shared preflight reader. Deployment chooses the pack by configuration
 // (JUNCTURA_PACK_DIR, a fixture pack under examples/packs/); the default is
 // the sample pack in that directory. A missing or malformed pack stops the
-// backend before it serves.
+// backend before it serves. The public projection is what `GET /api/pack`
+// serves; the same read also keeps the pack's own unit fixtures for the
+// same-client case routes, which resolve receiver units and step routing
+// server-side (they never reach the public projection).
 const packDir = env.JUNCTURA_PACK_DIR
   ?? fileURLToPath(new URL("../examples/packs/health", import.meta.url));
 
-let packProjection;
+let pack;
 try {
-  packProjection = await readPackProjection(packDir);
-  console.log(`Serving the pack projection of "${packProjection.pack.name}" (${packProjection.pack.id} ${packProjection.pack.version}) from ${packDir}`);
+  const result = await readPack(packDir);
+  if (!result.ok) {
+    const summary = result.errors.map(error => `${error.code} at ${error.file}${error.path} — ${error.message}`).join("; ");
+    throw new Error(summary);
+  }
+  pack = result.pack;
 } catch (error) {
-  console.error(error.message);
+  console.error(`the pack at ${packDir} is not usable: ${error.message}`);
   process.exit(1);
 }
+const packProjection = projectPack(pack);
+console.log(`Serving the pack projection of "${packProjection.pack.name}" (${packProjection.pack.id} ${packProjection.pack.version}) from ${packDir}`);
 
 /** The caller's verified identity on Layer 1, with the caller's own token; never logged. */
 const fetchIdentity = async token => {
   try {
-    const response = await fetch(`${juncturaUrl}/v1/identity`, {
-      headers: { authorization: `Bearer ${token}` },
-      redirect: "error",
-      signal: AbortSignal.timeout(10_000),
-    });
+    const response = await core(token, "/v1/identity");
     if (!response.ok) {
       await response.body?.cancel();
       return { status: response.status };
@@ -122,16 +132,13 @@ const fetchIdentity = async token => {
 };
 
 /** Staff identity from the Directory: verified membership of the caller, no fallback. */
-const staffFor = createStaffFor({ expectedTenant: required("JUNCTURA_TENANT"), fetchIdentity });
+const expectedTenant = required("JUNCTURA_TENANT");
+const staffFor = createStaffFor({ expectedTenant, fetchIdentity });
 
 /** Profile existence on Layer 1, with the caller's own token; never logged. */
 const fetchExecution = async (executionId, token) => {
   try {
-    const response = await fetch(`${juncturaUrl}/v1/workflows/executions/${executionId}`, {
-      headers: { authorization: `Bearer ${token}` },
-      redirect: "error",
-      signal: AbortSignal.timeout(10_000),
-    });
+    const response = await core(token, `/v1/workflows/executions/${encodeURIComponent(executionId)}`);
     await response.body?.cancel();
     return { ok: response.ok, status: response.status };
   } catch {
@@ -139,14 +146,28 @@ const fetchExecution = async (executionId, token) => {
   }
 };
 
-// Workflow tasks and their live event feed use the caller's own login bearer:
-// DX-OS keeps the delegated token-exchange path for workflow starts only. The
-// workspace-app records and objects the tasks reference (the ws_cases join and
-// the case-bound files) go through the SDK app identity. Nothing is stored.
-const taskCore = createTaskCore({ baseUrl: juncturaUrl, recordClient: junctura });
+// The Tier 3 notice board and directory read DX-OS on the caller's behalf: the
+// user bearer is exchanged for a short-lived delegated bearer through the
+// backend application identity, and the collection schema is registered
+// desired-state before the first notice read or write.
+const workspace = createWorkspace({ junctura, baseUrl: juncturaUrl });
 
+
+// Same-client mode (Workspace #15): the desk's case routes run under the
+// caller's delegated authority through server/cases.mjs, with the mounted
+// pack (manifest, unit fixtures and BPMN sources for the content-hash check)
+// resolving options and step routing server-side. The legacy public client
+// keeps its original sign-in flow and gateway calls.
+const sameClient = portalMode === "same-client"
+  ? { juncturaUrl, expectedTenant, pack }
+  : null;
+
+
+const taskCore = createTaskCore(core);
 const taskReferences = createTaskReferences(backendClientSecret);
-const server = createServer(createApp({ verifyToken: verifier, junctura, fetchExecution, staffFor, packProjection, taskCore, taskReferences, redeemToken }));
+const server = createServer(createApp({
+  verifyToken: verifier, junctura, fetchExecution, staffFor, packProjection, redeemToken, core, workspace, sameClient, taskCore, taskReferences,
+}));
 server.listen(port, host, () => {
   console.log(`Junctura Workspace portal API listening on http://${host}:${server.address().port}`);
 });

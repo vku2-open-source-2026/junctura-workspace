@@ -4,7 +4,9 @@
   "description": "Nhận việc đã bị người khác giữ claim: 409 task_claimed kèm người giữ và hạn claim, không thay đổi claim hiện có.",
   "request": {
     "headers": {},
-    "body": null
+    "body": {
+      "taskRef": "example_task_routing_payload.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    }
   },
   "response": {
     "status": 409,

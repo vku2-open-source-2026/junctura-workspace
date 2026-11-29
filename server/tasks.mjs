@@ -1,19 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Junctura Contributors
 // SPDX-License-Identifier: Apache-2.0
-// Task inbox of the Tier 3 Workspace API: the pending workflow tasks of the
-// caller's verified groups and units, and completing or claiming one of them.
-//
-// The pinned workflow-task operations authenticate with the caller's own login
-// bearer (Keycloak login with the task's verified unit and candidate group);
-// DX-OS restricts the delegated token-exchange bearer to workflow starts, so
-// the Workspace never exchanges the token for these calls. The npm SDK release
-// in server/package.json has no user-bearer option yet, so this module talks to
-// the same public Gateway surface with the user's bearer directly for them.
-// The workspace-app records and objects that those tasks reference (the
-// `ws_cases` mirror join and the case-bound file uploads) are /v2 resources
-// owned by the Workspace application itself, so they go through `recordClient`,
-// the app-identity client of the SDK, exactly like the rest of the portal
-// storage. It never stores anything: no task, case or claim is cached here.
+// Task commands use the login bearer. DX-OS checks the current task unit and
+// candidate group on every command, including replay.
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 const MAX_BODY_BYTES = 1024 * 1024;
@@ -78,64 +66,33 @@ async function boundedJson(response) {
   }
 }
 
-const taskQuery = ({ limit, cursor, overdue }) => {
-  const query = new URLSearchParams({ limit: String(limit) });
+const taskQuery = ({ unit, limit, cursor, overdue }) => {
+  const query = new URLSearchParams({ unit, limit: String(limit) });
   if (cursor !== undefined && cursor !== null) query.set("cursor", cursor);
   if (overdue !== undefined && overdue !== null) query.set("overdue", String(overdue));
   return query;
 };
 
-/**
- * The task surface of DX-OS. `baseUrl` is the Gateway origin; the caller's
- * token is passed per call and never retained. `recordClient` is the
- * app-identity client (the `@junctura/server-client` client) whose `request`
- * method reaches the same Gateway with the Workspace application credentials;
- * the `ws_cases` mirror join and the case-bound file uploads go through it,
- * because /v2 records and objects are app-owned resources. Errors carry the
- * upstream status and error code, plus the parsed conflict body (for
- * `task_claimed`/`task_already_completed`) where DX-OS sends one.
- */
-export function createTaskCore({ baseUrl, fetch: fetchFn = globalThis.fetch, timeoutMs = 15_000, recordClient = null }) {
-  const base = new URL(baseUrl);
-  if (base.username || base.password || base.search || base.hash || base.pathname !== "/" ||
-    (base.protocol !== "https:" && !(base.protocol === "http:" && ["127.0.0.1", "localhost", "[::1]"].includes(base.hostname)))) {
-    throw new TypeError("Use an HTTPS Gateway origin, or HTTP loopback for local development");
-  }
-  if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 60_000) {
-    throw new TypeError("timeoutMs must be between 1 and 60000");
-  }
-
-  async function request(path, { method = "GET", token, body, idempotencyKey, signal, stream = false } = {}) {
-    if (typeof path !== "string" || !/^\/v[12]\//.test(path) || /[\\#\r\n]/.test(path)) {
-      throw new TypeError("Use a versioned public Gateway path");
-    }
-    const url = new URL(path, base);
-    if (url.origin !== base.origin || !/^\/v[12]\//.test(url.pathname)) throw new TypeError("Gateway path escapes the public API");
-    const headers = new Headers({ authorization: `Bearer ${token}` });
-    if (body !== undefined && !(body instanceof FormData)) headers.set("content-type", "application/json");
-    if (stream) headers.set("accept", "text/event-stream");
-    if (idempotencyKey) headers.set("idempotency-key", idempotencyKey);
-    const requestSignal = stream
-      ? signal
-      : signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs);
+/** The task contract on top of the shared user-bearer transport. */
+export function createTaskCore(userCore) {
+  async function request(token, path, { method = "GET", body, idempotencyKey, signal, stream = false } = {}) {
+    const headers = {};
+    if (body instanceof Uint8Array) headers["content-type"] = "application/octet-stream";
+    else if (body !== undefined) headers["content-type"] = "application/json";
+    if (stream) headers.accept = "text/event-stream";
+    if (idempotencyKey) headers["idempotency-key"] = idempotencyKey;
     let response;
     try {
-      response = await fetchFn(url, {
-        method,
-        headers,
-        body: body instanceof FormData || body === undefined ? body : JSON.stringify(body),
-        redirect: "error",
-        signal: requestSignal,
+      response = await userCore(token, path, {
+        method, headers, signal, stream,
+        body: body === undefined || body instanceof Uint8Array ? body : JSON.stringify(body),
       });
     } catch {
       throw new TaskCoreError(0, "junctura_unavailable");
     }
     if (!response.ok) {
-      let detail = null;
-      try {
-        detail = await boundedJson(response);
-      } catch { /* Never echo an untrusted error body. */ }
-      const requestId = response.headers.get("x-request-id");
+      const detail = await boundedJson(response).catch(() => null);
+      const requestId = response.headers.get("x-request-id") ?? detail?.requestId;
       throw new TaskCoreError(response.status, typeof detail?.error === "string" ? detail.error : "request_failed", {
         requestId: UUID.test(requestId ?? "") ? requestId : null,
         body: detail,
@@ -144,73 +101,19 @@ export function createTaskCore({ baseUrl, fetch: fetchFn = globalThis.fetch, tim
     return response;
   }
 
-  /** One app-identity call through the SDK client, normalized to `TaskCoreError`. */
-  async function recordRequest(path, { method = "GET", body, idempotencyKey } = {}) {
-    if (!recordClient || typeof recordClient.request !== "function") {
-      throw new TaskCoreError(503, "junctura_unavailable");
-    }
-    let response;
-    try {
-      response = await recordClient.request(path, {
-        method,
-        ...(body === undefined ? {} : { body }),
-        ...(idempotencyKey ? { idempotencyKey } : {}),
-      });
-    } catch (error) {
-      const status = Number.isInteger(error?.status) && error.status > 0 ? error.status : 0;
-      const code = typeof error?.code === "string" && /^[a-z][a-z0-9_]{0,79}$/.test(error.code) ? error.code : "request_failed";
-      throw new TaskCoreError(status, code, { requestId: error?.requestId ?? null });
-    }
-    if (!response?.ok) {
-      let detail = null;
-      try {
-        detail = await boundedJson(response);
-      } catch { /* Never echo an untrusted error body. */ }
-      const requestId = response.headers.get("x-request-id");
-      throw new TaskCoreError(response.status, typeof detail?.error === "string" ? detail.error : "request_failed", {
-        requestId: UUID.test(requestId ?? "") ? requestId : null,
-        body: detail,
-      });
-    }
-    return response;
-  }
-
-  async function listTasks(token, { limit = 50, cursor, overdue } = {}) {
-    return boundedJson(await request(`/v1/workflows/tasks?${taskQuery({ limit, cursor, overdue })}`, { token }));
-  }
-
-  /** The ws_cases mirror record of one execution, read with the app identity; null without a case. */
-  async function getCaseId(executionId) {
-    const query = new URLSearchParams({ limit: "1", "where[executionId]": `eq:${JSON.stringify(executionId)}` });
-    let result;
-    try {
-      result = await boundedJson(await recordRequest(`/v2/data/ws_cases?${query}`));
-    } catch (error) {
-      if (error?.status === 404) return null;
-      throw error;
-    }
-    if (!Array.isArray(result?.items) || result.items.length > 1) throw new TaskCoreError(502, "invalid_response");
-    if (!result.items.length) return null;
-    const [item] = result.items;
-    if (item?.data?.executionId !== executionId || !UUID.test(item?.id ?? "")) throw new TaskCoreError(502, "invalid_response");
-    return item.id;
-  }
-
-  async function checkCase({ caseId, executionId }) {
-    const result = await boundedJson(await recordRequest(`/v2/data/ws_cases/${caseId}`));
-    if (result?.id !== caseId || result?.data?.executionId !== executionId) throw new TaskCoreError(502, "invalid_response");
+  async function listTasks(token, options) {
+    return boundedJson(await request(token, `/v1/workflows/tasks?${taskQuery(options)}`));
   }
 
   async function claimTask(token, taskId) {
-    const result = await boundedJson(await request(`/v1/workflows/tasks/${encodeURIComponent(taskId)}/claim`, { method: "POST", token }));
+    const result = await boundedJson(await request(token, `/v1/workflows/tasks/${encodeURIComponent(taskId)}/claim`, { method: "POST" }));
     if (result?.taskId !== taskId) throw new TaskCoreError(502, "invalid_response");
     return result;
   }
 
   async function completeTask(token, executionId, body, idempotencyKey) {
-    const response = await request(`/v1/workflows/executions/${encodeURIComponent(executionId)}/complete`, {
+    const response = await request(token, `/v1/workflows/executions/${encodeURIComponent(executionId)}/complete`, {
       method: "POST",
-      token,
       body,
       idempotencyKey,
     });
@@ -219,19 +122,14 @@ export function createTaskCore({ baseUrl, fetch: fetchFn = globalThis.fetch, tim
       || result?.execution?.id !== executionId) throw new TaskCoreError(502, "invalid_response");
   }
 
-  async function uploadFile(id, caseId, { bytes, name }, idempotencyKey) {
-    const body = new FormData();
-    body.set("file", new Blob([bytes], { type: "application/octet-stream" }), name);
-    body.set("recordRef", new Blob([JSON.stringify({ collection: "ws_cases", id: caseId })], { type: "application/json" }));
-    const result = await boundedJson(await recordRequest(`/v2/objects/${id}`, { method: "PUT", body, idempotencyKey }));
-    if (result?.id !== id || result?.recordRef?.id !== caseId || result?.recordRef?.collection !== "ws_cases") {
-      throw new TaskCoreError(502, "invalid_response");
-    }
+  async function uploadFile(token, id, bytes, idempotencyKey) {
+    const result = await boundedJson(await request(token, `/v2/objects/${id}`, { method: "PUT", body: bytes, idempotencyKey }));
+    if (result?.id !== id) throw new TaskCoreError(502, "invalid_response");
   }
 
   function streamEvents(token, signal) {
-    return request("/v1/events", { token, signal, stream: true });
+    return request(token, "/v1/events", { signal, stream: true });
   }
 
-  return Object.freeze({ listTasks, getCaseId, checkCase, claimTask, completeTask, uploadFile, streamEvents });
+  return Object.freeze({ listTasks, claimTask, completeTask, uploadFile, streamEvents });
 }

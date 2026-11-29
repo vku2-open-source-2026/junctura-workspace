@@ -3,11 +3,16 @@
   "scenario": "replay-conflict",
   "description": "Gửi lại Idempotency-Key K-DONE đã dùng nhưng đổi quyết định: bị từ chối 422 idempotency_key_reused, quyết định cũ vẫn giữ nguyên.",
   "request": {
-    "headers": { "Idempotency-Key": "a1b2c3d4-3333-4444-8555-666677778888" },
+    "headers": {
+      "Idempotency-Key": "a1b2c3d4-3333-4444-8555-666677778888"
+    },
     "body": {
+      "taskRef": "example_task_routing_payload.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
       "decision": "tu-choi-tiep-nhan",
       "reason": "Thiếu giấy tờ",
-      "form": { "ma-chuyen-tuyen": "CT-2026-0001" }
+      "form": {
+        "ma-chuyen-tuyen": "CT-2026-0001"
+      }
     }
   },
   "response": {

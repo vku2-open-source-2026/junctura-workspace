@@ -1,0 +1,14 @@
+{
+  "operationId": "setNoticePinned",
+  "scenario": "forbidden",
+  "description": "Nhân viên không có quyền đăng bảng tin không được ghim hay bỏ ghim tin.",
+  "request": {
+    "headers": {},
+    "query": {},
+    "body": { "pinned": true }
+  },
+  "response": {
+    "status": 403,
+    "body": { "error": "forbidden" }
+  }
+}

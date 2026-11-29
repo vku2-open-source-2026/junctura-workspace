@@ -6,26 +6,26 @@
 // application), `fetchExecution` (profile existence on Layer 1 with the caller's
 // token), `staffFor` (the caller's verified Directory identity, resolved with
 // the caller's own token; an optional `?unit=` selects among verified units),
-// `packProjection` (the public presentation of the installed pack),
-// `taskCore` (the user-bearer workflow-task surface of DX-OS, whose workspace
-// record and object calls go through the app identity) and `now`.
+// `packProjection` (the public presentation of the installed pack), `core`
+// (the user-bearer transport to DX-OS), `taskCore` (workflow task commands
+// and events over that transport), `taskReferences` and `now`.
+// In same-client mode (`sameClient`, Workspace #15) the desk's case routes are
+// additionally served from server/cases.mjs under the caller's delegated
+// authority; without it they stay 404 and the public-client demo is unchanged.
 // Errors are `{ error: code }`.
 // Nothing is ever logged here: no tokens, no note or file content.
 import { once } from "node:events";
 import { StringDecoder } from "node:string_decoder";
+import { auditEventsPath, auditExportPath, auditPageOf, auditVerificationOf } from "./audit.mjs";
+import { ApiError } from "./errors.mjs";
 import { AuthError } from "./jwt.mjs";
+import { readOperationsSummary } from "./operations.mjs";
+import { CaseServiceError, createCaseService } from "./cases.mjs";
 import { COLLECTIONS, createFile, createNote, createNotice, filesForExecution, latestNotices, notesForExecution, readFile } from "./store.mjs";
 import { TaskCoreError } from "./tasks.mjs";
+import { WorkspaceError } from "./workspace-api.mjs";
 
-export class ApiError extends Error {
-  constructor(status, code, details = undefined) {
-    super(code);
-    this.name = "ApiError";
-    this.status = status;
-    this.code = code;
-    this.details = details;
-  }
-}
+export { ApiError } from "./errors.mjs";
 
 const EXECUTION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const TASK_ID = /^[A-Za-z0-9:_-]{1,128}$/;
@@ -38,7 +38,8 @@ const FILE_TYPES = new Set(["application/pdf", "image/png", "image/jpeg"]);
 const NOTICE_TITLE = { min: 1, max: 120 };
 const NOTICE_BODY = { min: 1, max: 2000 };
 const NOTE_TEXT = { min: 1, max: 1000 };
-const TASK_RECORD_COLLECTIONS = new Set(["ws_cases", "ws_case_notes", "ws_case_files", "ws_notices"]);
+
+const TASK_RECORD_COLLECTIONS = new Set(["ws_case_notes", "ws_case_files"]);
 const TASK_IDENTITY_FIELDS = ["id", "author", "openedBy", "createdAt", "updatedAt", "createdBy", "updatedBy", "owner", "ownerAppId", "tenantId"];
 const TASK_CONFLICTS = new Set(["task_claimed", "task_already_completed", "task_conflict"]);
 const TASK_EVENTS = new Set(["workflow.task.created", "workflow.task.due_soon", "workflow.task.overdue"]);
@@ -75,14 +76,15 @@ function taskOf(task) {
     || typeof task.executionId !== "string" || !TASK_ID.test(task.executionId)
     || typeof task.definitionKey !== "string" || !DEFINITION_KEY.test(task.definitionKey)
     || typeof task.stepKey !== "string" || !TASK_ID.test(task.stepKey)
-    || !within(task.name, { min: 1, max: 120 })
+    || !within(task.name, { min: 0, max: 120 })
     || typeof task.unit !== "string" || !/^[a-z][a-z0-9-]{1,63}$/.test(task.unit)
     || !Array.isArray(task.candidateGroups) || task.candidateGroups.length === 0
+    || new Set(task.candidateGroups).size !== task.candidateGroups.length
     || !task.candidateGroups.every(group => typeof group === "string" && /^[a-z][a-z0-9-]{1,63}$/.test(group))
     || !(task.dueAt === null || validDateTime(task.dueAt))
     || typeof task.overdue !== "boolean"
     || (task.claimedBy === null ? task.claimedUntil !== null
-      : !within(task.claimedBy, { min: 1, max: 120 }) || !validDateTime(task.claimedUntil))) {
+      : !within(task.claimedBy, { min: 1, max: 255 }) || !validDateTime(task.claimedUntil))) {
     throw new ApiError(503, "junctura_unavailable");
   }
   return {
@@ -114,7 +116,7 @@ function taskErrorOf(error) {
   if (error.status === 409) {
     if (!TASK_CONFLICTS.has(error.code)) return new ApiError(503, "junctura_unavailable");
     if (error.code === "task_claimed") {
-      if (!within(error.body?.claimedBy, { min: 1, max: 120 }) || !validDateTime(error.body?.claimedUntil)) {
+      if (!within(error.body?.claimedBy, { min: 1, max: 255 }) || !validDateTime(error.body?.claimedUntil)) {
         return new ApiError(503, "junctura_unavailable");
       }
       details.claimedBy = error.body.claimedBy;
@@ -123,8 +125,8 @@ function taskErrorOf(error) {
     return new ApiError(409, error.code, details);
   }
   if (error.status === 413) return new ApiError(413, "too_large");
-  if (error.status === 422 && error.code === "idempotency_key_reused") {
-    return new ApiError(422, "idempotency_key_reused", details);
+  if (error.status === 422) {
+    return new ApiError(422, error.code === "idempotency_key_reused" ? error.code : "invalid_input", details);
   }
   return new ApiError(503, "junctura_unavailable");
 }
@@ -133,6 +135,12 @@ const lengthOf = value => [...String(value)].length;
 const authorOf = staff => ({ displayName: staff.displayName, facility: staff.facility });
 
 const within = (value, { min, max }) => typeof value === "string" && lengthOf(value) >= min && lengthOf(value) <= max;
+
+function checkQuery(params, allowed) {
+  for (const key of params.keys()) {
+    if (!allowed.includes(key) || params.getAll(key).length > 1) throw new ApiError(400, "invalid_input");
+  }
+}
 
 const send = (res, status, body, headers = {}) => {
   res.writeHead(status, {
@@ -146,7 +154,8 @@ const send = (res, status, body, headers = {}) => {
 
 /** A JSON body of a write: `application/json` only, at most 64 KiB, one object. */
 async function readJson(req) {
-  if (!/^application\/json\b/i.test(String(req.headers["content-type"] ?? ""))) throw new ApiError(415, "unsupported_type");
+  const mediaType = String(req.headers["content-type"] ?? "").split(";", 1)[0].trim().toLowerCase();
+  if (mediaType !== "application/json") throw new ApiError(415, "unsupported_type");
   const chunks = [];
   let size = 0;
   for await (const chunk of req) {
@@ -187,15 +196,113 @@ async function readFileBody(req) {
   return { name, type, bytes };
 }
 
+const coreFailure = status => new ApiError(
+  status === 400 ? 400 : status === 401 ? 401 : status === 403 ? 403 : status === 404 ? 404 : 503,
+  status === 400 ? "invalid_input" : status === 401 ? "unauthorized" : status === 403 ? "forbidden" : status === 404 ? "not_found" : "junctura_unavailable",
+);
+
 /** The route returns a response, or throws. `token` is the caller's access token. */
-export function createApp({ verifyToken, junctura, fetchExecution, staffFor, redeemToken, packProjection, taskCore, taskReferences, now = () => new Date() }) {
+export function createApp({ verifyToken, junctura, fetchExecution, staffFor, redeemToken, packProjection, core = null, workspace = null, taskCore, taskReferences, now = () => new Date(), sameClient = null }) {
+  /** One DX-OS call with the caller's own bearer, never the application identity. */
+  async function coreResponse(token, path, init) {
+    if (typeof core !== "function") throw new ApiError(503, "junctura_unavailable");
+    let response;
+    try {
+      response = await core(token, path, init);
+    } catch {
+      throw new ApiError(503, "junctura_unavailable");
+    }
+    if (!response || typeof response.status !== "number") throw new ApiError(503, "junctura_unavailable");
+    if (!response.ok) {
+      try { await response.body?.cancel(); } catch { /* the error answer is not repeated */ }
+      throw coreFailure(response.status);
+    }
+    return response;
+  }
+
+  /** A JSON DX-OS answer with the caller's authority; authorization and input errors pass through. */
+  async function readCoreJson(token, path, init) {
+    const response = await coreResponse(token, path, init);
+    try {
+      const value = await response.json();
+      if (value === null || typeof value !== "object") throw new Error("not an object");
+      return value;
+    } catch {
+      throw new ApiError(503, "junctura_unavailable");
+    }
+  }
+
+  /** The inspection query without the portal-only unit selector; DX-OS never sees it. */
+  function auditParams(url) {
+    const params = new URLSearchParams(url.searchParams);
+    params.delete("portalUnit");
+    return params;
+  }
+
+  /** The head line of an audit export must be the chain head Core promises. */
+  function chainHeadOf(bytes) {
+    const line = bytes.toString("utf8").split("\n", 1)[0];
+    let head;
+    try {
+      head = JSON.parse(line);
+    } catch {
+      throw new ApiError(503, "junctura_unavailable");
+    }
+    if (head === null || typeof head !== "object" || head.type !== "chainHead"
+      || !Number.isInteger(head.sequence) || head.sequence < 0
+      || typeof head.hash !== "string" || !/^sha256:[0-9a-f]{64}$/.test(head.hash)) {
+      throw new ApiError(503, "junctura_unavailable");
+    }
+    return head;
+  }
+
+  // Same-client mode (Workspace #15): when wired, the desk's case routes go
+  // through this service under the caller's delegated authority. Without it
+  // the public-client demo keeps its routes and `/api/cases*` stays 404.
+  const cases = sameClient ? createCaseService({ junctura, now, ...sameClient }) : null;
+
+  /** The same-client case routes; null when the path is not one of them. The
+   * caller carries the verified staff, their token and the session subject
+   * (`sub`) the delegated identity must match exactly. */
+  async function caseRoute(req, url, caller) {
+    if (!cases) return null;
+    const { method } = req;
+    const path = url.pathname;
+    if ((path === "/api/cases" || path.startsWith("/api/cases/")) && url.searchParams.getAll("unit").length > 1) {
+      throw new ApiError(400, "invalid_input");
+    }
+    if (path === "/api/cases/options" && method === "GET") return [200, await cases.options(caller)];
+    if (path === "/api/cases") {
+      if (method === "POST") {
+        const body = await readJson(req);
+        return [201, await cases.create(caller, { idempotencyKey: req.headers["idempotency-key"], body })];
+      }
+      if (method === "GET") return [200, await cases.list(caller, url)];
+      return null;
+    }
+    const segments = path.split("/").filter(Boolean);
+    if (segments.length === 3 && segments[0] === "api" && segments[1] === "cases" && method === "GET") {
+      return [200, await cases.detail(caller, segments[2])];
+    }
+    if (segments.length === 4 && segments[0] === "api" && segments[1] === "cases" && segments[3] === "history" && method === "GET") {
+      return [200, await cases.history(caller, segments[2], url)];
+    }
+    return null;
+  }
+
   async function authenticate(req, url) {
     const match = /^Bearer (\S+)$/.exec(String(req.headers.authorization ?? ""));
     if (!match) throw new ApiError(401, "unauthorized");
     const claims = await verifyToken(match[1]);
-    const outcome = await staffFor(match[1], claims, url.searchParams.get("unit"));
+    // `unit` is the DX-OS audit filter on inspection routes, so the portal
+    // unit selection there travels as `portalUnit`; the directory takes no
+    // unit selector; elsewhere `unit` stays the verified-unit selector.
+    const requestedUnit = url.pathname.startsWith("/api/audit/")
+      ? url.searchParams.get("portalUnit")
+      : url.pathname === "/api/directory" ? null : url.searchParams.get("unit");
+    const outcome = await staffFor(match[1], claims, requestedUnit);
     if (!outcome.ok) throw new ApiError(outcome.status, outcome.code);
-    return { staff: outcome.staff, token: match[1], subject: claims?.sub };
+    return { staff: outcome.staff, token: match[1], subject: typeof claims?.sub === "string" ? claims.sub : null };
   }
 
   /** The record must exist on Layer 1, checked with the caller's own token. */
@@ -205,16 +312,17 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
     if (!outcome?.ok) throw new ApiError(503, "junctura_unavailable");
   }
 
-  function core() {
+  function tasksCore() {
     if (!taskCore) throw new ApiError(503, "junctura_unavailable");
     return taskCore;
   }
 
-  async function taskPage(token, subject, options) {
+  async function taskPage(caller, options) {
+    const { token, subject, staff } = caller;
     if (!taskReferences || !subject) throw new ApiError(503, "junctura_unavailable");
     let upstream;
     try {
-      upstream = await core().listTasks(token, options);
+      upstream = await tasksCore().listTasks(token, { ...options, unit: staff.facility });
     } catch (error) {
       throw taskErrorOf(error) ?? new ApiError(503, "junctura_unavailable");
     }
@@ -225,20 +333,16 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
     }
 
     const tasks = upstream.items.map(taskOf);
-    const ids = [...new Set(tasks.map(task => task.executionId))];
-    const caseIds = new Map();
-    try {
-      for (let i = 0; i < ids.length; i += 10) {
-        const batch = await Promise.all(ids.slice(i, i + 10).map(async id => [id, await core().getCaseId(id)]));
-        for (const [id, caseId] of batch) caseIds.set(id, caseId);
-      }
-    } catch {
+    if (tasks.some(task => task.unit !== staff.facility ||
+      !task.candidateGroups.some(group => staff.groups.includes(`/${task.unit}/${group}`)))) {
       throw new ApiError(503, "junctura_unavailable");
     }
-    const items = tasks.flatMap(task => {
-      const caseId = caseIds.get(task.executionId);
-      if (!caseId) return [];
-      return [{ ...task, caseId, taskRef: taskReferences.issue({ ...task, caseId }, subject) }];
+    const caseIds = cases && tasks.length
+      ? await cases.taskCaseIds(caller, [...new Set(tasks.map(task => task.executionId))])
+      : new Map();
+    const items = tasks.map(task => {
+      const caseId = caseIds.get(task.executionId) ?? null;
+      return { ...task, caseId, taskRef: taskReferences.issue({ ...task, caseId }, subject) };
     });
     return { items, nextCursor: upstream.nextCursor };
   }
@@ -284,19 +388,18 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
     return Object.fromEntries(form);
   }
 
-  function recordsOf(input, task, staff) {
+  function recordsOf(input, task) {
     if (input.records === undefined) return undefined;
     if (!Array.isArray(input.records) || input.records.length < 1 || input.records.length > 10) throw new ApiError(400, "invalid_input");
     for (const record of input.records) {
       if (!isRecord(record) || !TASK_RECORD_COLLECTIONS.has(record.collection) || !isRecord(record.data)
         || Object.keys(record).some(key => key !== "collection" && key !== "data")) throw new ApiError(400, "invalid_input");
-      const { collection, data } = record;
+      const { data } = record;
       if (TASK_IDENTITY_FIELDS.some(field => Object.hasOwn(data, field))) throw new ApiError(400, "invalid_input");
-      if (collection === "ws_notices" && !staff.canPublish) throw new ApiError(403, "forbidden");
-      if (collection !== "ws_notices" && !Object.hasOwn(data, "caseId") && !Object.hasOwn(data, "executionId")) {
+      if (!Object.hasOwn(data, "caseId") && !Object.hasOwn(data, "executionId")) {
         throw new ApiError(400, "invalid_input");
       }
-      if ((Object.hasOwn(data, "caseId") && data.caseId !== task.caseId)
+      if ((Object.hasOwn(data, "caseId") && (!task.caseId || data.caseId !== task.caseId))
         || (Object.hasOwn(data, "executionId") && data.executionId !== task.executionId)
         || (Object.hasOwn(data, "unit") && data.unit !== task.unit)
         || Object.hasOwn(data, "senderUnit") || Object.hasOwn(data, "receiverUnit")) throw new ApiError(400, "invalid_input");
@@ -304,23 +407,16 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
     return input.records;
   }
 
-  function readTaskReference(reference, subject, taskId) {
+  function readTaskReference(reference, { subject, staff }, taskId) {
     if (!taskReferences || !subject) throw new ApiError(503, "junctura_unavailable");
     const task = taskReferences.read(reference, subject, taskId);
     if (!task) throw new ApiError(400, "invalid_input");
+    if (task.unit !== staff.facility) throw new ApiError(403, "forbidden");
     return task;
   }
 
-  async function checkTaskCase(task) {
-    try {
-      await core().checkCase(task);
-    } catch (error) {
-      if (error?.status === 404) throw new ApiError(404, "not_found");
-      throw new ApiError(503, "junctura_unavailable");
-    }
-  }
-
-  async function completeTask(req, { token, subject, staff }, taskId) {
+  async function completeTask(req, caller, taskId) {
+    const { token, subject } = caller;
     const key = req.headers["idempotency-key"];
     if (typeof key !== "string" || !IDEMPOTENCY_KEY.test(key)) throw new ApiError(400, "invalid_input");
     const input = await readJson(req);
@@ -329,34 +425,33 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
       || (input.reason !== undefined && !within(input.reason, { min: 1, max: 500 }))
       || (input.form !== undefined && !isRecord(input.form))) throw new ApiError(400, "invalid_input");
 
-    const task = readTaskReference(input.taskRef, subject, taskId);
+    const task = readTaskReference(input.taskRef, caller, taskId);
     const form = validateTaskForm(taskStep(task), input, subject, taskId);
-    const records = recordsOf(input, task, staff);
+    const records = recordsOf(input, task);
     const output = {
       decision: input.decision,
       ...(input.reason !== undefined ? { reason: input.reason } : {}),
       ...(input.form !== undefined ? { form } : {}),
     };
-    await checkTaskCase(task);
     try {
-      await core().completeTask(token, task.executionId, { taskId, output, records }, key);
+      await tasksCore().completeTask(token, task.executionId, { taskId, output, records }, key);
     } catch (error) {
       throw taskErrorOf(error) ?? new ApiError(503, "junctura_unavailable");
     }
     return [202, { taskId, caseId: task.caseId, completionStatus: "pending" }];
   }
 
-  async function uploadTaskFile(req, { token, subject }, taskId) {
+  async function uploadTaskFile(req, caller, taskId) {
+    const { token, subject } = caller;
     const key = req.headers["idempotency-key"];
     if (typeof key !== "string" || !IDEMPOTENCY_KEY.test(key)) throw new ApiError(400, "invalid_input");
-    const task = readTaskReference(req.headers["x-task-ref"], subject, taskId);
+    const task = readTaskReference(req.headers["x-task-ref"], caller, taskId);
     if (!taskStep(task).form?.fields.some(field => field.type === "file")) throw new ApiError(400, "invalid_input");
-    const file = await readFileBody(req);
-    await checkTaskCase(task);
+    const { bytes } = await readFileBody(req);
     await claimTask(token, taskId);
     const id = taskReferences.fileId(key, subject, taskId);
     try {
-      await core().uploadFile(id, task.caseId, file, key);
+      await tasksCore().uploadFile(token, id, bytes, key);
     } catch (error) {
       if (error?.status === 422 && error.code === "malware_detected") throw new ApiError(422, "malware_detected");
       if (error?.status === 409 && error.code === "staging_conflict") throw new ApiError(409, "staging_conflict");
@@ -368,11 +463,11 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
   async function claimTask(token, taskId) {
     let upstream;
     try {
-      upstream = await core().claimTask(token, taskId);
+      upstream = await tasksCore().claimTask(token, taskId);
     } catch (error) {
       throw taskErrorOf(error) ?? new ApiError(503, "junctura_unavailable");
     }
-    if (!isRecord(upstream) || !within(upstream.claimedBy, { min: 1, max: 120 }) || !validDateTime(upstream.claimedUntil)) {
+    if (!isRecord(upstream) || !within(upstream.claimedBy, { min: 1, max: 255 }) || !validDateTime(upstream.claimedUntil)) {
       throw new ApiError(503, "junctura_unavailable");
     }
     return [200, { taskId, claimedBy: upstream.claimedBy, claimedUntil: upstream.claimedUntil }];
@@ -386,7 +481,7 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
     const deadline = setTimeout(close, 15_000);
     let upstream;
     try {
-      upstream = await core().streamEvents(token, controller.signal);
+      upstream = await tasksCore().streamEvents(token, controller.signal);
       if (!upstream.body || !/^text\/event-stream(?:;|$)/i.test(upstream.headers.get("content-type") ?? "")) {
         throw new ApiError(503, "junctura_unavailable");
       }
@@ -406,11 +501,14 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
     });
     res.write(": connected\n\n");
     const decoder = new StringDecoder("utf8");
+    const idle = setTimeout(close, 30_000);
     let buffer = "";
     try {
       for await (const chunk of upstream.body) {
-        buffer += decoder.write(Buffer.from(chunk));
+        idle.refresh();
+        buffer = (buffer + decoder.write(Buffer.from(chunk))).replace(/\r\n|\r(?!$)/g, "\n");
         for (let end = buffer.indexOf("\n\n"); end >= 0; end = buffer.indexOf("\n\n")) {
+          if (end > MAX_JSON) return;
           const frame = buffer.slice(0, end);
           buffer = buffer.slice(end + 2);
           const event = /^event: ([^\n]+)\n/.exec(frame)?.[1];
@@ -423,6 +521,7 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
     } catch {
       // The live-only feed reconnects and reads the current inbox on interruption.
     } finally {
+      clearTimeout(idle);
       res.off("close", close);
       close();
       if (!res.destroyed) res.end();
@@ -446,8 +545,57 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
       }];
     }
 
+    // The operations report reads the case mirror with the caller's bearer:
+    // DX-OS owns the count and its replayable source, the portal owns neither.
+    if (path === "/api/operations/summary") {
+      if (method !== "GET") return [404, { error: "not_found" }];
+      if ([...url.searchParams.keys()].some(name => name !== "unit")) throw new ApiError(400, "invalid_input");
+      return [200, await readOperationsSummary({
+        readJson: corePath => readCoreJson(token, corePath),
+        now,
+      })];
+    }
+
+    // Audit inspection: only the documented filters and paging reach DX-OS;
+    // a user without management audit.read gets Core's 403, never the app's.
+    if (path === "/api/audit/events") {
+      if (method !== "GET") return [404, { error: "not_found" }];
+      return [200, auditPageOf(await readCoreJson(token, auditEventsPath(auditParams(url))))];
+    }
+
+    if (path === "/api/audit/verify") {
+      if (method !== "POST") return [404, { error: "not_found" }];
+      if ([...url.searchParams.keys()].some(name => name !== "portalUnit")) throw new ApiError(400, "invalid_input");
+      const verification = await readCoreJson(token, "/v1/audit-events/verify", {
+        method: "POST",
+        body: "{}",
+        headers: { "content-type": "application/json" },
+      });
+      return [200, auditVerificationOf(verification)];
+    }
+
+    if (path === "/api/audit/export") {
+      if (method !== "GET") return [404, { error: "not_found" }];
+      const response = await coreResponse(token, auditExportPath(auditParams(url)));
+      let bytes;
+      try {
+        bytes = Buffer.from(await response.arrayBuffer());
+      } catch {
+        throw new ApiError(503, "junctura_unavailable");
+      }
+      const head = chainHeadOf(bytes);
+      return [200, bytes, {
+        "content-type": "application/x-ndjson; charset=utf-8",
+        "content-disposition": `attachment; filename="audit-${stamp().replace(/[:.]/g, "-")}.ndjson"`,
+        "cache-control": "no-store",
+        "x-audit-chain-sequence": String(head.sequence),
+        "x-audit-chain-hash": head.hash,
+      }];
+    }
+
     if (path === "/api/tasks" && method === "GET") {
-      const page = await taskPage(token, subject, {
+      checkQuery(url.searchParams, ["unit", "limit", "cursor", "overdue"]);
+      const page = await taskPage(caller, {
         limit: taskLimit(url.searchParams.get("limit")),
         cursor: taskCursor(url.searchParams.get("cursor")),
         overdue: taskOverdue(url.searchParams.get("overdue")),
@@ -466,9 +614,66 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
       }
       if (!TASK_ID.test(taskId)) throw new ApiError(400, "invalid_input");
       if (method !== "POST") return [404, { error: "not_found" }];
+      checkQuery(url.searchParams, ["unit"]);
       if (segments[3] === "complete") return completeTask(req, caller, taskId);
       if (segments[3] === "files") return uploadTaskFile(req, caller, taskId);
+      const input = await readJson(req);
+      if (Object.keys(input).some(key => key !== "taskRef")) throw new ApiError(400, "invalid_input");
+      readTaskReference(input.taskRef, caller, taskId);
       return claimTask(token, taskId);
+    }
+
+    if (workspace && path === "/api/notices") {
+      if (method === "GET") {
+        checkQuery(url.searchParams, ["unit", "limit", "cursor"]);
+        return [200, await workspace.listNotices({
+          token,
+          staff,
+          subject,
+          limit: url.searchParams.get("limit"),
+          cursor: url.searchParams.get("cursor"),
+        })];
+      }
+      if (method === "POST") {
+        if (staff.canPublish !== true) throw new ApiError(403, "forbidden");
+        checkQuery(url.searchParams, ["unit"]);
+        const input = await readJson(req);
+        return [201, await workspace.publishNotice({
+          token,
+          staff,
+          subject,
+          input,
+          idempotencyKey: req.headers["idempotency-key"] ?? null,
+        })];
+      }
+      return [404, { error: "not_found" }];
+    }
+
+    // /api/notices/{noticeId}/pin
+    if (workspace && method === "POST" && segments.length === 4 && segments[0] === "api" && segments[1] === "notices" && segments[3] === "pin") {
+      if (staff.canPublish !== true) throw new ApiError(403, "forbidden");
+      checkQuery(url.searchParams, ["unit"]);
+      const input = await readJson(req);
+      if (Object.keys(input).length !== 1 || req.headers["idempotency-key"] !== undefined) throw new ApiError(400, "invalid_input");
+      return [200, await workspace.pinNotice({
+        token,
+        staff,
+        subject,
+        noticeId: segments[2],
+        pinned: input.pinned,
+      })];
+    }
+
+    if (workspace && path === "/api/directory" && method === "GET") {
+      checkQuery(url.searchParams, ["type", "unit", "q", "limit", "cursor"]);
+      return [200, await workspace.listDirectory({
+        token,
+        type: url.searchParams.get("type") ?? "units",
+        q: url.searchParams.get("q"),
+        unit: url.searchParams.get("unit"),
+        limit: url.searchParams.get("limit"),
+        cursor: url.searchParams.get("cursor"),
+      })];
     }
 
     if (path === "/api/bang-tin") {
@@ -482,6 +687,8 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
       }
       return [404, { error: "not_found" }];
     }
+
+    if (cases && (segments[1] === "ho-so" || segments[1] === "tep")) return null;
 
     // /api/ho-so/{executionId}/ghi-chu and /api/ho-so/{executionId}/tep
     if (segments.length === 4 && segments[0] === "api" && segments[1] === "ho-so" && (segments[3] === "ghi-chu" || segments[3] === "tep")) {
@@ -547,9 +754,10 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
       const caller = await authenticate(req, url);
       if (url.pathname === "/api/tasks/events") {
         if (req.method !== "GET") return send(res, 404, { error: "not_found" });
+        checkQuery(url.searchParams, ["unit"]);
         return await streamTasks(res, caller.token);
       }
-      const outcome = await route(req, url, caller);
+      const outcome = await caseRoute(req, url, caller) ?? await route(req, url, caller);
       if (!outcome) return send(res, 404, { error: "not_found" });
       const [status, body, headers] = outcome;
       if (Buffer.isBuffer(body)) {
@@ -559,7 +767,12 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
       return send(res, status, body, headers);
     } catch (error) {
       if (res.destroyed) return;
-      if (error instanceof ApiError) return send(res, error.status, { error: error.code, ...(error.details ?? {}) });
+      if (error instanceof ApiError) return send(res, error.status, { error: error.code, ...error.details });
+      if (error instanceof WorkspaceError) return send(res, error.status, {
+        error: error.code,
+        ...(error.requestId ? { requestId: error.requestId } : {}),
+      });
+      if (error instanceof CaseServiceError) return send(res, error.status, { error: error.code });
       if (error instanceof AuthError) return send(res, 401, { error: "unauthorized" });
       const upstream = error?.name === "JuncturaError";
       if (upstream && error.status === 404) return send(res, 404, { error: "not_found" });
