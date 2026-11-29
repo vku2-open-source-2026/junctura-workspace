@@ -1,0 +1,20 @@
+{
+  "operationId": "uploadTaskFile",
+  "scenario": "replay",
+  "description": "Gửi lại đúng key và cùng byte, nhận lại biên nhận gốc.",
+  "request": {
+    "headers": {
+      "Idempotency-Key": "b1b2c3d4-3333-4444-8555-666677778888",
+      "Content-Type": "application/pdf",
+      "X-Task-Ref": "example_task_routing_payload.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "X-File-Name": "document.pdf"
+    },
+    "body": "%PDF-1.5"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "fileRef": "7dd47a93-86ba-4922-8888-a6a81a68dfbb.BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+    }
+  }
+}

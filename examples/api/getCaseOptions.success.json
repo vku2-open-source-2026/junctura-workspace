@@ -1,0 +1,33 @@
+{
+  "operationId": "getCaseOptions",
+  "scenario": "success",
+  "description": "Nhân viên học vụ được phép mở hồ sơ chuyển trường theo gói đang chọn.",
+  "request": { "headers": {}, "body": null },
+  "response": {
+    "status": 200,
+    "body": {
+      "senderUnit": { "id": "truong-tieu-hoc-a1", "name": "Tiểu học A1" },
+      "unitTypes": [{ "id": "phong-giao-duc", "name": "Phòng giáo dục" }],
+      "groups": [{ "id": "hoc-vu", "name": "Học vụ" }],
+      "workflows": [{
+        "id": "chuyentruong",
+        "name": "Chuyển trường",
+        "recordType": "chuyen-truong",
+        "recordTypeName": "Hồ sơ chuyển trường",
+        "senderGroups": ["hoc-vu"],
+        "receiverGroups": ["van-thu", "lanh-dao", "hoc-vu"],
+        "openRole": "hoc-vu",
+        "openForm": {
+          "fields": [
+            { "id": "ho-ten-hoc-sinh", "label": "Họ tên học sinh", "type": "text", "required": true },
+            { "id": "lop-hien-tai", "label": "Lớp hiện tại", "type": "text", "required": true },
+            { "id": "truong-chuyen-den", "label": "Trường muốn chuyển đến", "type": "text", "required": true }
+          ]
+        },
+        "receiverUnitTypes": ["phong-giao-duc", "truong"],
+        "receiverUnits": [{ "id": "phong-giao-duc-huyen-a", "name": "Phòng Giáo dục Huyện A", "unitType": "phong-giao-duc" }],
+        "dueInDays": 2
+      }]
+    }
+  }
+}

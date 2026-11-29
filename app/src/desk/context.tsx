@@ -43,6 +43,13 @@ interface DeskContextValue {
   api: DeskApi;
   staff: DeskStaff;
   signOut: () => void;
+  /**
+   * Same-client mode (Workspace #15): the desk's case list, detail and open
+   * form run on the portal backend's authorized `/api/cases*` routes under the
+   * caller's delegated authority. When false, the legacy public-client demo
+   * keeps calling the Layer-1 gateway directly.
+   */
+  sameClient: boolean;
 }
 
 const DeskContext = createContext<DeskContextValue | null>(null);
@@ -51,12 +58,13 @@ export interface DeskProviderProps {
   staff: DeskStaff;
   api: DeskApi;
   signOut: () => void;
+  sameClient?: boolean;
   children: ReactNode;
 }
 
 /** Provides the signed-in staff member, the API transport and sign-out to the desk pages. */
-export const DeskProvider = ({ staff, api, signOut, children }: DeskProviderProps) => {
-  const value = useMemo(() => ({ staff, api, signOut }), [staff, api, signOut]);
+export const DeskProvider = ({ staff, api, signOut, sameClient = false, children }: DeskProviderProps) => {
+  const value = useMemo(() => ({ staff, api, signOut, sameClient }), [staff, api, signOut, sameClient]);
   return <DeskContext.Provider value={value}>{children}</DeskContext.Provider>;
 };
 

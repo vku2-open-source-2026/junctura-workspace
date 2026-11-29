@@ -35,11 +35,11 @@ interface ByteCall {
 const genericGet = (path: string): unknown => {
   if (path.includes("executions")) return { items: [] };
   if (path.includes("definitions")) return { items: [] };
+  if (path.includes("/api/notices")) return { items: [] };
+  if (path.includes("/api/directory")) return { items: [] };
   if (path.includes("bang-tin")) return { items: [] };
   if (path.includes("ghi-chu")) return { items: [] };
   if (path.includes("/tep")) return { items: [] };
-  if (path.includes("organizations")) return { root: { id: "root", name: "Nền tảng", kind: "platform" } };
-  if (path.includes("principals")) return { items: [] };
   if (path.includes("summary")) return { definitions: [], totals: { definitions: 0, running: 0, completed: 0, cancelled: 0 } };
   return {};
 };

@@ -1,22 +1,26 @@
 // SPDX-FileCopyrightText: 2026 Junctura Contributors
 // SPDX-License-Identifier: Apache-2.0
 // Route tests of the Tier 3 task API. Every test runs the real Workspace
-// handler and the real user-bearer task core against a stateful mock of the
-// pinned DX-OS wire surface on the HTTP loopback: the authorized task inbox,
-// the ws_cases mirror join, claims, completion with the durable outbox and the
+// handler and the real user-bearer transport against a stateful in-process
+// DX-OS fixture: the authorized task inbox,
+// the delegated execution lookup, claims, completion with the durable outbox and the
 // live SSE feed. The mock checks the caller's own token on every call, so the
 // tests also prove no app-scoped fallback ever replaces the staff bearer.
 import assert from "node:assert/strict";
-import { createServer } from "node:http";
+import { EventEmitter } from "node:events";
+import { Readable } from "node:stream";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { createApp } from "../app.mjs";
+import { createUserCore } from "../core-user.mjs";
 import { AuthError } from "../jwt.mjs";
-import { readPackProjection } from "../pack-projection.mjs";
+import { projectPack } from "../pack-projection.mjs";
+import { readPack } from "../packs.mjs";
 import { createTaskCore, createTaskReferences } from "../tasks.mjs";
 
 const PACK_DIR = fileURLToPath(new URL("../../examples/packs/education", import.meta.url));
-const PACK = await readPackProjection(PACK_DIR);
+const { pack } = await readPack(PACK_DIR);
+const PACK = projectPack(pack);
 const CASE_ID = "9f1d2c3a-1111-4222-8333-444455556666";
 const CASE_ID_2 = "11111111-2222-4333-8444-555555555555";
 const TASK_ID = "task-12-tiep-nhan-ho-so";
@@ -59,166 +63,158 @@ const staff = {
   username: "vanthu.truong",
   displayName: "Nguyễn Văn A",
   facility: "phong-giao-duc",
-  groups: ["/phong-giao-duc/van-thu"],
+  groups: ["/phong-giao-duc/van-thu", "/phong-giao-duc/lanh-dao"],
   canPublish: false,
 };
 
 /** A stateful mock of the DX-OS user-bearer surface the task core calls. */
-async function startMockCore({ tasks = [taskOne], cases = { [taskOne.executionId]: CASE_ID, [taskTwo.executionId]: CASE_ID_2 }, claim = null, complete = null, listStatus = 0, completeStatus = 0, claimStatus = 0, streamStatus = 0 } = {}) {
+function mockCore({ tasks = [taskOne], cases = { [taskOne.executionId]: CASE_ID, [taskTwo.executionId]: CASE_ID_2 }, claim = null, complete = null, listStatus = 0, completeStatus = 0, claimStatus = 0, streamStatus = 0 } = {}) {
   const state = { tasks, cases, claim, complete, listStatus, completeStatus, claimStatus, streamStatus, calls: [], receipts: new Map() };
-  const server = createServer((request, response) => {
-    const chunks = [];
-    request.on("data", chunk => chunks.push(chunk));
-    request.on("end", async () => {
-      const url = new URL(request.url, "http://loopback");
-      const bytes = Buffer.concat(chunks);
-      const header = request.headers["content-type"] ?? "";
-      const body = header.startsWith("multipart/form-data")
-        ? await new Response(bytes, { headers: { "content-type": header } }).formData()
-        : bytes.length ? JSON.parse(bytes.toString("utf8")) : null;
-      const call = { method: request.method, path: url.pathname, query: url.search, headers: request.headers, body };
-      state.calls.push(call);
-      const json = (status, payload, headers = {}) => {
-        response.writeHead(status, { "content-type": "application/json", ...headers });
-        response.end(JSON.stringify(payload));
-      };
-      // /v1 workflow and event routes answer to the caller's own login bearer;
-      // the /v2 app-owned records and objects answer to the workspace app identity.
-      const appCall = url.pathname.startsWith("/v2/");
-      if (request.headers.authorization !== (appCall ? "Bearer app" : "Bearer good")) {
-        return json(401, { error: "not_authenticated" });
-      }
+  const base = "https://core.example.test";
+  const fetcher = async (url, request) => {
+    const headers = Object.fromEntries(new Headers(request.headers));
+    const header = headers["content-type"] ?? "";
+    const bytes = request.body ?? Buffer.alloc(0);
+    const body = header === "application/octet-stream" ? bytes : bytes.length ? JSON.parse(bytes) : null;
+    state.calls.push({ method: request.method, path: url.pathname, query: url.search, headers, body });
+    const json = (status, payload, headers) => Response.json(payload, { status, headers });
 
-      if (request.method === "GET" && url.pathname === "/v1/workflows/tasks") {
-        if (state.listStatus) return json(state.listStatus, { error: "unavailable" });
-        const limit = Number(url.searchParams.get("limit") ?? 20);
-        const offset = Number(url.searchParams.get("cursor") ?? 0);
-        const all = url.searchParams.get("overdue") === "true" ? state.tasks.filter(task => task.overdue) : state.tasks;
-        const items = all.slice(offset, offset + limit);
-        const next = offset + items.length < all.length ? String(offset + items.length) : null;
-        return json(200, { items, nextCursor: next });
+    if (url.pathname === "/v1/token-exchange") {
+      if (headers.authorization !== "Bearer app" || body?.subjectToken !== "good") {
+        return json(403, { error: "forbidden" });
       }
+      return json(200, { access_token: "delegated", token_type: "Bearer" });
+    }
+    if (request.method === "GET" && url.pathname === "/v1/identity") {
+      if (headers.authorization !== "Bearer delegated") return json(403, { error: "forbidden" });
+      return json(200, {
+        subject: SUBJECT, tenantId: "example", roles: ["core-reader"], groups: staff.groups,
+        units: [staff.facility], unitPaths: [{ id: staff.facility, path: `/example/${staff.facility}` }],
+      });
+    }
+    if (request.method === "GET" && url.pathname.startsWith("/v1/workflows/executions/")) {
+      if (headers.authorization !== "Bearer delegated") return json(403, { error: "forbidden" });
+      const id = decodeURIComponent(url.pathname.split("/").at(-1));
+      if (!state.cases[id]) return json(404, { error: "not_found" });
+      return json(200, { id, caseId: state.cases[id] });
+    }
+    if (headers.authorization !== "Bearer good") return json(401, { error: "not_authenticated" });
 
-      if (request.method === "GET" && url.pathname === "/v2/data/ws_cases") {
-        const where = url.searchParams.get("where[executionId]");
-        if (!where?.startsWith('eq:"')) return json(400, { error: "invalid_query" });
-        const executionId = JSON.parse(where.slice(3));
-        const caseId = state.cases[executionId];
-        return json(200, { items: caseId ? [{ id: caseId, data: { executionId } }] : [], nextCursor: null });
+    if (request.method === "GET" && url.pathname === "/v1/workflows/tasks") {
+      if (state.listStatus) return json(state.listStatus, { error: "unavailable" });
+      const limit = Number(url.searchParams.get("limit") ?? 20);
+      const offset = Number(url.searchParams.get("cursor") ?? 0);
+      const all = url.searchParams.get("overdue") === "true" ? state.tasks.filter(task => task.overdue) : state.tasks;
+      const items = all.slice(offset, offset + limit);
+      const next = offset + items.length < all.length ? String(offset + items.length) : null;
+      return json(200, { items, nextCursor: next });
+    }
+
+    if (request.method === "PUT" && url.pathname.startsWith("/v2/objects/")) {
+      if (header !== "application/octet-stream" || !bytes.length || !headers["idempotency-key"]) {
+        return json(400, { error: "invalid_request" });
       }
+      return json(201, { id: url.pathname.split("/").at(-1), size: bytes.length });
+    }
 
-      if (request.method === "GET" && url.pathname.startsWith("/v2/data/ws_cases/")) {
-        const id = url.pathname.split("/").at(-1);
-        const match = Object.entries(state.cases).find(([, caseId]) => caseId === id);
-        if (!match) return json(404, { error: "not_found" });
-        return json(200, { id, data: { executionId: match[0] } });
+    if (request.method === "POST" && /^\/v1\/workflows\/tasks\/[^/]+\/claim$/.test(url.pathname)) {
+      if (state.claimStatus) {
+        return json(state.claimStatus, state.claim ?? { error: "task_claimed", claimedBy: "Trần Thị B", claimedUntil: "2026-11-27T09:30:00Z" }, { "x-request-id": "6f2e3d4c-5555-4666-8777-888899990000" });
       }
+      return json(200, state.claim ?? { taskId: decodeURIComponent(url.pathname.split("/").at(-2)), claimedBy: staff.username, claimedUntil: "2026-11-29T00:30:00Z" });
+    }
 
-      if (request.method === "PUT" && url.pathname.startsWith("/v2/objects/")) {
-        const file = body.get("file");
-        const ref = body.get("recordRef");
-        if (file?.type !== "application/octet-stream" || ref?.type !== "application/json") {
-          return json(415, { error: "invalid_multipart" });
-        }
-        return json(201, { id: url.pathname.split("/").at(-1), recordRef: JSON.parse(await ref.text()) });
+    if (request.method === "POST" && /^\/v1\/workflows\/executions\/.+\/complete$/.test(url.pathname)) {
+      if (state.completeStatus) return json(state.completeStatus, state.complete ?? { error: "task_claimed" }, { "x-request-id": "6f2e3d4c-5555-4666-8777-888899990000" });
+      const executionId = decodeURIComponent(url.pathname.split("/").at(-2));
+      const key = headers["idempotency-key"];
+      const receipt = state.receipts.get(`${executionId}:${key}`);
+      if (receipt) {
+        if (receipt.digest !== JSON.stringify(body)) return json(422, { error: "idempotency_key_reused" });
+        return json(202, receipt.answer);
       }
-
-      if (request.method === "POST" && /^\/v1\/workflows\/tasks\/[^/]+\/claim$/.test(url.pathname)) {
-        if (state.claimStatus) {
-          return json(state.claimStatus, state.claim ?? { error: "task_claimed", claimedBy: "Trần Thị B", claimedUntil: "2026-11-27T09:30:00Z" }, { "x-request-id": "6f2e3d4c-5555-4666-8777-888899990000" });
-        }
-        return json(200, state.claim ?? { taskId: decodeURIComponent(url.pathname.split("/").at(-2)), claimedBy: staff.username, claimedUntil: "2026-11-29T00:30:00Z" });
+      if (!state.tasks.some(task => task.taskId === body.taskId && task.executionId === executionId)) {
+        return json(404, { error: "not_found" });
       }
+      const answer = state.complete ?? { taskId: body.taskId, completionStatus: "pending", execution: { id: executionId, status: "running", input: {} } };
+      state.receipts.set(`${executionId}:${key}`, { digest: JSON.stringify(body), answer });
+      state.tasks = state.tasks.filter(task => task.taskId !== body.taskId);
+      return json(202, answer);
+    }
 
-      if (request.method === "POST" && /^\/v1\/workflows\/executions\/.+\/complete$/.test(url.pathname)) {
-        if (state.completeStatus) return json(state.completeStatus, state.complete ?? { error: "task_claimed" }, { "x-request-id": "6f2e3d4c-5555-4666-8777-888899990000" });
-        const executionId = decodeURIComponent(url.pathname.split("/").at(-2));
-        const key = request.headers["idempotency-key"];
-        const receipt = state.receipts.get(`${executionId}:${key}`);
-        if (receipt) {
-          if (receipt.digest !== JSON.stringify(body)) return json(422, { error: "idempotency_key_reused" });
-          return json(202, receipt.answer);
-        }
-        if (!state.tasks.some(task => task.taskId === body.taskId && task.executionId === executionId)) {
-          return json(404, { error: "not_found" });
-        }
-        const answer = state.complete ?? { taskId: body.taskId, completionStatus: "pending", execution: { id: executionId, status: "running", input: {} } };
-        state.receipts.set(`${executionId}:${key}`, { digest: JSON.stringify(body), answer });
-        state.tasks = state.tasks.filter(task => task.taskId !== body.taskId);
-        return json(202, answer);
-      }
+    if (request.method === "GET" && url.pathname === "/v1/events") {
+      if (state.streamStatus) return json(state.streamStatus, { error: "unavailable" });
+      const encoder = new TextEncoder();
+      const body = new ReadableStream({
+        start(controller) {
+          controller.enqueue(encoder.encode('event: record.status.changed\ndata: {"recordId":"other"}\n\n'));
+          controller.enqueue(encoder.encode('event: workflow.task.created\r'));
+          controller.enqueue(encoder.encode('\ndata: {"taskId":"task-12-tiep-nhan-ho-so","executionId":"chuyentruong:12:345"}\r\n\r\n'));
+          controller.close();
+        },
+      });
+      return new Response(body, { headers: { "content-type": "text/event-stream" } });
+    }
 
-      if (request.method === "GET" && url.pathname === "/v1/events") {
-        if (state.streamStatus) return json(state.streamStatus, { error: "unavailable" });
-        response.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store" });
-        response.write('event: record.status.changed\ndata: {"recordId":"other"}\n\n');
-        response.write('event: workflow.task.created\ndata: {"taskId":"task-12-tiep-nhan-ho-so","executionId":"chuyentruong:12:345"}\n\n');
-        setTimeout(() => response.end(), 20);
-        return;
-      }
-
-      return json(404, { error: "not_found" });
-    });
-  });
-  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
-  return {
-    state,
-    base: `http://127.0.0.1:${server.address().port}`,
-    close: () => new Promise(resolve => server.close(resolve)),
+    return json(404, { error: "not_found" });
   };
+  return { state, base, fetcher };
 }
 
 async function withApp(options, run) {
-  const core = await startMockCore(options);
-  // The SDK app-identity client the Workspace uses for its own /v2 records and
-  // objects, pointed at the same mock: a distinct bearer, never the user token.
-  const recordClient = {
-    request: (path, { method = "GET", body, idempotencyKey } = {}) => fetch(new URL(path, core.base), {
+  const core = mockCore(options);
+  const junctura = {
+    request: (path, { method, json }) => core.fetcher(new URL(path, core.base), {
       method,
-      headers: { authorization: "Bearer app", ...(idempotencyKey ? { "idempotency-key": idempotencyKey } : {}) },
-      ...(body === undefined ? {} : { body }),
+      headers: { authorization: "Bearer app", "content-type": "application/json" },
+      body: JSON.stringify(json),
     }),
   };
-  async function openPortal() {
-    const app = createServer(createApp({
-      verifyToken: async token => {
-        if (token === "other") return { sub: "login-43", preferred_username: staff.username };
-        if (token !== "good") throw new AuthError("bad token");
-        return { sub: SUBJECT, preferred_username: staff.username };
+  const userCore = createUserCore({ baseUrl: core.base, fetcher: core.fetcher });
+  const openPortal = () => createApp({
+    verifyToken: async token => {
+      if (token === "other") return { sub: "login-43", preferred_username: staff.username };
+      if (token !== "good") throw new AuthError("bad token");
+      return { sub: SUBJECT, preferred_username: staff.username };
+    },
+    staffFor: async () => ({ ok: true, staff }),
+    junctura,
+    fetchExecution: async () => ({ ok: true, status: 200 }),
+    packProjection: PACK,
+    taskCore: createTaskCore(userCore),
+    sameClient: options.legacy ? null : { juncturaUrl: core.base, expectedTenant: "example", pack, fetcher: core.fetcher },
+    taskReferences: createTaskReferences("shared-test-secret"),
+    now: () => new Date("2026-11-29T00:00:00Z"),
+  });
+  let app = openPortal();
+  const request = async (url, { method = "GET", headers = HEADERS, body } = {}) => {
+    const req = Object.assign(Readable.from(body === undefined ? [] : [body]), { url, method, headers });
+    const chunks = [];
+    let head;
+    let response;
+    const res = Object.assign(new EventEmitter(), {
+      writeHead(status, headers) { head = { status, headers }; },
+      write(chunk) { chunks.push(Buffer.from(chunk)); return true; },
+      end(chunk) {
+        if (chunk !== undefined) this.write(chunk);
+        response = new Response(Buffer.concat(chunks), head);
       },
-      staffFor: async () => ({ ok: true, staff }),
-      junctura: {},
-      fetchExecution: async () => ({ ok: true, status: 200 }),
-      packProjection: PACK,
-      taskCore: createTaskCore({ baseUrl: core.base, timeoutMs: 2000, recordClient }),
-      taskReferences: createTaskReferences("shared-test-secret"),
-      now: () => new Date("2026-11-29T00:00:00Z"),
-    }));
-    await new Promise(resolve => app.listen(0, "127.0.0.1", resolve));
-    return app;
-  }
-  let app = await openPortal();
-  const origin = () => `http://127.0.0.1:${app.address().port}`;
-  try {
-    return await run(origin(), core, async () => {
-      await new Promise(resolve => app.close(resolve));
-      app = await openPortal();
-      return origin();
     });
-  } finally {
-    await new Promise(resolve => app.close(resolve));
-    await core.close();
-  }
+    await app(req, res);
+    assert.ok(response instanceof Response);
+    return response;
+  };
+  return run(request, core, () => { app = openPortal(); return request; });
 }
 
-const get = (base, path, headers = HEADERS) => fetch(new URL(path, base), { headers });
-const post = (base, path, body, headers = HEADERS) => fetch(new URL(path, base), {
+const get = (request, path, headers = HEADERS) => request(path, { headers });
+const post = (request, path, body, headers = HEADERS) => request(path, {
   method: "POST",
-  headers: { ...headers, ...(body === undefined ? {} : { "content-type": "application/json" }) },
-  body: body === undefined ? undefined : JSON.stringify(body),
+  headers,
+  body: body === undefined ? undefined : Buffer.from(JSON.stringify(body)),
 });
 
-test("GET /api/tasks lists the caller's inbox with cases, deadlines and claims joined", async () => {
+test("GET /api/tasks lists the caller's inbox with authorized case links, deadlines and claims", async () => {
   await withApp({ tasks: [taskOne, taskTwo] }, async (base, core) => {
     const response = await get(base, "/api/tasks?limit=50");
     assert.equal(response.status, 200);
@@ -260,10 +256,49 @@ test("GET /api/tasks lists the caller's inbox with cases, deadlines and claims j
     });
     const listCall = core.state.calls.find(call => call.path === "/v1/workflows/tasks");
     assert.equal(listCall.headers.authorization, "Bearer good", "the caller's own token, never the app identity");
-    const joinCall = core.state.calls.find(call => call.path === "/v2/data/ws_cases");
-    assert.equal(joinCall.headers.authorization, "Bearer app", "the ws_cases join reads the workspace mirror with the app identity, never the user token");
+    const reads = core.state.calls.filter(call => call.path.startsWith("/v1/workflows/executions/"));
+    assert.equal(reads.length, 2);
+    assert.ok(reads.every(call => call.headers.authorization === "Bearer delegated"));
+    assert.equal(core.state.calls.filter(call => call.path === "/v1/token-exchange").length, 1);
+    assert.equal(new URLSearchParams(listCall.query).get("unit"), staff.facility);
     assert.equal(new URLSearchParams(listCall.query).get("limit"), "50");
     assert.equal(new URLSearchParams(listCall.query).get("overdue"), null);
+  });
+});
+
+test("an authorized task remains actionable when Core has no accessible case ID", async () => {
+  for (const options of [{ cases: {} }, { legacy: true }]) {
+    await withApp(options, async (base, core) => {
+      const response = await get(base, "/api/tasks");
+      assert.equal(response.status, 200);
+      const { items } = await response.json();
+      assert.equal(items.length, 1);
+      assert.equal(items[0].caseId, null);
+      const completion = await post(base, `/api/tasks/${TASK_ID}/complete`, {
+        taskRef: items[0].taskRef,
+        decision: "tiep-nhan",
+        records: [{ collection: "ws_case_notes", data: { executionId: taskOne.executionId, text: "Đã nhận" } }],
+      }, { ...HEADERS, "idempotency-key": KEY });
+      assert.equal(completion.status, 202);
+      assert.equal((await completion.json()).caseId, null);
+      assert.ok(core.state.calls.every(call => !call.path.startsWith("/v2/data/")));
+    });
+  }
+});
+
+test("a task for a different unit or group fails closed before any case lookup or mutation", async () => {
+  for (const task of [{ ...taskOne, unit: "truong-khac" }, { ...taskOne, candidateGroups: ["nhom-khac"] }]) {
+    await withApp({ tasks: [task] }, async (base, core) => {
+      const response = await get(base, "/api/tasks");
+      assert.equal(response.status, 503);
+      assert.deepEqual(core.state.calls.map(call => call.path), ["/v1/workflows/tasks"]);
+    });
+  }
+  await withApp({}, async (base, core) => {
+    const wrongUnit = reference({ ...taskOne, unit: "truong-khac" });
+    const response = await post(base, `/api/tasks/${TASK_ID}/claim`, { taskRef: wrongUnit });
+    assert.equal(response.status, 403);
+    assert.equal(core.state.calls.length, 0);
   });
 });
 
@@ -288,7 +323,7 @@ test("task pages use the opaque cursor unchanged and the overdue filter narrows 
 
 test("list query validation rejects bad limits, cursors and overdue values before any upstream call", async () => {
   await withApp({}, async (base, core) => {
-    for (const path of ["/api/tasks?limit=0", "/api/tasks?limit=101", "/api/tasks?limit=x", "/api/tasks?cursor=bad%20cursor", "/api/tasks?overdue=yes"]) {
+    for (const path of ["/api/tasks?limit=0", "/api/tasks?limit=101", "/api/tasks?limit=x", "/api/tasks?cursor=bad%20cursor", "/api/tasks?overdue=yes", "/api/tasks?limit=1&limit=2", "/api/tasks?candidateGroup=van-thu"]) {
       const response = await get(base, path);
       assert.equal(response.status, 400, path);
       assert.equal((await response.json()).error, "invalid_input");
@@ -378,6 +413,12 @@ test("completion validates the Idempotency-Key, pack decision and reason before 
       records: [{ collection: "ws_case_notes", data: { text: "x", author: { displayName: "Giả mạo" } } }],
     }, { ...HEADERS, "idempotency-key": KEY });
     assert.equal(callerIdentity.status, 400);
+    const wrongCase = await post(base, `/api/tasks/${TASK_ID}/complete`, {
+      taskRef: reference(),
+      decision: "tiep-nhan",
+      records: [{ collection: "ws_case_notes", data: { caseId: CASE_ID_2, text: "Ngoài phạm vi" } }],
+    }, { ...HEADERS, "idempotency-key": KEY });
+    assert.equal(wrongCase.status, 400);
     assert.equal(core.state.calls.filter(call => call.path.endsWith("/complete")).length, 0, "nothing reached the core");
   });
 });
@@ -418,7 +459,7 @@ test("DX-OS task refusals are preserved: group refusal, claim conflict and compl
 test("percent-encoded task ids are decoded before validation", async () => {
   const task = { ...taskOne, taskId: "task:12" };
   await withApp({ tasks: [task], cases: { [task.executionId]: CASE_ID } }, async (base, core) => {
-    const response = await post(base, `/api/tasks/${encodeURIComponent(task.taskId)}/claim`);
+    const response = await post(base, `/api/tasks/${encodeURIComponent(task.taskId)}/claim`, { taskRef: reference(task) });
     assert.equal(response.status, 200);
     assert.equal((await response.json()).taskId, "task:12");
     assert.ok(core.state.calls.some(call => call.path.endsWith("/claim")));
@@ -427,13 +468,13 @@ test("percent-encoded task ids are decoded before validation", async () => {
 
 test("POST /api/tasks/{id}/claim returns the active claim and preserves a held claim", async () => {
   await withApp({}, async (base, core) => {
-    const response = await post(base, `/api/tasks/${TASK_ID}/claim`);
+    const response = await post(base, `/api/tasks/${TASK_ID}/claim`, { taskRef: reference() });
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), { taskId: TASK_ID, claimedBy: staff.username, claimedUntil: "2026-11-29T00:30:00Z" });
     assert.equal(core.state.calls.find(call => call.path.endsWith("/claim")).headers.authorization, "Bearer good");
   });
   await withApp({ claimStatus: 409 }, async base => {
-    const response = await post(base, `/api/tasks/${TASK_ID}/claim`);
+    const response = await post(base, `/api/tasks/${TASK_ID}/claim`, { taskRef: reference() });
     assert.equal(response.status, 409);
     const body = await response.json();
     assert.equal(body.error, "task_claimed");
@@ -465,10 +506,10 @@ test("an unavailable event feed is 503 JSON before any stream header", async () 
 });
 
 
-test("a case-bound file is scanned by Core before its object ID is sent in the step output", async () => {
+test("a task file uses the user bearer, and completion sends the object ID from its signed receipt", async () => {
   await withApp({ tasks: [FILE_TASK] }, async (base, core) => {
     const taskRef = reference(FILE_TASK, CASE_ID_2);
-    const upload = await fetch(`${base}/api/tasks/${FILE_TASK.taskId}/files`, {
+    const upload = await base(`/api/tasks/${FILE_TASK.taskId}/files`, {
       method: "POST",
       headers: { ...HEADERS, "content-type": "application/pdf", "x-task-ref": taskRef,
         "x-file-name": "document.pdf", "idempotency-key": KEY },
@@ -477,9 +518,10 @@ test("a case-bound file is scanned by Core before its object ID is sent in the s
     assert.equal(upload.status, 200);
     const { fileRef } = await upload.json();
     const call = core.state.calls.find(item => item.method === "PUT");
-    assert.equal(call.headers.authorization, "Bearer app", "the case-bound object is written with the workspace app identity");
-    assert.equal(await call.body.get("file").text(), "%PDF-1.5");
-    assert.deepEqual(JSON.parse(await call.body.get("recordRef").text()), { collection: "ws_cases", id: CASE_ID_2 });
+    assert.equal(call.headers.authorization, "Bearer good");
+    assert.equal(call.headers["idempotency-key"], KEY);
+    assert.equal(call.body.toString(), "%PDF-1.5");
+    assert.ok(core.state.calls.findIndex(item => item.path.endsWith("/claim")) < core.state.calls.indexOf(call));
     const complete = await post(base, `/api/tasks/${FILE_TASK.taskId}/complete`, {
       taskRef, decision: "dong-y-cap", form: { "ban-sao-hoc-ba": fileRef },
     }, { ...HEADERS, "idempotency-key": KEY });

@@ -3,13 +3,43 @@
 
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { Badge, Button, Card, SelectField, TextAreaField, TextField, formatDateTime } from "@junctura/ui";
-import { fieldsOf, labelOf, usePack } from "../pack/data";
+import { fieldsOf, labelOf, openableWorkflows, recordTypeOf, usePack } from "../pack/data";
 import type { PackFormField, PackStep } from "../pack/types";
 import { isDeskApiError, useDesk } from "./context";
-import type { Task, TaskClaim, TaskList } from "./data";
+import {
+  latestDefinitionBy,
+  waitsForStaff,
+  type CaseListPage,
+  type DefinitionItem,
+  type ExecutionDetail,
+  type ExecutionItem,
+  type ExecutionList,
+  type Notice,
+  type NoticeList,
+  type Task,
+  type TaskClaim,
+  type TaskList,
+} from "./data";
 import { DeskPage } from "./layout";
 import { DeskError, DeskLoading } from "./states";
 import { deskStrings as s } from "./strings";
+
+/** Today's task inbox, running cases and latest notices. */
+export function TodayPage() {
+  const pack = usePack();
+  const { sameClient, staff } = useDesk();
+  return (
+    <DeskPage title={s.today.title} lead={s.today.lead} current="/lam-viec">
+      <p className="text-lg text-ink-2">
+        {s.today.greeting} <span className="font-semibold text-ink">{staff.displayName}</span>
+        {" · "}{labelOf(pack)(staff.facility)}
+      </p>
+      <TodayTasks />
+      {sameClient ? <SameClientToday /> : <GatewayToday />}
+      <TodayNotices />
+    </DeskPage>
+  );
+}
 
 const RECONNECT_MS = 1000;
 const MAX_RECONNECT_MS = 10_000;
@@ -29,13 +59,7 @@ const taskError = (error: unknown): string => {
   return s.today.completeFailed;
 };
 
-/**
- * H · Việc hôm nay: the caller's claimed tasks and the pending tasks of their
- * groups, with claims, the pack step form and the deadline flag. The list is
- * refreshed when the DX-OS live event feed reports a task event; after a
- * disconnect the page refreshes and reconnects, because that feed has no replay.
- */
-export function TodayPage() {
+function TodayTasks() {
   const pack = usePack();
   const { api, staff } = useDesk();
   const [tasks, setTasks] = useState<readonly Task[] | null>(null);
@@ -104,12 +128,13 @@ export function TodayPage() {
       try {
         await stream(TASK_EVENTS, {
           signal: controller.signal,
-          onOpen: () => { if (live) void load(); },
-          onEvent: (event) => {
-            if (live && event.startsWith("workflow.task.")) {
-              wait = RECONNECT_MS;
-              void load();
-            }
+          onOpen: () => {
+            if (!live) return;
+            wait = RECONNECT_MS;
+            void load();
+          },
+          onEvent: event => {
+            if (live && event.startsWith("workflow.task.")) void load();
           },
         });
       } catch {
@@ -133,7 +158,7 @@ export function TodayPage() {
     setClaiming(task.taskId);
     setMessage(null);
     try {
-      const claimed = await api.postJson<TaskClaim>(`/api/tasks/${encodeURIComponent(task.taskId)}/claim`);
+      const claimed = await api.postJson<TaskClaim>(`/api/tasks/${encodeURIComponent(task.taskId)}/claim`, { taskRef: task.taskRef });
       if (claimed) {
         setTasks(current => current?.map(item => item.taskId === task.taskId
           ? { ...item, claimedBy: claimed.claimedBy, claimedUntil: claimed.claimedUntil }
@@ -154,33 +179,17 @@ export function TodayPage() {
     void load();
   };
 
-  if (error) {
-    return (
-      <DeskPage title={s.today.title} lead={s.today.lead} current="/lam-viec">
-        <DeskError error={error} onRetry={() => void load()} />
-      </DeskPage>
-    );
-  }
-  if (!tasks) {
-    return (
-      <DeskPage title={s.today.title} lead={s.today.lead} current="/lam-viec">
-        <DeskLoading lines={5} />
-      </DeskPage>
-    );
-  }
+  if (error) return <DeskError error={error} onRetry={() => void load()} />;
+  if (!tasks) return <DeskLoading lines={5} />;
 
   const label = labelOf(pack);
   // The Core holder label is its verified preferredUsername for portal users.
-  const isMine = (task: Task) => hasClaim(task, now) && task.claimedBy === staff.username;
+  const isMine = (task: Task) => hasClaim(task, now) && task.claimedBy === staff.displayName;
   const mine = tasks.filter(isMine);
   const group = tasks.filter(task => !isMine(task));
 
   return (
-    <DeskPage title={s.today.title} lead={s.today.lead} current="/lam-viec">
-      <p className="text-lg text-ink-2">
-        {s.today.greeting} <span className="font-semibold text-ink">{staff.displayName}</span>
-        {" · "}{label(staff.facility)}
-      </p>
+    <>
       {message && <p role="status" className="mt-2 text-sm text-ink-2">{message}</p>}
 
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
@@ -212,7 +221,186 @@ export function TodayPage() {
           )}
         </Card>
       </div>
-    </DeskPage>
+    </>
+  );
+}
+
+function GatewayToday() {
+  const pack = usePack();
+  const { api, staff } = useDesk();
+  const [running, setRunning] = useState<readonly ExecutionItem[] | null>(null);
+  const [openers, setOpeners] = useState<ReadonlyMap<string, string | null>>(new Map());
+  const [definitions, setDefinitions] = useState<Readonly<Record<string, DefinitionItem>> | null>(null);
+  const [error, setError] = useState<unknown>(null);
+
+  const load = useCallback(() => {
+    setError(null);
+    setRunning(null);
+    const engineList = api.getJson<ExecutionList>("/v1/workflows/executions?limit=100&status=running");
+    // The engine list does not carry the input; read each case's openedBy from its own record.
+    const engineInputs = engineList.then(list => {
+      setRunning(list.items);
+      return Promise.all(
+        list.items.map(item => api.getJson<ExecutionDetail>(`/v1/workflows/executions/${item.id}`)
+          .then(detail => [item.id, typeof detail.input?.openedBy === "string" ? detail.input.openedBy : null] as const)
+          .catch(() => [item.id, null] as const)),
+      ).then(entries => setOpeners(new Map(entries)));
+    });
+    const definitionsList = api.getJson<{ items: readonly DefinitionItem[] }>("/v1/workflows/definitions")
+      .then(list => setDefinitions(latestDefinitionBy(list.items)))
+      .catch(() => setDefinitions({}));
+    return Promise.all([engineList, engineInputs, definitionsList]).then(() => undefined).catch(error => {
+      setError(error);
+    });
+  }, [api]);
+
+  useEffect(() => { void load().catch(() => undefined); }, [load]);
+
+  if (error) return <DeskError error={error} onRetry={() => void load()} />;
+  if (!running) return <DeskLoading lines={5} />;
+
+  const waiting = running.filter(item => waitsForStaff(item, staff));
+  const openedByYou = running.filter(item => openers.get(item.id) === staff.facility);
+  const canOpen = openableWorkflows(pack, staff).some(workflow => definitions != null && workflow.id in definitions);
+
+  return (
+    <div className="mt-8 grid gap-4 lg:grid-cols-2">
+      <Card title={s.today.waitingMine}>
+        {waiting.length === 0 ? (
+          <p className="text-sm text-ink-2">{s.today.waitingNone}</p>
+        ) : (
+          <ul className="divide-y divide-line">
+            {waiting.map(item => (
+              <li key={item.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3">
+                <a href={`#/ho-so/${item.id}`} className="font-medium text-brand hover:underline">{item.title ?? item.id}</a>
+                <span className="text-sm text-ink-2">{item.definition.name}</span>
+                <span className="text-sm text-muted">
+                  <span className="sr-only">{s.today.stepWaiting}: </span>
+                  {item.currentStep?.name ?? s.cases.noStep}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
+      <Card title={s.today.openedByYou}>
+        {openedByYou.length === 0 ? (
+          <p className="text-sm text-ink-2">{s.today.openedNone}</p>
+        ) : (
+          <ul className="divide-y divide-line">
+            {openedByYou.map(item => (
+              <li key={item.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3">
+                <a href={`#/ho-so/${item.id}`} className="font-medium text-brand hover:underline">{item.title ?? item.id}</a>
+                <span className="text-sm text-ink-2">{item.definition.name}</span>
+                <span className="text-sm text-muted">{item.updatedAt ? formatDateTime(item.updatedAt) : "—"}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {canOpen && (
+          <p className="mt-4">
+            <a href="#/ho-so/mo" className="text-sm font-medium text-brand hover:underline">{s.today.openCase} →</a>
+          </p>
+        )}
+      </Card>
+    </div>
+  );
+}
+
+function SameClientToday() {
+  const pack = usePack();
+  const { api, staff } = useDesk();
+  const [page, setPage] = useState<CaseListPage | null>(null);
+  const [error, setError] = useState<unknown>(null);
+
+  const load = useCallback(() => {
+    setError(null);
+    setPage(null);
+    return api.getJson<CaseListPage>("/api/cases?status=running&limit=20").then(setPage).catch(setError);
+  }, [api]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  if (error) return <DeskError error={error} onRetry={() => void load()} />;
+  if (!page) return <DeskLoading lines={5} />;
+
+  const openedByYou = page.items.filter(item => item.senderUnit === staff.facility);
+  const canOpen = openableWorkflows(pack, staff).length > 0;
+
+  return (
+    <div className="mt-8">
+      <Card title={s.today.openedByYou}>
+        {openedByYou.length === 0 && page.nextCursor === null ? (
+          <p className="text-sm text-ink-2">{s.today.openedNone}</p>
+        ) : (
+          <ul className="divide-y divide-line">
+            {openedByYou.map(item => (
+              <li key={item.caseId} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3">
+                <a href={`#/ho-so/${item.caseId}`} className="font-mono text-xs font-medium text-brand hover:underline">{item.caseId}</a>
+                <span className="text-sm text-ink-2">{(pack ? recordTypeOf(pack, item.recordType)?.name : undefined) ?? item.recordType}</span>
+                <span className="text-sm text-muted">
+                  {item.overdue ? <span className="font-medium text-danger">{s.cases.overdue}</span> : (item.updatedAt ? formatDateTime(item.updatedAt) : "—")}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {page.nextCursor !== null && (
+          <p className="mt-4">
+            <a href="#/ho-so" className="text-sm font-medium text-brand hover:underline">{s.cases.title} →</a>
+          </p>
+        )}
+        {canOpen && (
+          <p className="mt-4">
+            <a href="#/ho-so/mo" className="text-sm font-medium text-brand hover:underline">{s.today.openCase} →</a>
+          </p>
+        )}
+      </Card>
+    </div>
+  );
+}
+
+function TodayNotices() {
+  const pack = usePack();
+  const { api } = useDesk();
+  const [notices, setNotices] = useState<readonly Notice[] | null>(null);
+  const [noticeError, setNoticeError] = useState<unknown>(null);
+  const loadNotices = useCallback(() => {
+    setNoticeError(null);
+    setNotices(null);
+    return api.getJson<NoticeList>("/api/notices?limit=3")
+      .then(list => setNotices(list.items))
+      .catch(setNoticeError);
+  }, [api]);
+
+  useEffect(() => { void loadNotices(); }, [loadNotices]);
+  const label = labelOf(pack);
+  return (
+    <Card title={s.today.latestNotices} className="mt-4">
+      {noticeError ? (
+        <DeskError error={noticeError} onRetry={() => void loadNotices()} />
+      ) : notices === null ? (
+        <DeskLoading lines={2} />
+      ) : notices.length === 0 ? (
+        <p className="text-sm text-ink-2">{s.today.noNotices}</p>
+      ) : (
+        <ul className="divide-y divide-line">
+          {notices.slice(0, 3).map(notice => (
+            <li key={notice.id} className="py-3">
+              <p className="font-medium">{notice.title}</p>
+              <p className="mt-0.5 line-clamp-2 text-sm text-ink-2">{notice.body}</p>
+              <p className="mt-0.5 text-xs text-muted">
+                {notice.author.displayName} · {label(notice.author.unit)} · {formatDateTime(notice.createdAt)}
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="mt-4">
+        <a href="#/lam-viec/bang-tin" className="text-sm font-medium text-brand hover:underline">{s.today.allNotices} →</a>
+      </p>
+    </Card>
   );
 }
 
@@ -227,6 +415,9 @@ function TaskItem({ task, label, mine, now, claiming, onClaim, onCompleted, onRe
   onRefresh: () => Promise<void>;
 }) {
   const pack = usePack();
+  const { sameClient } = useDesk();
+  const detailId = sameClient ? task.caseId
+    : /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(task.executionId) ? task.executionId : null;
   const step = pack?.workflows.find(candidate => candidate.id === task.definitionKey)?.steps
     .find(candidate => candidate.id === task.stepKey);
   const overdue = isDue(task, now);
@@ -235,7 +426,9 @@ function TaskItem({ task, label, mine, now, claiming, onClaim, onCompleted, onRe
     <li className="py-4">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <div className="min-w-0">
-          <a href={`#/ho-so/${task.caseId}`} className="font-medium text-brand hover:underline">{step?.name ?? task.name}</a>
+          {detailId ? (
+            <a href={`#/ho-so/${detailId}`} className="font-medium text-brand hover:underline">{step?.name ?? task.name}</a>
+          ) : <span className="font-medium">{step?.name ?? task.name}</span>}
           <p className="mt-0.5 text-sm text-ink-2">{label(task.unit)}</p>
         </div>
         {overdue && <Badge tone="danger">{s.today.overdue}</Badge>}
@@ -340,7 +533,9 @@ function TaskForm({ task, step, onCompleted, onRefresh }: {
               });
               attempt.fileRef = uploadedFile.fileRef;
             } catch (uploadError) {
-              if (isDeskApiError(uploadError) && uploadError.code === "staging_conflict") uploaded.current.delete(file);
+              if (isDeskApiError(uploadError) && ["staging_conflict", "idempotency_key_reused"].includes(uploadError.code ?? "")) {
+                uploaded.current.delete(file);
+              }
               setError(isDeskApiError(uploadError) && uploadError.code === "malware_detected"
                 ? s.detail.files.malware : taskError(uploadError));
               return;

@@ -3,10 +3,15 @@
   "scenario": "conflict",
   "description": "Bước đang bị người khác giữ claim (Trần Thị B đến 09:30): lần gửi của người khác bị từ chối 409 task_claimed kèm người giữ và hạn claim.",
   "request": {
-    "headers": { "Idempotency-Key": "d1b2c3d4-3333-4444-8555-666677778888" },
+    "headers": {
+      "Idempotency-Key": "d1b2c3d4-3333-4444-8555-666677778888"
+    },
     "body": {
+      "taskRef": "example_task_routing_payload.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
       "decision": "tiep-nhan",
-      "form": { "ma-chuyen-tuyen": "CT-2026-0001" }
+      "form": {
+        "ma-chuyen-tuyen": "CT-2026-0001"
+      }
     }
   },
   "response": {
