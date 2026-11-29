@@ -550,6 +550,13 @@ async function readPackRecords(junctura, packId) {
     { message: `more than ${20 * 100} recorded versions of pack ${packId}; refusing to select beyond a bounded stable page set` });
 }
 
+/** The installed record of the selected version in the app's owner scope. */
+export async function readInstalledPack(junctura, { packId, version }) {
+  const matches = (await readPackRecords(junctura, packId)).filter(record => record.data.version === version);
+  if (matches.length > 1) throw new PackLifecycleError(CODE.RECORD_SCOPE_MISMATCH);
+  return matches[0]?.data ?? null;
+}
+
 /**
  * The ws_packs records of one pack id for selection and retirement: a
  * collection that does not exist yet (a fresh owner scope) is simply no
@@ -1132,8 +1139,10 @@ async function readActiveSelectionEtagged(junctura) {
   return etagged;
 }
 
-/** The active selection as readable pointer state, or null. */
-async function readActiveSelection(junctura) {
+/** The active selection as readable pointer state, or null. Exported for the
+ * same-client case service (server/cases.mjs), which must confirm the one
+ * active selection before it resolves installed definitions or units. */
+export async function readActiveSelection(junctura) {
   const record = await readActiveSelectionRecord(junctura);
   return record ? pointerTargetOf(record.data) : null;
 }

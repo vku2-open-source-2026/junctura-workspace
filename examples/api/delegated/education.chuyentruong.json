@@ -1,0 +1,85 @@
+{
+  "pack": "education",
+  "recordType": "chuyen-truong",
+  "description": "Quy trình chuyển trường của gói Giáo dục (examples/packs/education, v0.2.0): cán bộ hoc-vu của Tiểu học A1 mở hồ sơ với Idempotency-Key, định tuyến về Phòng Giáo dục Huyện A, với taskUnits ghi đè bước trả kết quả thong-bao-ket-qua về chính trường gửi (BPMN kết thúc tại trạm); người gửi liệt kê execution trong tư cách gửi, người nhận tra cứu đúng caseId dưới token của mình và thấy cùng một execution; phát lại cùng key cùng thân trả lại biên nhận gốc với đúng một execution. Biên nhận trong fixture là tập khẳng định rút gọn caseId/dueAt của biên nhận ủy quyền.",
+  "open": {
+    "request": {
+      "headers": { "Idempotency-Key": "5d3e7a90-1c2b-4f6a-8e9d-0b4c2a7f5e31" },
+      "body": {
+        "definitionId": "chuyentruong:1:1027",
+        "input": {
+          "ho-ten-hoc-sinh": "Trần Thị B",
+          "lop-hien-tai": "4A",
+          "truong-chuyen-den": "THCS A2"
+        },
+        "unit": "phong-giao-duc-huyen-a",
+        "taskUnits": { "thong-bao-ket-qua": "truong-tieu-hoc-a1" },
+        "dueInDays": 2
+      }
+    },
+    "receipt": {
+      "caseId": "7a1c9e02-4b6d-4c8e-9a12-3f5c8b70d201",
+      "dueAt": "2026-11-29T09:00:00Z"
+    }
+  },
+  "senderAfterReplay": {
+    "query": { "limit": 20 },
+    "response": {
+      "items": [
+        {
+          "caseId": "7a1c9e02-4b6d-4c8e-9a12-3f5c8b70d201",
+          "id": "chuyentruong:12:345",
+          "definition": { "id": "chuyentruong:1:1027", "key": "chuyentruong", "name": "Chuyển trường", "version": 1 },
+          "status": "running",
+          "dueAt": "2026-11-29T09:00:00Z",
+          "startedAt": "2026-11-27T09:00:00Z",
+          "updatedAt": "2026-11-27T09:00:00Z",
+          "senderUnit": "truong-tieu-hoc-a1",
+          "receiverUnit": "phong-giao-duc-huyen-a"
+        }
+      ],
+      "limit": 20,
+      "nextCursor": null
+    }
+  },
+  "receiver": {
+    "query": { "caseId": "7a1c9e02-4b6d-4c8e-9a12-3f5c8b70d201" },
+    "response": {
+      "items": [
+        {
+          "caseId": "7a1c9e02-4b6d-4c8e-9a12-3f5c8b70d201",
+          "id": "chuyentruong:12:345",
+          "definition": { "id": "chuyentruong:1:1027", "key": "chuyentruong", "name": "Chuyển trường", "version": 1 },
+          "status": "running",
+          "dueAt": "2026-11-29T09:00:00Z",
+          "startedAt": "2026-11-27T09:00:00Z",
+          "updatedAt": "2026-11-27T09:00:00Z",
+          "senderUnit": "truong-tieu-hoc-a1",
+          "receiverUnit": "phong-giao-duc-huyen-a"
+        }
+      ],
+      "limit": 20,
+      "nextCursor": null
+    }
+  },
+  "replay": {
+    "request": {
+      "headers": { "Idempotency-Key": "5d3e7a90-1c2b-4f6a-8e9d-0b4c2a7f5e31" },
+      "body": {
+        "definitionId": "chuyentruong:1:1027",
+        "input": {
+          "ho-ten-hoc-sinh": "Trần Thị B",
+          "lop-hien-tai": "4A",
+          "truong-chuyen-den": "THCS A2"
+        },
+        "unit": "phong-giao-duc-huyen-a",
+        "taskUnits": { "thong-bao-ket-qua": "truong-tieu-hoc-a1" },
+        "dueInDays": 2
+      }
+    },
+    "receipt": {
+      "caseId": "7a1c9e02-4b6d-4c8e-9a12-3f5c8b70d201",
+      "dueAt": "2026-11-29T09:00:00Z"
+    }
+  }
+}
