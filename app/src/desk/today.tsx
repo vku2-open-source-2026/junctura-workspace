@@ -39,8 +39,17 @@ function GatewayToday() {
   const [running, setRunning] = useState<readonly ExecutionItem[] | null>(null);
   const [openers, setOpeners] = useState<ReadonlyMap<string, string | null>>(new Map());
   const [definitions, setDefinitions] = useState<Readonly<Record<string, DefinitionItem>> | null>(null);
-  const [notices, setNotices] = useState<readonly Notice[]>([]);
+  const [notices, setNotices] = useState<readonly Notice[] | null>(null);
+  const [noticeError, setNoticeError] = useState<unknown>(null);
   const [error, setError] = useState<unknown>(null);
+
+  const loadNotices = useCallback(() => {
+    setNoticeError(null);
+    setNotices(null);
+    return api.getJson<NoticeList>("/api/notices?limit=3")
+      .then(list => setNotices(list.items))
+      .catch(setNoticeError);
+  }, [api]);
 
   const load = useCallback(() => {
     setError(null);
@@ -58,15 +67,12 @@ function GatewayToday() {
     const definitionsList = api.getJson<{ items: readonly DefinitionItem[] }>("/v1/workflows/definitions")
       .then(list => setDefinitions(latestDefinitionBy(list.items)))
       .catch(() => setDefinitions({}));
-    const noticeList = api.getJson<NoticeList>("/api/bang-tin")
-      .then(list => setNotices(list.items))
-      .catch(() => setNotices([]));
-    return Promise.all([engineList, engineInputs, definitionsList, noticeList]).then(() => undefined).catch(error => {
-      // The section feeds other than the running list degrade quietly; only its failure is fatal.
+    return Promise.all([engineList, engineInputs, definitionsList, loadNotices()]).then(() => undefined).catch(error => {
+      // The running list is required for the page to render.
       setError(error);
       throw error;
     });
-  }, [api]);
+  }, [api, loadNotices]);
 
   useEffect(() => { void load().catch(() => undefined); }, [load]);
 
@@ -140,7 +146,11 @@ function GatewayToday() {
       </div>
 
       <Card title={s.today.latestNotices} className="mt-4">
-        {notices.length === 0 ? (
+        {noticeError ? (
+          <DeskError error={noticeError} onRetry={() => void loadNotices()} />
+        ) : notices === null ? (
+          <DeskLoading lines={2} />
+        ) : notices.length === 0 ? (
           <p className="text-sm text-ink-2">{s.today.noNotices}</p>
         ) : (
           <ul className="divide-y divide-line">
@@ -149,7 +159,7 @@ function GatewayToday() {
                 <p className="font-medium">{notice.title}</p>
                 <p className="mt-0.5 line-clamp-2 text-sm text-ink-2">{notice.body}</p>
                 <p className="mt-0.5 text-xs text-muted">
-                  {notice.author.displayName} · {label(notice.author.facility)} · {formatDateTime(notice.createdAt)}
+                  {notice.author.displayName} · {label(notice.author.unit)} · {formatDateTime(notice.createdAt)}
                 </p>
               </li>
             ))}
@@ -250,7 +260,7 @@ function SameClientToday() {
                 <p className="font-medium">{notice.title}</p>
                 <p className="mt-0.5 line-clamp-2 text-sm text-ink-2">{notice.body}</p>
                 <p className="mt-0.5 text-xs text-muted">
-                  {notice.author.displayName} · {label(notice.author.facility)} · {formatDateTime(notice.createdAt)}
+                  {notice.author.displayName} · {label(notice.author.unit)} · {formatDateTime(notice.createdAt)}
                 </p>
               </li>
             ))}

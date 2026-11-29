@@ -3,7 +3,7 @@
   "info": {
     "title": "Junctura Workspace API (Tier 3)",
     "version": "0.1.0-draft",
-    "description": "Contract for the Workspace API that Tier 3 apps call to work cross-unit cases, tasks, files, notices and the directory. The five case operations are implemented for the same-client portal. The remaining Tier 3 operations are planned per docs/PLAN.md and the Layer 1 release conditions.\n\nIdentity: every request carries the signed-in user's Junctura access token. The Workspace backend verifies it (RS256 via JWKS), exchanges it through POST /v1/token-exchange for a short-lived delegated Core bearer and calls DX-OS on the user's behalf, so group and unit authorization keep being checked in the core. Tenant or app IDs in headers or bodies never supply authority.\n\nData sources: per decision #43 (docs/decisions/043-independent-participant-discovery-and-replay.md) the participant-scoped workflow execution is the authoritative case record for same-client/Tier 3 — listing and the exact caseId lookup go through GET /v1/workflows/executions with the delegated bearer, and there is no ws_cases mirror; notes, files and notices are app-owned records and objects in DX-OS; directory entries are read from the DX-OS directory. See docs/API.md for the weighting rules, pagination, error codes, idempotency semantics and the records/outbox payload.\n\nUpstream evidence: composed from the pinned DX-OS checkout excerpt .junctura/dxos-reference (revision 3e0ce519530057f47112f1a6b4f544202deb8bd9, file docs/contracts/foundation-api.openapi.json, SDK @junctura/server-client 0.3.0-rc.1). The delegated case routes also use the upstream contract reviewed in decision #43. Each operation lists the exact upstream calls under x-workspace-upstream.\n\nAuthority notes: the pinned DX-OS directory list operations require an enrolled tenant directory administrator, so GET /api/directory serves only callers whose own delegated authority carries it; the Workspace preserves the user's scope with no admin fallback (it never substitutes the app identity to widen access). Case routes currently verify azp against the enrolled same-client portal client. The Tier 3 onboarding allowlist remains planned. Every 503 junctura_unavailable after an upstream-dependent call may leave the outcome unknown when DX-OS has possibly already accepted a mutation; the documented recovery is an exact same-key retry. Pinned taskDueAt is absolute per step activation and does not establish per-activation relative step deadlines without a verified runtime mapping."
+    "description": "Contract for the Workspace API that Tier 3 apps call to work cross-unit cases, tasks, files, notices and the directory. The five case operations are implemented for the same-client portal, and the notice board and directory routes run in the portal backend. The remaining Tier 3 operations are planned per docs/PLAN.md and the Layer 1 release conditions.\n\nIdentity: every request carries the signed-in user's Junctura access token. The Workspace backend verifies it (RS256 via JWKS), exchanges it through POST /v1/token-exchange for a short-lived delegated Core bearer and calls DX-OS on the user's behalf, so group and unit authorization keep being checked in the core. Tenant or app IDs in headers or bodies never supply authority.\n\nData sources: per decision #43 (docs/decisions/043-independent-participant-discovery-and-replay.md) the participant-scoped workflow execution is the authoritative case record for same-client/Tier 3 — listing and the exact caseId lookup go through GET /v1/workflows/executions with the delegated bearer, and there is no ws_cases mirror; notes, files and notices are app-owned records and objects in DX-OS; directory entries are read from the DX-OS directory. See docs/API.md for the weighting rules, pagination, error codes, idempotency semantics and the records/outbox payload.\n\nUpstream evidence: composed from the pinned DX-OS checkout excerpt .junctura/dxos-reference (revision 3e0ce519530057f47112f1a6b4f544202deb8bd9, file docs/contracts/foundation-api.openapi.json, SDK @junctura/server-client 0.3.0-rc.1). The delegated case routes also use the upstream contract reviewed in decision #43. Each operation lists the exact upstream calls under x-workspace-upstream.\n\nAuthority notes: the pinned DX-OS directory list operations require an enrolled tenant directory administrator, so GET /api/directory serves only callers whose own delegated authority carries it; the Workspace preserves the user's scope with no admin fallback (it never substitutes the app identity to widen access). Case routes currently verify azp against the enrolled same-client portal client. The Tier 3 onboarding allowlist remains planned. Every 503 junctura_unavailable after an upstream-dependent call may leave the outcome unknown when DX-OS has possibly already accepted a mutation; the documented recovery is an exact same-key retry. Pinned taskDueAt is absolute per step activation and does not establish per-activation relative step deadlines without a verified runtime mapping."
   },
   "servers": [
     {
@@ -20,7 +20,7 @@
     { "name": "cases", "description": "Cross-unit cases: create, list, inspect." },
     { "name": "tasks", "description": "Pending step tasks of the caller's groups: list, complete with records." },
     { "name": "files", "description": "Case attachments backed by DX-OS object storage." },
-    { "name": "notices", "description": "Coordination notices read from ws_notices." },
+    { "name": "notices", "description": "Coordination notices published to and read from ws_notices, with pinned entries and recipient filters." },
     { "name": "directory", "description": "Units, unit types, groups and members from the DX-OS directory." }
   ],
   "paths": {
@@ -320,16 +320,19 @@
       "get": {
         "operationId": "listNotices",
         "summary": "Read coordination notices",
-        "description": "Lists notices the caller may read, newest first, from the ws_notices collection. Pinned notices are flagged; recipient filtering relies on indexed fields registered in the collection schema.",
+        "description": "Lists notices DX-OS makes visible to the caller, pinned first and then newest first. Workspace derives the indexed audienceKey and pinned filters from the caller's verified unit and groups. DX-OS currently isolates records by the writer's unit, which limits cross-unit delivery even for audience all.",
         "tags": ["notices"],
         "security": [{ "userBearer": [] }],
-        "x-workspace-status": "planned",
+        "x-workspace-status": "implemented",
         "x-workspace-upstream": [
           "verify user token via JWKS",
           "POST /v1/token-exchange (exchangeUserToken)",
-          "GET /v2/data/ws_notices (listFilteredRecords, sort createdAt.desc)"
+          "GET /v1/identity (verify the delegated subject, unit and groups)",
+          "PUT /v2/data-schemas/ws_notices (registerCollectionSchema, desired-state)",
+          "GET /v2/data/ws_notices (listFilteredRecords, indexed audienceKey and pinned, order desc)"
         ],
         "parameters": [
+          { "$ref": "#/components/parameters/NoticeCallerUnit" },
           { "$ref": "#/components/parameters/PageLimit" },
           { "$ref": "#/components/parameters/PageCursor" }
         ],
@@ -340,6 +343,101 @@
           },
           "400": { "$ref": "#/components/responses/BadRequest" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "503": { "$ref": "#/components/responses/UpstreamUnavailable" }
+        }
+      },
+      "post": {
+        "operationId": "createNotice",
+        "summary": "Publish a coordination notice",
+        "description": "Stores a notice with a recipient target of everyone, one unit or one group. The verified publication right is required. Workspace sets the author from verified identity and returns the creation timestamp assigned by DX-OS. Supply Idempotency-Key for replay; when omitted, Workspace supplies a distinct Core key for each request. Cross-unit delivery depends on DX-OS record visibility.",
+        "tags": ["notices"],
+        "security": [{ "userBearer": [] }],
+        "x-workspace-status": "implemented",
+        "x-workspace-upstream": [
+          "verify user token via JWKS",
+          "POST /v1/token-exchange (exchangeUserToken)",
+          "GET /v1/identity (verify the delegated subject, unit and groups)",
+          "PUT /v2/data-schemas/ws_notices (registerCollectionSchema, desired-state)",
+          "POST /v2/data/ws_notices (createVersionedRecord)"
+        ],
+        "parameters": [
+          { "$ref": "#/components/parameters/NoticeCallerUnit" },
+          { "$ref": "#/components/parameters/IdempotencyKeyOptional" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/NoticeCreate" },
+              "example": {
+                "title": "Chuẩn bị số liệu quý 4",
+                "body": "Các đơn vị gửi số liệu trước ngày 30/11.",
+                "audience": { "kind": "unit", "unit": "benh-vien-b" }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Notice published.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Notice" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "409": { "$ref": "#/components/responses/IdempotencyConflict" },
+          "413": { "$ref": "#/components/responses/JsonTooLarge" },
+          "415": { "$ref": "#/components/responses/UnsupportedMedia" },
+          "422": { "$ref": "#/components/responses/IdempotencyKeyReused" },
+          "503": { "$ref": "#/components/responses/UpstreamUnavailable" }
+        }
+      }
+    },
+    "/api/notices/{noticeId}/pin": {
+      "post": {
+        "operationId": "setNoticePinned",
+        "summary": "Pin or unpin a coordination notice",
+        "description": "Sets the pinned flag of a notice visible to a caller with the verified publication right. An unchanged flag returns the current notice; an update replaces the record under the current ETag. On 503, read the board again before deciding whether to retry. This operation accepts a desired state, with no Idempotency-Key header.",
+        "tags": ["notices"],
+        "security": [{ "userBearer": [] }],
+        "x-workspace-status": "implemented",
+        "x-workspace-upstream": [
+          "verify user token via JWKS",
+          "POST /v1/token-exchange (exchangeUserToken)",
+          "GET /v1/identity (verify the delegated subject, unit and groups)",
+          "PUT /v2/data-schemas/ws_notices (registerCollectionSchema, desired-state)",
+          "GET /v2/data/ws_notices/{id} (getVersionedRecord, current ETag)",
+          "PATCH /v2/data/ws_notices/{id} (replaceVersionedRecord, If-Match)"
+        ],
+        "parameters": [
+          { "$ref": "#/components/parameters/NoticeIdPath" },
+          { "$ref": "#/components/parameters/NoticeCallerUnit" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/NoticePin" },
+              "example": { "pinned": true }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Notice updated.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Notice" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": {
+            "description": "A concurrent update or a record conflict prevented the change.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "413": { "$ref": "#/components/responses/JsonTooLarge" },
+          "415": { "$ref": "#/components/responses/UnsupportedMedia" },
           "503": { "$ref": "#/components/responses/UpstreamUnavailable" }
         }
       }
@@ -348,10 +446,10 @@
       "get": {
         "operationId": "listDirectory",
         "summary": "Read the shared directory",
-        "description": "Lists one directory resource per call: unit types, units, a unit's groups or a unit's members. The pinned DX-OS directory list operations require an enrolled tenant directory administrator; the delegated bearer therefore must carry the caller's own directory-admin authority. Ordinary staff tokens get 403 forbidden and the Workspace preserves the user's scope with no admin fallback — it never substitutes the app identity to widen access. The optional q filter narrows by name substring and is applied by the Workspace because the DX-OS directory lists expose no name search (see docs/API.md gaps). type=groups and type=members require the unit parameter.",
+        "description": "Lists unit types, units, a unit's groups or a unit's members under the caller's delegated authority. The current DX-OS deployment blocks this route family for delegated application users and Workspace returns 403. Where DX-OS permits the read, Workspace applies a case- and diacritic-insensitive substring filter to names; the members API supplies the account subject. The unit parameter is required for groups and members.",
         "tags": ["directory"],
         "security": [{ "userBearer": [] }],
-        "x-workspace-status": "planned",
+        "x-workspace-status": "implemented",
         "x-workspace-upstream": [
           "verify user token via JWKS",
           "POST /v1/token-exchange (exchangeUserToken)",
@@ -369,12 +467,13 @@
         ],
         "responses": {
           "200": {
-            "description": "One page of directory entries; nextCursor is null on the last page.",
+            "description": "One page of directory entries. A bounded search can return an empty page and a continuation cursor. A null cursor marks the end.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DirectoryListPage" } } }
           },
           "400": { "$ref": "#/components/responses/BadRequest" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
           "503": { "$ref": "#/components/responses/UpstreamUnavailable" }
         }
       }
@@ -683,6 +782,54 @@
         "required": ["id", "caseId", "name", "mediaType", "size", "uploadedBy", "uploadedAt"],
         "additionalProperties": false
       },
+      "NoticeAudience": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": { "kind": { "const": "all" } },
+            "required": ["kind"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": { "const": "unit" },
+              "unit": { "$ref": "#/components/schemas/UnitId" }
+            },
+            "required": ["kind", "unit"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": { "const": "group" },
+              "unit": { "$ref": "#/components/schemas/UnitId" },
+              "group": { "$ref": "#/components/schemas/UnitId" }
+            },
+            "required": ["kind", "unit", "group"],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "NoticeCreate": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "body": { "type": "string", "minLength": 1, "maxLength": 2000 },
+          "audience": { "$ref": "#/components/schemas/NoticeAudience" },
+          "pinned": { "type": "boolean", "default": false }
+        },
+        "required": ["title", "body", "audience"],
+        "additionalProperties": false
+      },
+      "NoticePin": {
+        "type": "object",
+        "properties": {
+          "pinned": { "type": "boolean" }
+        },
+        "required": ["pinned"],
+        "additionalProperties": false
+      },
       "Notice": {
         "type": "object",
         "properties": {
@@ -691,9 +838,10 @@
           "body": { "type": "string", "minLength": 1, "maxLength": 2000 },
           "author": { "$ref": "#/components/schemas/Actor" },
           "pinned": { "type": "boolean" },
+          "audience": { "$ref": "#/components/schemas/NoticeAudience" },
           "createdAt": { "$ref": "#/components/schemas/DateTime" }
         },
-        "required": ["id", "title", "body", "author", "pinned", "createdAt"],
+        "required": ["id", "title", "body", "author", "pinned", "audience", "createdAt"],
         "additionalProperties": false
       },
       "NoticeListPage": {
@@ -779,7 +927,14 @@
         "in": "header",
         "required": false,
         "schema": { "$ref": "#/components/schemas/Uuid" },
-        "description": "Optional replay-safe key for the metadata record create."
+        "description": "Optional replay-safe key for a record create."
+      },
+      "NoticeCallerUnit": {
+        "name": "unit",
+        "in": "query",
+        "required": false,
+        "schema": { "$ref": "#/components/schemas/UnitId" },
+        "description": "The caller's active unit, which must match the membership verified by DX-OS and the delegated token's unit."
       },
       "CaseUnit": {
         "name": "unit",
@@ -830,7 +985,7 @@
         "in": "query",
         "required": false,
         "schema": { "type": "string", "minLength": 1, "maxLength": 120 },
-        "description": "Name substring filter, applied by the Workspace over the paged directory lists."
+        "description": "Name substring filter, applied by Workspace over paged directory lists. Member entries are filtered by account subject."
       },
       "DirectoryUnit": {
         "name": "unit",
@@ -850,6 +1005,12 @@
         "in": "path",
         "required": true,
         "schema": { "$ref": "#/components/schemas/TaskId" }
+      },
+      "NoticeIdPath": {
+        "name": "noticeId",
+        "in": "path",
+        "required": true,
+        "schema": { "$ref": "#/components/schemas/Uuid" }
       }
     },
     "responses": {
@@ -892,6 +1053,10 @@
       "TaskConflict": {
         "description": "The task is claimed by another caller or is already complete.",
         "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TaskConflictError" } } }
+      },
+      "JsonTooLarge": {
+        "description": "The JSON request exceeds 64 KiB.",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
       },
       "FileTooLarge": {
         "description": "The attachment exceeds 5 MiB.",

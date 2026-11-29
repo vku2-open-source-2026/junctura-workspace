@@ -1,0 +1,18 @@
+{
+  "operationId": "createNotice",
+  "scenario": "invalid-input",
+  "description": "Tiêu đề rỗng bị schema từ chối; phản hồi là 400 invalid_input, không có bản ghi nào được tạo.",
+  "request": {
+    "headers": {},
+    "query": {},
+    "body": {
+      "title": "",
+      "body": "Nội dung.",
+      "audience": { "kind": "all" }
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": { "error": "invalid_input" }
+  }
+}
