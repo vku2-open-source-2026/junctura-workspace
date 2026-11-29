@@ -15,6 +15,7 @@
 import { AuthError } from "./jwt.mjs";
 import { CaseServiceError, createCaseService } from "./cases.mjs";
 import { COLLECTIONS, createFile, createNote, createNotice, filesForExecution, latestNotices, notesForExecution, readFile } from "./store.mjs";
+import { WorkspaceError } from "./workspace-api.mjs";
 
 export class ApiError extends Error {
   constructor(status, code) {
@@ -37,6 +38,12 @@ const lengthOf = value => [...String(value)].length;
 const authorOf = staff => ({ displayName: staff.displayName, facility: staff.facility });
 
 const within = (value, { min, max }) => typeof value === "string" && lengthOf(value) >= min && lengthOf(value) <= max;
+
+function checkQuery(params, allowed) {
+  for (const key of params.keys()) {
+    if (!allowed.includes(key) || params.getAll(key).length > 1) throw new ApiError(400, "invalid_input");
+  }
+}
 
 const send = (res, status, body, headers = {}) => {
   res.writeHead(status, {
@@ -93,7 +100,7 @@ async function readFileBody(req) {
 }
 
 /** The route returns a response, or throws. `token` is the caller's access token. */
-export function createApp({ verifyToken, junctura, fetchExecution, staffFor, redeemToken, packProjection, now = () => new Date(), sameClient = null }) {
+export function createApp({ verifyToken, junctura, fetchExecution, staffFor, redeemToken, packProjection, workspace = null, now = () => new Date(), sameClient = null }) {
   // Same-client mode (Workspace #15): when wired, the desk's case routes go
   // through this service under the caller's delegated authority. Without it
   // the public-client demo keeps its routes and `/api/cases*` stays 404.
@@ -132,7 +139,8 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
     const match = /^Bearer (\S+)$/.exec(String(req.headers.authorization ?? ""));
     if (!match) throw new ApiError(401, "unauthorized");
     const claims = await verifyToken(match[1]);
-    const outcome = await staffFor(match[1], claims, url.searchParams.get("unit"));
+    const unit = url.pathname === "/api/directory" ? null : url.searchParams.get("unit");
+    const outcome = await staffFor(match[1], claims, unit);
     if (!outcome.ok) throw new ApiError(outcome.status, outcome.code);
     return { staff: outcome.staff, token: match[1], subject: typeof claims?.sub === "string" ? claims.sub : null };
   }
@@ -144,7 +152,7 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
     if (!outcome?.ok) throw new ApiError(503, "junctura_unavailable");
   }
 
-  async function route(req, url, { staff, token }) {
+  async function route(req, url, { staff, token, subject }) {
     const { method } = req;
     const path = url.pathname;
     const segments = path.split("/").filter(Boolean);
@@ -158,6 +166,59 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
         groups: staff.groups,
         canPublish: staff.canPublish,
       }];
+    }
+
+    if (workspace && path === "/api/notices") {
+      if (method === "GET") {
+        checkQuery(url.searchParams, ["unit", "limit", "cursor"]);
+        return [200, await workspace.listNotices({
+          token,
+          staff,
+          subject,
+          limit: url.searchParams.get("limit"),
+          cursor: url.searchParams.get("cursor"),
+        })];
+      }
+      if (method === "POST") {
+        if (staff.canPublish !== true) throw new ApiError(403, "forbidden");
+        checkQuery(url.searchParams, ["unit"]);
+        const input = await readJson(req);
+        return [201, await workspace.publishNotice({
+          token,
+          staff,
+          subject,
+          input,
+          idempotencyKey: req.headers["idempotency-key"] ?? null,
+        })];
+      }
+      return [404, { error: "not_found" }];
+    }
+
+    // /api/notices/{noticeId}/pin
+    if (workspace && method === "POST" && segments.length === 4 && segments[0] === "api" && segments[1] === "notices" && segments[3] === "pin") {
+      if (staff.canPublish !== true) throw new ApiError(403, "forbidden");
+      checkQuery(url.searchParams, ["unit"]);
+      const input = await readJson(req);
+      if (Object.keys(input).length !== 1 || req.headers["idempotency-key"] !== undefined) throw new ApiError(400, "invalid_input");
+      return [200, await workspace.pinNotice({
+        token,
+        staff,
+        subject,
+        noticeId: segments[2],
+        pinned: input.pinned,
+      })];
+    }
+
+    if (workspace && path === "/api/directory" && method === "GET") {
+      checkQuery(url.searchParams, ["type", "unit", "q", "limit", "cursor"]);
+      return [200, await workspace.listDirectory({
+        token,
+        type: url.searchParams.get("type") ?? "units",
+        q: url.searchParams.get("q"),
+        unit: url.searchParams.get("unit"),
+        limit: url.searchParams.get("limit"),
+        cursor: url.searchParams.get("cursor"),
+      })];
     }
 
     if (path === "/api/bang-tin") {
@@ -246,6 +307,10 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
       return send(res, status, body, headers);
     } catch (error) {
       if (error instanceof ApiError) return send(res, error.status, { error: error.code });
+      if (error instanceof WorkspaceError) return send(res, error.status, {
+        error: error.code,
+        ...(error.requestId ? { requestId: error.requestId } : {}),
+      });
       if (error instanceof CaseServiceError) return send(res, error.status, { error: error.code });
       if (error instanceof AuthError) return send(res, 401, { error: "unauthorized" });
       const upstream = error?.name === "JuncturaError";

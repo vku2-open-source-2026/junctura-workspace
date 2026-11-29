@@ -1,0 +1,22 @@
+{
+  "operationId": "setNoticePinned",
+  "scenario": "success",
+  "description": "Đơn vị điều phối ghim một tin; bản ghi ws_notices được thay dữ liệu dưới ETag hiện tại và tin đã ghim đứng đầu danh sách.",
+  "request": {
+    "headers": {},
+    "query": {},
+    "body": { "pinned": true }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "id": "aa0b1c2d-3333-4444-8555-666677778899",
+      "title": "Chuẩn bị số liệu quý 4",
+      "body": "Các đơn vị gửi số liệu trước ngày 30/11.",
+      "author": { "displayName": "Phòng Điều phối", "unit": "so-y-te" },
+      "pinned": true,
+      "audience": { "kind": "all" },
+      "createdAt": "2026-11-25T08:00:00Z"
+    }
+  }
+}
