@@ -260,7 +260,7 @@ function SameClientToday() {
                 <p className="font-medium">{notice.title}</p>
                 <p className="mt-0.5 line-clamp-2 text-sm text-ink-2">{notice.body}</p>
                 <p className="mt-0.5 text-xs text-muted">
-                  {notice.author.displayName} · {label(notice.author.facility)} · {formatDateTime(notice.createdAt)}
+                  {notice.author.displayName} · {label(notice.author.unit)} · {formatDateTime(notice.createdAt)}
                 </p>
               </li>
             ))}
