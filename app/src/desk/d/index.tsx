@@ -6,6 +6,7 @@ import { dataStrings as d } from "./strings";
 import { DataExchangePage } from "./exchange";
 import { DataMapPage } from "./data-map";
 import { DataOverviewPage } from "./overview";
+import { AuditInspectionPage } from "./audit";
 import { CatalogRedirect, DataSharingPage } from "./sharing";
 
 export { DATA_ROUTES, type DataRoute } from "./routes";
@@ -27,6 +28,7 @@ export function dataPageFor(route: string): ReactNode | null {
   if (route !== "/dieu-hanh" && !route.startsWith("/dieu-hanh/")) return null;
   switch (route) {
     case "/dieu-hanh": return <DataOverviewPage />;
+    case "/dieu-hanh/doi-soat": return <AuditInspectionPage />;
     case "/dieu-hanh/trao-doi": return <DataExchangePage />;
     case "/dieu-hanh/du-lieu": return <DataMapPage />;
     case "/dieu-hanh/chia-se": return <DataSharingPage />;

@@ -21,6 +21,12 @@ Repo đang có hai lớp API `/api` cần phân biệt:
 | `GET`/`POST` `/api/ho-so/{executionId}/ghi-chu` | Ghi chú trên hồ sơ |
 | `GET`/`POST` `/api/ho-so/{executionId}/tep` | Tệp đính kèm trên hồ sơ |
 | `GET /api/tep/{fileId}` | Tải tệp đính kèm |
+| `GET /api/operations/summary` | Báo cáo điều hành: tổng số hồ sơ và số theo trạng thái, loại, đơn vị gửi, đơn vị nhận, ngày tạo (UTC), đọc bằng `GET /v2/data/ws_cases/aggregate` với bearer người dùng; mỗi con số kèm `source` và đường dẫn truy vấn tái lập được |
+| `GET /api/audit/events` | Đối soát audit có phân trang: lọc `unit`, `action`, `actor`, `subjectId`, `from`, `to`, `limit`, `cursor`; gọi `GET /v1/audit-events` bằng bearer người dùng, 403 nếu thiếu `audit.read` |
+| `POST /api/audit/verify` | Xác minh chuỗi băm tenant: gọi `POST /v1/audit-events/verify` bằng bearer người dùng, trả `verified`, `entries`, `headHash`, `firstBreak` |
+| `GET /api/audit/export` | Tải NDJSON đã được cấp quyền từ `/v1/audit-events:export`, dòng đầu là đầu chuỗi băm; cùng bộ lọc với danh sách, không nhận `limit`/`cursor` |
+
+Bốn route điều hành/đối soát trên là route nội bộ của Cổng (không thuộc hợp đồng Tầng 3), luôn gọi DX-OS bằng **bearer của người gọi** — không dùng định danh app, không nhận tham số tenant/app từ trình duyệt. Trên route đối soát, `unit` là bộ lọc audit của DX-OS; người thuộc nhiều đơn vị chọn đơn vị cổng bằng `portalUnit`, và backend bỏ tham số này trước khi gọi DX-OS.
 
 **Lớp 2 — API Tầng 3 dự thảo** (tài liệu này): tên tài nguyên tiếng Anh ổn định, định danh người dùng thật và quyền chuyển tiếp qua DX-OS, hợp đồng có kiểm tra tự động. App Tầng 3 chỉ gọi lớp 2; lớp 1 không là một phần của cam kết này và sẽ được gỡ bỏ dần khi các module tương ứng chạy trên API mới.
 
