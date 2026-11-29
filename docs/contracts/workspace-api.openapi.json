@@ -3,7 +3,7 @@
   "info": {
     "title": "Junctura Workspace API (Tier 3)",
     "version": "0.1.0-draft",
-    "description": "Contract for the Workspace API that Tier 3 apps call to work cross-unit cases, tasks, files, notices and the directory. Ten operations are defined: the portal backend includes notice board and directory routes subject to the DX-OS limits below, while cases, tasks and files remain PLANNED; the runtime is tracked in the Workspace feature issues per docs/PLAN.md and the Layer 1 release conditions in vku2-open-source-2026/junctura-dxos#50.\n\nIdentity: every request carries the signed-in user's Junctura access token. The Workspace backend verifies it (RS256 via JWKS), exchanges it through POST /v1/token-exchange for a short-lived delegated Core bearer and calls DX-OS on the user's behalf, so group and unit authorization keep being checked in the core. Tenant or app IDs in headers or bodies never supply authority.\n\nData sources: cases mirror on the ws_cases collection while the workflow execution stays authoritative for status; notes, files and notices are app-owned records and objects in DX-OS; directory entries are read from the DX-OS directory. See docs/API.md for the weighting rules, pagination, error codes, idempotency semantics and the records/outbox payload.\n\nUpstream evidence: composed from the pinned DX-OS checkout excerpt .junctura/dxos-reference (revision 3e0ce519530057f47112f1a6b4f544202deb8bd9, file docs/contracts/foundation-api.openapi.json, SDK @junctura/server-client 0.3.0-rc.1). Each operation lists the exact upstream calls under x-workspace-upstream.\n\nAuthority notes: directory reads use the caller's delegated authority and currently return 403 on DX-OS main. DX-OS also isolates notices by the writer's unit, so cross-unit delivery requires Core support. The user token azp is checked against the Tier 3 onboarding allowlist of eligible browser and app clients; the portal's current azp value is not re-used for Tier 3. Every 503 junctura_unavailable after an upstream-dependent call may leave the outcome unknown when DX-OS has possibly already accepted a mutation; keyed mutations can be retried with the same key and body. Read current state before retrying a pin. Pinned taskDueAt is absolute per step activation and does not establish per-activation relative step deadlines without a verified runtime mapping."
+    "description": "Contract for the Workspace API that Tier 3 apps call to work cross-unit cases, tasks, files, notices and the directory. The five case operations are implemented for the same-client portal, and the notice board and directory routes run in the portal backend. The remaining Tier 3 operations are planned per docs/PLAN.md and the Layer 1 release conditions.\n\nIdentity: every request carries the signed-in user's Junctura access token. The Workspace backend verifies it (RS256 via JWKS), exchanges it through POST /v1/token-exchange for a short-lived delegated Core bearer and calls DX-OS on the user's behalf, so group and unit authorization keep being checked in the core. Tenant or app IDs in headers or bodies never supply authority.\n\nData sources: per decision #43 (docs/decisions/043-independent-participant-discovery-and-replay.md) the participant-scoped workflow execution is the authoritative case record for same-client/Tier 3 — listing and the exact caseId lookup go through GET /v1/workflows/executions with the delegated bearer, and there is no ws_cases mirror; notes, files and notices are app-owned records and objects in DX-OS; directory entries are read from the DX-OS directory. See docs/API.md for the weighting rules, pagination, error codes, idempotency semantics and the records/outbox payload.\n\nUpstream evidence: composed from the pinned DX-OS checkout excerpt .junctura/dxos-reference (revision 3e0ce519530057f47112f1a6b4f544202deb8bd9, file docs/contracts/foundation-api.openapi.json, SDK @junctura/server-client 0.3.0-rc.1). The delegated case routes also use the upstream contract reviewed in decision #43. Each operation lists the exact upstream calls under x-workspace-upstream.\n\nAuthority notes: the pinned DX-OS directory list operations require an enrolled tenant directory administrator, so GET /api/directory serves only callers whose own delegated authority carries it; the Workspace preserves the user's scope with no admin fallback (it never substitutes the app identity to widen access). Case routes currently verify azp against the enrolled same-client portal client. The Tier 3 onboarding allowlist remains planned. Every 503 junctura_unavailable after an upstream-dependent call may leave the outcome unknown when DX-OS has possibly already accepted a mutation; the documented recovery is an exact same-key retry. Pinned taskDueAt is absolute per step activation and does not establish per-activation relative step deadlines without a verified runtime mapping."
   },
   "servers": [
     {
@@ -24,22 +24,48 @@
     { "name": "directory", "description": "Units, unit types, groups and members from the DX-OS directory." }
   ],
   "paths": {
+    "/api/cases/options": {
+      "get": {
+        "operationId": "getCaseOptions",
+        "summary": "Get the signed-in unit's case opening options",
+        "description": "Lists workflows available to the verified sending unit and group, with their forms and eligible installed receiver units and labels.",
+        "tags": ["cases"],
+        "x-workspace-status": "same-client",
+        "x-workspace-upstream": [
+          "POST /v1/token-exchange",
+          "GET /v1/identity (delegated caller)",
+          "GET /v2/data/ws_pack_selections and GET /v2/data/ws_packs (application-owned pack configuration)"
+        ],
+        "parameters": [{ "$ref": "#/components/parameters/CaseUnit" }],
+        "responses": {
+          "200": {
+            "description": "Authorized opening options from the active pack.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CaseOptions" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "503": { "$ref": "#/components/responses/UpstreamUnavailable" }
+        }
+      }
+    },
     "/api/cases": {
       "post": {
         "operationId": "createCase",
         "summary": "Open a cross-unit case",
-        "description": "Opens the pack workflow for the record type with the caller's unit as sender. The caller must belong to a sender group of the record type. The Workspace resolves the pack record type to a deployed BPMN definition, starts the execution with deadlines and creates the ws_cases mirror record in the same call. The pinned upstream taskDueAt is absolute per step activation; the Workspace maps the pack's deadlineDays to the execution dueAt at opening and does not establish per-activation relative step deadlines without a verified runtime mapping (see docs/API.md). An identical retry with the same Idempotency-Key replays the first 201 response.",
+        "description": "Opens the pack workflow for the record type with the caller's unit as sender. The caller must belong to a sender group of the record type. The Workspace validates the record type, the actual receiver unit and the open form against the installed pack, resolves the pack's persisted BPMN definition id and the per-step taskUnits overrides, and starts the execution with the pack's first-step deadline under the caller's delegated authority; the workflow execution itself is the case record (no ws_cases mirror, decision #43). The pinned upstream taskDueAt is absolute per step activation; the pack's deadlineDays map to the execution dueInDays at opening. An identical retry with the same Idempotency-Key replays the first 201 response with the core's durable dates.",
         "tags": ["cases"],
         "security": [{ "userBearer": [] }],
-        "x-workspace-status": "planned",
+        "x-workspace-status": "same-client",
         "x-workspace-upstream": [
           "verify user token via JWKS",
           "POST /v1/token-exchange (exchangeUserToken)",
-          "POST /v1/workflows/executions (startWorkflowWithDeadlines)",
-          "POST /v2/data/ws_cases (createVersionedRecord)"
+          "POST /v1/workflows/executions (delegated start with the persisted definitionId, taskUnits and dueInDays)",
+          "GET /v1/workflows/executions?caseId= (participant-scoped lookup of the created execution)"
         ],
         "parameters": [
-          { "$ref": "#/components/parameters/IdempotencyKeyRequired" }
+          { "$ref": "#/components/parameters/IdempotencyKeyRequired" },
+          { "$ref": "#/components/parameters/CaseUnit" }
         ],
         "requestBody": {
           "required": true,
@@ -65,6 +91,8 @@
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "409": { "$ref": "#/components/responses/IdempotencyConflict" },
+          "413": { "$ref": "#/components/responses/CaseBodyTooLarge" },
+          "415": { "$ref": "#/components/responses/CaseBodyUnsupported" },
           "422": { "$ref": "#/components/responses/IdempotencyKeyReused" },
           "503": { "$ref": "#/components/responses/UpstreamUnavailable" }
         }
@@ -72,20 +100,21 @@
       "get": {
         "operationId": "listCases",
         "summary": "List cases",
-        "description": "Lists the cases the caller may read, newest first from the ws_cases mirror. The workflow execution stays authoritative for status; the mirror is the listing source because DX-OS has no execution list operation (see docs/API.md gaps). Cursor pagination: pass nextCursor unchanged with the same filters.",
+        "description": "Lists the executions the caller participates in (sender or receiver side), newest first, through the participant-scoped execution list of DX-OS — the listing authority for same-client/Tier 3 since decision #43; there is no ws_cases mirror. The core scopes participation first and settles status afterwards, so an empty filtered page can still carry nextCursor. The summaries carry the contract's small subject/urgency metadata (joined from the authorized execution records with bounded concurrent reads) and never the submitted form input. Cursor pagination: pass nextCursor unchanged with the same filters.",
         "tags": ["cases"],
         "security": [{ "userBearer": [] }],
-        "x-workspace-status": "planned",
+        "x-workspace-status": "same-client",
         "x-workspace-upstream": [
           "verify user token via JWKS",
           "POST /v1/token-exchange (exchangeUserToken)",
-          "GET /v2/data/ws_cases (listFilteredRecords, sort createdAt.desc)"
+          "GET /v1/workflows/executions (participant-scoped list with cursor pagination)"
         ],
         "parameters": [
           { "$ref": "#/components/parameters/PageLimit" },
           { "$ref": "#/components/parameters/PageCursor" },
           { "$ref": "#/components/parameters/CaseStatusFilter" },
-          { "$ref": "#/components/parameters/RecordTypeFilter" }
+          { "$ref": "#/components/parameters/RecordTypeFilter" },
+          { "$ref": "#/components/parameters/CaseUnit" }
         ],
         "responses": {
           "200": {
@@ -94,6 +123,7 @@
           },
           "400": { "$ref": "#/components/responses/BadRequest" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
           "503": { "$ref": "#/components/responses/UpstreamUnavailable" }
         }
       }
@@ -102,23 +132,55 @@
       "get": {
         "operationId": "getCase",
         "summary": "Inspect one case",
-        "description": "Merges the ws_cases mirror with the authoritative execution state (status, dueAt). Read access requires membership in the sender or receiver unit of the case; other units get 403 without leaking existence.",
+        "description": "Resolves the case by its exact caseId through the participant-scoped execution list (DX-OS enforces the participant reads: other units get an empty answer, which is 404 here without leaking existence), then reads the authorized execution record for the authoritative status, dueAt, submitted input and the server-generated openedBy metadata. Core verifies current application assignment and participation for the selected unit and groups.",
         "tags": ["cases"],
         "security": [{ "userBearer": [] }],
-        "x-workspace-status": "planned",
+        "x-workspace-status": "same-client",
         "x-workspace-upstream": [
           "verify user token via JWKS",
           "POST /v1/token-exchange (exchangeUserToken)",
-          "GET /v2/data/ws_cases/{id} (getVersionedRecord)",
-          "GET /v1/workflows/executions/{executionId} (getWorkflowWithDeadline)"
+          "GET /v1/workflows/executions?caseId= (participant-scoped lookup)",
+          "GET /v1/workflows/executions/{executionId} (the authorized execution record)"
         ],
         "parameters": [
-          { "$ref": "#/components/parameters/CaseIdPath" }
+          { "$ref": "#/components/parameters/CaseIdPath" },
+          { "$ref": "#/components/parameters/CaseUnit" }
         ],
         "responses": {
           "200": {
             "description": "The case with authoritative execution state.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CaseDetail" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "503": { "$ref": "#/components/responses/UpstreamUnavailable" }
+        }
+      }
+    },
+    "/api/cases/{caseId}/history": {
+      "get": {
+        "operationId": "listCaseHistory",
+        "summary": "List completed steps of a case",
+        "description": "Resolves the exact caseId under the caller's delegated authority and returns completed steps newest first.",
+        "tags": ["cases"],
+        "x-workspace-status": "same-client",
+        "x-workspace-upstream": [
+          "POST /v1/token-exchange",
+          "GET /v1/workflows/executions?caseId= (participant-scoped lookup)",
+          "GET /v1/workflows/executions/{executionId}/history (delegated history)"
+        ],
+        "parameters": [
+          { "$ref": "#/components/parameters/CaseIdPath" },
+          { "$ref": "#/components/parameters/CaseUnit" },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 } },
+          { "$ref": "#/components/parameters/PageCursor" }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of completed steps.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CaseHistoryPage" } } }
           },
           "400": { "$ref": "#/components/responses/BadRequest" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
@@ -487,6 +549,100 @@
           }
         ]
       },
+      "CaseOptions": {
+        "type": "object",
+        "properties": {
+          "senderUnit": { "$ref": "#/components/schemas/CaseOptionLabel" },
+          "unitTypes": { "type": "array", "items": { "$ref": "#/components/schemas/CaseOptionLabel" } },
+          "groups": { "type": "array", "items": { "$ref": "#/components/schemas/CaseOptionLabel" } },
+          "workflows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string" },
+                "name": { "type": "string" },
+                "description": { "type": "string" },
+                "recordType": { "$ref": "#/components/schemas/RecordTypeId" },
+                "recordTypeName": { "type": "string" },
+                "senderGroups": { "type": "array", "items": { "type": "string" } },
+                "receiverGroups": { "type": "array", "items": { "type": "string" } },
+                "openRole": { "type": "string" },
+                "openForm": {
+                  "type": "object",
+                  "properties": {
+                    "fields": { "type": "array", "items": { "$ref": "#/components/schemas/CaseOptionField" } }
+                  },
+                  "required": ["fields"],
+                  "additionalProperties": false
+                },
+                "receiverUnitTypes": { "type": "array", "items": { "type": "string" } },
+                "receiverUnits": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": { "$ref": "#/components/schemas/UnitId" },
+                      "name": { "type": "string" },
+                      "unitType": { "type": "string" }
+                    },
+                    "required": ["id", "name", "unitType"],
+                    "additionalProperties": false
+                  }
+                },
+                "dueInDays": { "type": ["integer", "null"], "minimum": 1, "maximum": 90 }
+              },
+              "required": ["id", "name", "recordType", "senderGroups", "receiverGroups", "openRole", "openForm", "receiverUnitTypes", "receiverUnits", "dueInDays"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["senderUnit", "unitTypes", "groups", "workflows"],
+        "additionalProperties": false
+      },
+      "CaseOptionLabel": {
+        "type": "object",
+        "properties": { "id": { "type": "string" }, "name": { "type": "string" } },
+        "required": ["id", "name"],
+        "additionalProperties": false
+      },
+      "CaseOptionField": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "label": { "type": "string" },
+          "type": { "enum": ["text", "text-multiline", "number", "date", "select", "file"] },
+          "required": { "type": "boolean" },
+          "options": { "type": "array", "items": { "type": "string" } }
+        },
+        "required": ["id", "label", "type"],
+        "additionalProperties": false
+      },
+      "CaseHistoryPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "properties": {
+                "taskId": { "$ref": "#/components/schemas/TaskId" },
+                "stepKey": { "type": "string", "minLength": 1 },
+                "unit": { "$ref": "#/components/schemas/UnitId" },
+                "decision": { "type": ["string", "null"], "minLength": 1, "maxLength": 120 },
+                "reason": { "type": ["string", "null"], "minLength": 1, "maxLength": 500 },
+                "completedAt": { "$ref": "#/components/schemas/DateTime" }
+              },
+              "required": ["taskId", "stepKey", "unit", "completedAt"],
+              "additionalProperties": false
+            }
+          },
+          "nextCursor": { "$ref": "#/components/schemas/CaseListPage/properties/nextCursor" }
+        },
+        "required": ["items", "nextCursor"],
+        "additionalProperties": false
+      },
       "CaseCreate": {
         "type": "object",
         "properties": {
@@ -496,7 +652,7 @@
           "urgency": { "type": "string", "minLength": 1, "maxLength": 32 },
           "input": { "type": "object", "description": "Values of the record type's open form." }
         },
-        "required": ["recordType", "subject", "input"],
+        "required": ["recordType", "receiverUnit", "subject", "input"],
         "additionalProperties": false
       },
       "CaseStatus": {
@@ -780,6 +936,13 @@
         "schema": { "$ref": "#/components/schemas/UnitId" },
         "description": "The caller's active unit, which must match the membership verified by DX-OS and the delegated token's unit."
       },
+      "CaseUnit": {
+        "name": "unit",
+        "in": "query",
+        "required": false,
+        "schema": { "$ref": "#/components/schemas/UnitId" },
+        "description": "Selects one verified unit. It must equal the unit authorized by the delegation."
+      },
       "PageLimit": {
         "name": "limit",
         "in": "query",
@@ -851,6 +1014,14 @@
       }
     },
     "responses": {
+      "CaseBodyTooLarge": {
+        "description": "The case request exceeds the request size limit (too_large).",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      },
+      "CaseBodyUnsupported": {
+        "description": "The case request must use application/json (unsupported_type).",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      },
       "BadRequest": {
         "description": "Invalid path, query, JSON, schema or request framing.",
         "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }

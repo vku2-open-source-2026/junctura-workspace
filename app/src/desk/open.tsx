@@ -4,8 +4,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button, ErrorState, SelectField, TextAreaField, TextField } from "@junctura/ui";
 import { generateReference, referencePrefix, unitGroupIds, usePackState, type PackWorkflow } from "../pack/data";
+import type { PackFormField } from "../pack/types";
 import { isDeskApiError, useDesk } from "./context";
-import { latestDefinitionBy, type DefinitionItem } from "./data";
+import { latestDefinitionBy, type CaseDetail, type CaseOptions, type DefinitionItem } from "./data";
 import { REFERENCE_PATTERN } from "../pack/data";
 import { DeskPage } from "./layout";
 import { DeskEmpty, DeskError, DeskLoading } from "./states";
@@ -14,19 +15,23 @@ import { deskStrings as s } from "./strings";
 /**
  * Open case: start a workflow of the installed pack. Which workflows exist,
  * which groups may open them and what the open form asks all come from the
- * pack; only the reference code is the portal's own field.
+ * pack; only the reference code is the portal's own field. In same-client
+ * mode (Workspace #15) the authorized options of `/api/cases/options` resolve
+ * the openable workflows, the actual receiver units and the forms
+ * server-side, and the case is created on `/api/cases` under the caller's
+ * delegated authority.
  */
 
 /** Renders the pack's open form fields, one controlled input per field. */
-function PackOpenFields({ workflow, values, onChange }: {
-  workflow: PackWorkflow;
+function PackOpenFields({ fields, values, onChange }: {
+  fields: readonly PackFormField[];
   values: Readonly<Record<string, string>>;
   onChange: (id: string, value: string) => void;
 }) {
-  const unsupported = workflow.open.form.fields.filter(field => field.type === "file");
+  const unsupported = fields.filter(field => field.type === "file");
   return (
     <>
-      {workflow.open.form.fields.map(field => {
+      {fields.map(field => {
         if (field.type === "file") return null;
         const common = { label: field.label, required: field.required === true, value: values[field.id] ?? "" };
         if (field.type === "text-multiline") {
@@ -59,6 +64,11 @@ function PackOpenFields({ workflow, values, onChange }: {
 }
 
 export function OpenCasePage() {
+  const { sameClient } = useDesk();
+  return sameClient ? <SameClientOpenPage /> : <LegacyOpenPage />;
+}
+
+function LegacyOpenPage() {
   const { pack, failed } = usePackState();
   const { api, staff } = useDesk();
   const [definitions, setDefinitions] = useState<Record<string, DefinitionItem> | null>(null);
@@ -109,10 +119,10 @@ export function OpenCasePage() {
       </DeskPage>
     );
   }
-  return <OpenCaseForm definitions={definitions} openable={deployed} />;
+  return <LegacyOpenForm definitions={definitions} openable={deployed} />;
 }
 
-function OpenCaseForm({ definitions, openable }: {
+function LegacyOpenForm({ definitions, openable }: {
   definitions: Record<string, DefinitionItem>;
   openable: readonly PackWorkflow[];
 }) {
@@ -192,7 +202,7 @@ function OpenCaseForm({ definitions, openable }: {
           className="font-mono uppercase"
         />
         <PackOpenFields
-          workflow={workflow}
+          fields={workflow.open.form.fields}
           values={values}
           onChange={(id, value) => { setValues(current => ({ ...current, [id]: value })); setFormError(null); }}
         />
@@ -201,6 +211,171 @@ function OpenCaseForm({ definitions, openable }: {
         )}
         {apiError ? <DeskError error={apiError} onRetry={() => void submit()} /> : null}
         <Button type="submit" size="lg" loading={submitting}>{submitting ? s.openCase.submitting : s.openCase.submit}</Button>
+        <p className="rounded-lg border border-dashed border-line bg-surface-2 px-4 py-3 text-sm text-ink-2">{s.openCase.noSensitiveNote}</p>
+      </form>
+    </DeskPage>
+  );
+}
+
+/** Same-client open case: the authorized options and receiver units come from `/api/cases/options`. */
+function SameClientOpenPage() {
+  const { api } = useDesk();
+  const [options, setOptions] = useState<CaseOptions | null>(null);
+  const [loadError, setLoadError] = useState<unknown>(null);
+
+  const load = useCallback(() => {
+    setLoadError(null);
+    setOptions(null);
+    return api.getJson<CaseOptions>("/api/cases/options")
+      .then(setOptions)
+      .catch(setLoadError);
+  }, [api]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  if (loadError) {
+    return (
+      <DeskPage title={s.openCase.title} lead={s.openCase.lead} current="/ho-so/mo">
+        <DeskError error={loadError} onRetry={() => void load()} />
+      </DeskPage>
+    );
+  }
+  if (!options) {
+    return (
+      <DeskPage title={s.openCase.title} lead={s.openCase.lead} current="/ho-so/mo">
+        <DeskLoading lines={3} />
+      </DeskPage>
+    );
+  }
+  if (options.workflows.length === 0) {
+    return (
+      <DeskPage title={s.openCase.title} lead={s.openCase.lead} current="/ho-so/mo">
+        <DeskEmpty title={s.openCase.noWorkflow} />
+      </DeskPage>
+    );
+  }
+  return <SameClientOpenForm options={options} />;
+}
+
+function SameClientOpenForm({ options }: { options: CaseOptions }) {
+  const { api } = useDesk();
+  const [workflow, setWorkflow] = useState(options.workflows[0]);
+  const [subject, setSubject] = useState("");
+  const [receiver, setReceiver] = useState<string | null>(options.workflows[0].receiverUnits[0]?.id ?? null);
+  const [values, setValues] = useState<Readonly<Record<string, string>>>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const [apiError, setApiError] = useState<unknown>(null);
+  const [submitting, setSubmitting] = useState(false);
+  // The retry key belongs to the exact submitted payload: an unchanged draft
+  // retries with its existing key, a modified draft needs a new one.
+  const idempotency = useRef(new Map<string, string>());
+  const inFlight = useRef(false);
+
+  const changeWorkflow = (nextId: string) => {
+    const next = options.workflows.find(candidate => candidate.id === nextId) ?? options.workflows[0];
+    setWorkflow(next);
+    setReceiver(next.receiverUnits[0]?.id ?? null);
+    setValues({});
+    setFormError(null);
+  };
+
+  const submit = async () => {
+    if (inFlight.current) return;
+    const description = subject.trim();
+    if (!description) {
+      setFormError(s.openCase.subjectRequired);
+      return;
+    }
+    if ([...description].length > 255) {
+      setFormError(s.openCase.subjectTooLong);
+      return;
+    }
+    if (!receiver) {
+      setFormError(s.openCase.receiverRequired);
+      return;
+    }
+    if (workflow.openForm.fields.some(field => field.required === true && !(values[field.id] ?? "").trim())) {
+      setFormError(s.openCase.requiredEmpty);
+      return;
+    }
+    setFormError(null);
+    setApiError(null);
+    // Optional blank inputs stay out of the wire body entirely.
+    const body = {
+      recordType: workflow.recordType,
+      receiverUnit: receiver,
+      subject: description,
+      input: Object.fromEntries(
+        workflow.openForm.fields
+          .filter(field => (values[field.id] ?? "").trim() !== "")
+          .map(field => [field.id, values[field.id]]),
+      ),
+    };
+    const payload = JSON.stringify(body);
+    const key = idempotency.current.get(payload) ?? crypto.randomUUID();
+    idempotency.current.set(payload, key);
+    inFlight.current = true;
+    setSubmitting(true);
+    try {
+      const created = await api.postJson<CaseDetail>("/api/cases", body, { idempotencyKey: key });
+      if (created?.caseId) {
+        window.location.hash = `#/ho-so/${created.caseId}`;
+        return;
+      }
+      setApiError(null);
+      setFormError(s.openCase.failed);
+    } catch (error) {
+      setApiError(error);
+      setFormError(isDeskApiError(error) ? null : s.openCase.failed);
+    } finally {
+      inFlight.current = false;
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <DeskPage title={s.openCase.title} lead={s.openCase.lead} current="/ho-so/mo">
+      <form
+        noValidate
+        className="max-w-xl space-y-5 rounded-lg border border-line bg-surface p-5 shadow-card"
+        onSubmit={event => { event.preventDefault(); void submit(); }}
+      >
+        <SelectField
+          label={s.openCase.workflow}
+          value={workflow.id}
+          onChange={event => changeWorkflow(event.target.value)}
+          options={options.workflows.map(option => ({ value: option.id, label: option.name }))}
+        />
+        <TextField
+          label={s.openCase.subject}
+          hint={s.openCase.subjectHint}
+          required
+          value={subject}
+          onChange={event => { setSubject(event.target.value); setFormError(null); }}
+        />
+        {workflow.receiverUnits.length === 0 ? (
+          <p className="text-sm text-danger">{s.openCase.noReceiver}</p>
+        ) : (
+          <SelectField
+            label={s.openCase.receiver}
+            required
+            value={receiver ?? ""}
+            onChange={event => { setReceiver(event.target.value); setFormError(null); }}
+            options={workflow.receiverUnits.map(unit => ({ value: unit.id, label: unit.name }))}
+          />
+        )}
+        <PackOpenFields
+          fields={workflow.openForm.fields}
+          values={values}
+          onChange={(id, value) => { setValues(current => ({ ...current, [id]: value })); setFormError(null); }}
+        />
+        {formError && (
+          <p role="alert" className="text-sm font-medium text-danger">{formError}</p>
+        )}
+        {apiError ? <DeskError error={apiError} onRetry={() => void submit()} /> : null}
+        <Button type="submit" size="lg" loading={submitting} disabled={workflow.receiverUnits.length === 0}>
+          {submitting ? s.openCase.submitting : s.openCase.submit}
+        </Button>
         <p className="rounded-lg border border-dashed border-line bg-surface-2 px-4 py-3 text-sm text-ink-2">{s.openCase.noSensitiveNote}</p>
       </form>
     </DeskPage>
