@@ -13,6 +13,9 @@ export function DeskError({ error, onRetry }: { error: unknown; onRetry: () => v
   if (isDeskApiError(error) && error.status === 404) {
     return <ErrorState title={s.errors.notFoundTitle} onRetry={onRetry}>{s.errors.notFound}</ErrorState>;
   }
+  if (isDeskApiError(error) && error.status === 503) {
+    return <ErrorState title={s.errors.unavailableTitle} onRetry={onRetry}>{s.errors.unavailable}</ErrorState>;
+  }
   if (isDeskApiError(error)) {
     return <ErrorState onRetry={onRetry}>{s.errors.generic}</ErrorState>;
   }

@@ -1,0 +1,18 @@
+{
+  "operationId": "claimTask",
+  "scenario": "conflict",
+  "description": "Nhận việc đã bị người khác giữ claim: 409 task_claimed kèm người giữ và hạn claim, không thay đổi claim hiện có.",
+  "request": {
+    "headers": {},
+    "body": null
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "error": "task_claimed",
+      "requestId": "6f2e3d4c-5555-4666-8777-888899990000",
+      "claimedBy": "Trần Thị B",
+      "claimedUntil": "2026-11-27T09:30:00Z"
+    }
+  }
+}
