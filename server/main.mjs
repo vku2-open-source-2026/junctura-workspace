@@ -18,6 +18,7 @@ import { createVerifier } from "./jwt.mjs";
 import { readPackProjection } from "./pack-projection.mjs";
 import { createStaffFor } from "./staff.mjs";
 import { createTokenRedemption } from "./oidc-token.mjs";
+import { createWorkspace } from "./workspace-api.mjs";
 
 const WEB_CLIENT_ID = "health-portal-web";
 const DEFAULT_PORT = 5190;
@@ -138,7 +139,13 @@ const fetchExecution = async (executionId, token) => {
   }
 };
 
-const server = createServer(createApp({ verifyToken: verifier, junctura, fetchExecution, staffFor, packProjection, redeemToken }));
+// The Tier 3 notice board and directory read DX-OS on the caller's behalf: the
+// user bearer is exchanged for a short-lived delegated bearer through the
+// backend application identity, and the collection schema is registered
+// desired-state before the first notice read or write.
+const workspace = createWorkspace({ junctura, baseUrl: juncturaUrl });
+
+const server = createServer(createApp({ verifyToken: verifier, junctura, fetchExecution, staffFor, packProjection, redeemToken, workspace }));
 server.listen(port, host, () => {
   console.log(`Junctura Workspace portal API listening on http://${host}:${server.address().port}`);
 });
