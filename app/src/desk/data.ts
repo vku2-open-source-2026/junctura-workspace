@@ -80,23 +80,38 @@ export const isPackKey = (pack: Parameters<typeof workflowKeys>[0] | null, key: 
 
 // ---------------------------------------------------------------- shapes of the gateway
 
-/** An author of a notice, note or uploaded file, as the gateway reports it. */
+/** An author of a note or uploaded file, as the gateway reports it. */
 export interface Author {
   displayName: string;
   facility: string;
 }
 
-/** One notice of the bulletin board, newest first in the list response. */
+/** The author of a Tier 3 notice: the verified display name and unit. */
+export interface NoticeAuthor {
+  displayName: string;
+  unit: string;
+}
+
+/** The recipient target of a notice: everyone, one unit or one group of a unit. */
+export type NoticeAudience =
+  | { readonly kind: "all" }
+  | { readonly kind: "unit"; readonly unit: string }
+  | { readonly kind: "group"; readonly unit: string; readonly group: string };
+
+/** One notice of the bulletin board: pinned first, then newest first in the list response. */
 export interface Notice {
   id: string;
   title: string;
   body: string;
-  author: Author;
+  author: NoticeAuthor;
+  pinned: boolean;
+  audience: NoticeAudience;
   createdAt: string;
 }
 
 export interface NoticeList {
   items: readonly Notice[];
+  nextCursor?: string | null;
 }
 
 /** One exchange note of a case, oldest first in the list response. */

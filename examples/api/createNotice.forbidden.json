@@ -1,0 +1,18 @@
+{
+  "operationId": "createNotice",
+  "scenario": "forbidden",
+  "description": "Nhân viên không có quyền đăng bảng tin bị từ chối trước khi ghi bất cứ bản ghi nào.",
+  "request": {
+    "headers": {},
+    "query": {},
+    "body": {
+      "title": "Tin thử",
+      "body": "Nội dung.",
+      "audience": { "kind": "all" }
+    }
+  },
+  "response": {
+    "status": 403,
+    "body": { "error": "forbidden" }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "operationId": "createNotice",
+  "scenario": "success",
+  "description": "Đơn vị điều phối đăng tin cho một đơn vị nhận; tác giả lấy từ token đã xác minh và dữ liệu lưu ở ws_notices trên DX-OS.",
+  "request": {
+    "headers": {},
+    "query": {},
+    "body": {
+      "title": "Chuẩn bị số liệu quý 4",
+      "body": "Các đơn vị gửi số liệu trước ngày 30/11.",
+      "audience": { "kind": "unit", "unit": "benh-vien-b" }
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "cc0b1c2d-3333-4444-8555-666677778899",
+      "title": "Chuẩn bị số liệu quý 4",
+      "body": "Các đơn vị gửi số liệu trước ngày 30/11.",
+      "author": { "displayName": "Phòng Điều phối", "unit": "so-y-te" },
+      "pinned": false,
+      "audience": { "kind": "unit", "unit": "benh-vien-b" },
+      "createdAt": "2026-11-27T08:00:00Z"
+    }
+  }
+}
