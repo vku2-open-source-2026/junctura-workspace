@@ -7,9 +7,13 @@
 // token), `staffFor` (the caller's verified Directory identity, resolved with
 // the caller's own token; an optional `?unit=` selects among verified units),
 // `packProjection` (the public presentation of the installed pack) and `now`.
+// In same-client mode (`sameClient`, Workspace #15) the desk's case routes are
+// additionally served from server/cases.mjs under the caller's delegated
+// authority; without it they stay 404 and the public-client demo is unchanged.
 // Errors are `{ error: code }`.
 // Nothing is ever logged here: no tokens, no note or file content.
 import { AuthError } from "./jwt.mjs";
+import { CaseServiceError, createCaseService } from "./cases.mjs";
 import { COLLECTIONS, createFile, createNote, createNotice, filesForExecution, latestNotices, notesForExecution, readFile } from "./store.mjs";
 
 export class ApiError extends Error {
@@ -46,7 +50,8 @@ const send = (res, status, body, headers = {}) => {
 
 /** A JSON body of a write: `application/json` only, at most 64 KiB, one object. */
 async function readJson(req) {
-  if (!/^application\/json\b/i.test(String(req.headers["content-type"] ?? ""))) throw new ApiError(415, "unsupported_type");
+  const mediaType = String(req.headers["content-type"] ?? "").split(";", 1)[0].trim().toLowerCase();
+  if (mediaType !== "application/json") throw new ApiError(415, "unsupported_type");
   const chunks = [];
   let size = 0;
   for await (const chunk of req) {
@@ -88,14 +93,48 @@ async function readFileBody(req) {
 }
 
 /** The route returns a response, or throws. `token` is the caller's access token. */
-export function createApp({ verifyToken, junctura, fetchExecution, staffFor, redeemToken, packProjection, now = () => new Date() }) {
+export function createApp({ verifyToken, junctura, fetchExecution, staffFor, redeemToken, packProjection, now = () => new Date(), sameClient = null }) {
+  // Same-client mode (Workspace #15): when wired, the desk's case routes go
+  // through this service under the caller's delegated authority. Without it
+  // the public-client demo keeps its routes and `/api/cases*` stays 404.
+  const cases = sameClient ? createCaseService({ junctura, now, ...sameClient }) : null;
+
+  /** The same-client case routes; null when the path is not one of them. The
+   * caller carries the verified staff, their token and the session subject
+   * (`sub`) the delegated identity must match exactly. */
+  async function caseRoute(req, url, caller) {
+    if (!cases) return null;
+    const { method } = req;
+    const path = url.pathname;
+    if ((path === "/api/cases" || path.startsWith("/api/cases/")) && url.searchParams.getAll("unit").length > 1) {
+      throw new ApiError(400, "invalid_input");
+    }
+    if (path === "/api/cases/options" && method === "GET") return [200, await cases.options(caller)];
+    if (path === "/api/cases") {
+      if (method === "POST") {
+        const body = await readJson(req);
+        return [201, await cases.create(caller, { idempotencyKey: req.headers["idempotency-key"], body })];
+      }
+      if (method === "GET") return [200, await cases.list(caller, url)];
+      return null;
+    }
+    const segments = path.split("/").filter(Boolean);
+    if (segments.length === 3 && segments[0] === "api" && segments[1] === "cases" && method === "GET") {
+      return [200, await cases.detail(caller, segments[2])];
+    }
+    if (segments.length === 4 && segments[0] === "api" && segments[1] === "cases" && segments[3] === "history" && method === "GET") {
+      return [200, await cases.history(caller, segments[2], url)];
+    }
+    return null;
+  }
+
   async function authenticate(req, url) {
     const match = /^Bearer (\S+)$/.exec(String(req.headers.authorization ?? ""));
     if (!match) throw new ApiError(401, "unauthorized");
     const claims = await verifyToken(match[1]);
     const outcome = await staffFor(match[1], claims, url.searchParams.get("unit"));
     if (!outcome.ok) throw new ApiError(outcome.status, outcome.code);
-    return { staff: outcome.staff, token: match[1] };
+    return { staff: outcome.staff, token: match[1], subject: typeof claims?.sub === "string" ? claims.sub : null };
   }
 
   /** The record must exist on Layer 1, checked with the caller's own token. */
@@ -132,6 +171,8 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
       }
       return [404, { error: "not_found" }];
     }
+
+    if (cases && (segments[1] === "ho-so" || segments[1] === "tep")) return null;
 
     // /api/ho-so/{executionId}/ghi-chu and /api/ho-so/{executionId}/tep
     if (segments.length === 4 && segments[0] === "api" && segments[1] === "ho-so" && (segments[3] === "ghi-chu" || segments[3] === "tep")) {
@@ -195,7 +236,7 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
       }
 
       const caller = await authenticate(req, url);
-      const outcome = await route(req, url, caller);
+      const outcome = await caseRoute(req, url, caller) ?? await route(req, url, caller);
       if (!outcome) return send(res, 404, { error: "not_found" });
       const [status, body, headers] = outcome;
       if (Buffer.isBuffer(body)) {
@@ -205,6 +246,7 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
       return send(res, status, body, headers);
     } catch (error) {
       if (error instanceof ApiError) return send(res, error.status, { error: error.code });
+      if (error instanceof CaseServiceError) return send(res, error.status, { error: error.code });
       if (error instanceof AuthError) return send(res, 401, { error: "unauthorized" });
       const upstream = error?.name === "JuncturaError";
       if (upstream && error.status === 404) return send(res, 404, { error: "not_found" });

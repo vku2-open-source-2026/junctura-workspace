@@ -152,11 +152,11 @@ export const fieldLabel = (label: string): RegExp =>
 export const renderPack = (pack: PackProjection, ui: ReactElement) =>
   render(<PackContext.Provider value={{ pack, failed: false }}>{ui}</PackContext.Provider>);
 
-/** Wraps children in the desk and pack contexts at once. */
-export function renderDeskPack(pack: PackProjection, staff: DeskStaff, ui: ReactNode, api: unknown, signOut = () => {}): ReturnType<typeof render> {
+/** Wraps children in the desk and pack contexts at once; `sameClient` selects the desk's case mode. */
+export function renderDeskPack(pack: PackProjection, staff: DeskStaff, ui: ReactNode, api: unknown, signOut = () => {}, sameClient = false): ReturnType<typeof render> {
   return render(
     <PackContext.Provider value={{ pack, failed: false }}>
-      <DeskProvider staff={staff} api={api as never} signOut={signOut}>{ui}</DeskProvider>
+      <DeskProvider staff={staff} api={api as never} signOut={signOut} sameClient={sameClient}>{ui}</DeskProvider>
     </PackContext.Provider>,
   );
 }

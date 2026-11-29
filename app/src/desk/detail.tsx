@@ -3,10 +3,13 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Badge, Button, ConfirmDialog, TextAreaField, formatDateTime, formatNumber, type Tone } from "@junctura/ui";
-import { actorIdsOf, labelOf, usePack } from "../pack/data";
+import { actorIdsOf, labelOf, usePack, workflowsOfRecordType } from "../pack/data";
 import { isDeskApiError, useDesk } from "./context";
 import {
   waitsForStaff,
+  type CaseDetail as SameClientCaseDetail,
+  type CaseHistoryEntry,
+  type CaseHistoryPage,
   type CaseNote,
   type ExecutionDetail,
   type ExecutionItem,
@@ -28,6 +31,10 @@ const STATUS_TONES: Readonly<Record<ExecutionStatus, Tone>> = {
 /**
  * Case detail: the workflow steps with progress, the complete action, the
  * opener's input with the pack's field labels, the notes and the attachments.
+ * In same-client mode (Workspace #15) the authorized case record and its
+ * history come from the `/api/cases*` routes under the caller's delegated
+ * authority; task completion and case notes/files stay with their own issues
+ * (#16 and #17), so this view is read-only there.
  */
 
 /** One readable line of the opener's input: pack label when known, raw key otherwise. */
@@ -38,8 +45,12 @@ const InputLine = ({ label, value }: { label: string; value: string }) => (
   </div>
 );
 
-/** Case detail: the workflow steps with progress, the complete action, the form fields, the notes and the attachments. */
 export function CaseDetailPage({ id }: { id: string }) {
+  const { sameClient } = useDesk();
+  return sameClient ? <SameClientDetail key={id} id={id} /> : <GatewayCaseDetail id={id} />;
+}
+
+function GatewayCaseDetail({ id }: { id: string }) {
   const pack = usePack();
   const { api, staff } = useDesk();
   const [detail, setDetail] = useState<ExecutionDetail | null>(null);
@@ -229,6 +240,172 @@ export function CaseDetailPage({ id }: { id: string }) {
     </DeskPage>
   );
 }
+
+/** Same-client case detail: the authorized record plus its history, read-only under the caller's delegated authority. */
+function SameClientDetail({ id }: { id: string }) {
+  const pack = usePack();
+  const { api } = useDesk();
+  const [detail, setDetail] = useState<SameClientCaseDetail | null>(null);
+  const [history, setHistory] = useState<readonly CaseHistoryEntry[] | null>(null);
+  const [historyCursor, setHistoryCursor] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+
+  const load = useCallback(() => {
+    setError(null);
+    setDetail(null);
+    setHistory(null);
+    setHistoryCursor(null);
+    return Promise.all([
+      api.getJson<SameClientCaseDetail>(`/api/cases/${id}`),
+      api.getJson<CaseHistoryPage>(`/api/cases/${id}/history`),
+    ])
+      .then(([detailResult, page]) => {
+        setDetail(detailResult);
+        setHistory(page.items);
+        setHistoryCursor(page.nextCursor);
+      })
+      .catch(setError);
+  }, [api, id]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const loadMoreHistory = useCallback(() => {
+    if (!historyCursor || loadingMore) return;
+    setLoadingMore(true);
+    api.getJson<CaseHistoryPage>(`/api/cases/${id}/history?${new URLSearchParams({ cursor: historyCursor })}`)
+      .then(page => {
+        setHistory(current => [...(current ?? []), ...page.items]);
+        setHistoryCursor(page.nextCursor);
+        setError(null);
+      })
+      .catch(setError)
+      .finally(() => setLoadingMore(false));
+  }, [api, id, historyCursor, loadingMore]);
+
+  if (error) {
+    return (
+      <DeskPage title={s.detail.title} current={`/ho-so/${id}`}>
+        <DeskError error={error} onRetry={() => void load()} />
+      </DeskPage>
+    );
+  }
+  if (!detail) {
+    return (
+      <DeskPage title={s.detail.title} current={`/ho-so/${id}`}>
+        <DeskLoading />
+      </DeskPage>
+    );
+  }
+
+  const label = labelOf(pack);
+  const workflow = pack ? workflowsOfRecordType(pack, detail.recordType)[0] : undefined;
+  const openFields = workflow ? workflow.open.form.fields : [];
+  const formLines = Object.entries(detail.input)
+    .map(([key, value]) => ({ id: key, label: openFields.find(field => field.id === key)?.label ?? key, value }));
+
+  return (
+    <DeskPage title={s.detail.title} current={`/ho-so/${id}`}>
+      <p><a href="#/ho-so" className="text-sm font-medium text-brand hover:underline">← {s.detail.backToList}</a></p>
+
+      <div className="mt-6 rounded-lg border border-line bg-surface p-5 shadow-card">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-xl font-semibold">{detail.subject}</h2>
+          <div className="flex items-center gap-2">
+            {detail.overdue && <span className="text-xs font-medium text-danger">{s.cases.overdue}</span>}
+            <Badge tone={STATUS_TONES[detail.status]}>{statusLabel[detail.status]}</Badge>
+          </div>
+        </div>
+        <dl className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div>
+            <dt className="text-xs uppercase tracking-wide text-muted">{s.cases.code}</dt>
+            <dd className="mt-0.5 font-mono text-xs">{detail.caseId}</dd>
+          </div>
+          <div>
+            <dt className="text-xs uppercase tracking-wide text-muted">{s.detail.workflow}</dt>
+            <dd className="mt-0.5 text-sm">{recordTypeName(pack, detail.recordType)}</dd>
+          </div>
+          <div>
+            <dt className="text-xs uppercase tracking-wide text-muted">{s.detail.openedBy}</dt>
+            <dd className="mt-0.5 text-sm">
+              {detail.openedBy.displayName} · {label(detail.openedBy.unit)}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs uppercase tracking-wide text-muted">{s.cases.sender}</dt>
+            <dd className="mt-0.5 text-sm">{label(detail.senderUnit)}</dd>
+          </div>
+          <div>
+            <dt className="text-xs uppercase tracking-wide text-muted">{s.cases.receiver}</dt>
+            <dd className="mt-0.5 text-sm">{label(detail.receiverUnit)}</dd>
+          </div>
+          <div>
+            <dt className="text-xs uppercase tracking-wide text-muted">{s.cases.due}</dt>
+            <dd className="mt-0.5 text-sm">
+              {detail.dueAt ? new Date(detail.dueAt).toLocaleString("vi-VN", { hour12: false }) : "—"}
+              {detail.urgency ? <span className="ml-2 text-xs text-muted">{detail.urgency}</span> : null}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs uppercase tracking-wide text-muted">{s.detail.updated}</dt>
+            <dd className="mt-0.5 text-sm">{formatDateTime(detail.updatedAt)}</dd>
+          </div>
+        </dl>
+      </div>
+
+      <div className="mt-6 rounded-lg border border-line bg-surface p-5 shadow-card">
+        <h3 className="text-base font-semibold">{s.detail.form.title}</h3>
+        <dl className="mt-4 grid gap-3 sm:grid-cols-2">
+          {formLines.map(line => (
+            <InputLine key={line.id} label={line.label} value={line.value} />
+          ))}
+          {formLines.length === 0 && (
+            <div>
+              <dt className="text-xs uppercase tracking-wide text-muted">{s.detail.form.none}</dt>
+              <dd className="mt-0.5 text-sm">{s.detail.form.none}</dd>
+            </div>
+          )}
+        </dl>
+      </div>
+
+      <div className="mt-6 rounded-lg border border-line bg-surface p-5 shadow-card">
+        <h3 className="text-base font-semibold">{s.detail.history}</h3>
+        {history === null ? (
+          <div className="mt-4"><DeskLoading lines={2} /></div>
+        ) : history.length === 0 && historyCursor === null ? (
+          <p className="mt-4 text-sm text-ink-2">{s.detail.historyEmpty}</p>
+        ) : (
+          <ol className="mt-4 space-y-2">
+            {history.map(entry => {
+              const step = workflow?.steps.find(step => step.id === entry.stepKey);
+              const decision = step?.decisions.find(decision => decision.id === entry.decision);
+              return (
+                <li key={entry.taskId} className="rounded-lg border border-line bg-surface-2 px-4 py-3 text-sm">
+                  <p className="font-medium">{step?.name ?? entry.stepKey}</p>
+                  <p className="mt-0.5 text-xs text-muted">{label(entry.unit)}</p>
+                  {entry.decision && <p className="mt-1 text-xs text-muted">{decision?.label ?? entry.decision}</p>}
+                  {entry.reason && <p className="mt-1 whitespace-pre-line text-sm text-ink-2">{entry.reason}</p>}
+                  <p className="mt-1 text-xs text-muted">{formatDateTime(entry.completedAt)}</p>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+        {historyCursor !== null && (
+          <div className="mt-4">
+            <Button variant="secondary" loading={loadingMore} onClick={loadMoreHistory}>
+              {loadingMore ? s.cases.loadingMore : s.detail.historyLoadMore}
+            </Button>
+          </div>
+        )}
+      </div>
+    </DeskPage>
+  );
+}
+
+/** The pack's display name of a record type, falling back to the raw id. */
+const recordTypeName = (pack: ReturnType<typeof usePack>, recordType: string): string =>
+  pack?.recordTypes.find(entry => entry.id === recordType)?.name ?? recordType;
 
 /** P · Trao đổi: the exchange notes of the case, oldest first, plus the input for a new note. */
 function CaseNotes({ id }: { id: string }) {
