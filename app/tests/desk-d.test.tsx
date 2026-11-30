@@ -37,6 +37,7 @@ const makeApi = (get: (path: string) => unknown): { api: DeskApi; gets: string[]
         return result as never;
       },
       postJson: async () => { throw new Error("not used here"); },
+      patchJson: async () => { throw new Error("not used here"); },
       getBlob: async () => { throw new Error("not used here"); },
       postBytes: async () => { throw new Error("not used here"); },
       postForm: async () => { throw new Error("not used here"); },

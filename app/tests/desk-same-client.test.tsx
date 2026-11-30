@@ -72,6 +72,7 @@ const makeApi = (options: {
         if (result instanceof Error) throw result;
         return (result ?? null) as never;
       },
+      patchJson: async () => { throw new Error("not used here"); },
       getBlob: async path => {
         blobs.push(path);
         const result = options.blob?.(path);
