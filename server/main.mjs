@@ -14,11 +14,13 @@ import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
 import { createJuncturaClient } from "@junctura/server-client";
 import { createApp } from "./app.mjs";
+import { createCaseService } from "./cases.mjs";
 import { createUserCore } from "./core-user.mjs";
 import { createDocumentService } from "./documents.mjs";
 import { createVerifier } from "./jwt.mjs";
 import { projectPack } from "./pack-projection.mjs";
 import { readPack } from "./packs.mjs";
+import { createSearchService } from "./search.mjs";
 import { createStaffFor } from "./staff.mjs";
 import { createTaskCore, createTaskReferences } from "./tasks.mjs";
 import { createTokenRedemption } from "./oidc-token.mjs";
@@ -167,12 +169,18 @@ const documents = createDocumentService({ junctura, juncturaUrl, expectedTenant,
 const sameClient = portalMode === "same-client"
   ? { juncturaUrl, expectedTenant, pack }
   : null;
+const caseService = sameClient
+  ? createCaseService({ junctura, juncturaUrl, expectedTenant, pack })
+  : null;
 
+// Unified search over the cases the caller participates in and the app-owned
+// notices and unit documents DX-OS indexes for the Workspace.
+const search = createSearchService({ junctura, juncturaUrl, expectedTenant, cases: caseService, pack });
 
 const taskCore = createTaskCore(core);
 const taskReferences = createTaskReferences(backendClientSecret);
 const server = createServer(createApp({
-  verifyToken: verifier, junctura, fetchExecution, staffFor, packProjection, redeemToken, core, workspace, documents, sameClient, taskCore, taskReferences,
+  verifyToken: verifier, junctura, fetchExecution, staffFor, packProjection, redeemToken, core, workspace, documents, search, sameClient, cases: caseService, taskCore, taskReferences,
 }));
 server.listen(port, host, () => {
   console.log(`Junctura Workspace portal API listening on http://${host}:${server.address().port}`);

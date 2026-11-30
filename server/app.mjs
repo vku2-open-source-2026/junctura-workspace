@@ -23,6 +23,7 @@ import { AuthError } from "./jwt.mjs";
 import { readOperationsSummary } from "./operations.mjs";
 import { CaseServiceError, createCaseService } from "./cases.mjs";
 import { DocumentServiceError } from "./documents.mjs";
+import { SearchServiceError } from "./search.mjs";
 import { COLLECTIONS, createFile, createNote, createNotice, filesForExecution, latestNotices, notesForExecution, readFile } from "./store.mjs";
 import { TaskCoreError } from "./tasks.mjs";
 import { WorkspaceError } from "./workspace-api.mjs";
@@ -315,7 +316,7 @@ const coreFailure = status => new ApiError(
 );
 
 /** The route returns a response, or throws. `token` is the caller's access token. */
-export function createApp({ verifyToken, junctura, fetchExecution, staffFor, redeemToken, packProjection, core = null, workspace = null, documents = null, taskCore, taskReferences, now = () => new Date(), sameClient = null }) {
+export function createApp({ verifyToken, junctura, fetchExecution, staffFor, redeemToken, packProjection, core = null, workspace = null, documents = null, search = null, taskCore, taskReferences, now = () => new Date(), sameClient = null, cases: caseService = null }) {
   /** One DX-OS call with the caller's own bearer, never the application identity. */
   async function coreResponse(token, path, init) {
     if (typeof core !== "function") throw new ApiError(503, "junctura_unavailable");
@@ -372,7 +373,7 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
   // Same-client mode (Workspace #15): when wired, the desk's case routes go
   // through this service under the caller's delegated authority. Without it
   // the public-client demo keeps its routes and `/api/cases*` stays 404.
-  const cases = sameClient ? createCaseService({ junctura, now, ...sameClient }) : null;
+  const cases = caseService ?? (sameClient ? createCaseService({ junctura, now, ...sameClient }) : null);
 
   /** The same-client case routes; null when the path is not one of them. The
    * caller carries the verified staff, their token and the session subject
@@ -745,6 +746,24 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
     const segments = path.split("/").filter(Boolean);
     const stamp = () => now().toISOString();
 
+    // Unified full-text search: cases through the participant-scoped execution
+    // list, notices and unit documents through the DX-OS search index. Every hit
+    // is rechecked against the caller's verified unit and groups before it is
+    // returned, and the cursor is bound to the caller and the query.
+    if (search && path === "/api/search") {
+      if (method !== "GET") return [404, { error: "not_found" }];
+      checkQuery(url.searchParams, ["unit", "q", "type", "limit", "cursor"]);
+      return [200, await search.search({
+        token,
+        staff,
+        subject,
+        q: url.searchParams.get("q"),
+        type: url.searchParams.get("type"),
+        limit: url.searchParams.get("limit"),
+        cursor: url.searchParams.get("cursor"),
+      })];
+    }
+
     if (path === "/api/me" && method === "GET") {
       return [200, {
         username: staff.username,
@@ -857,6 +876,18 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
         })];
       }
       return [404, { error: "not_found" }];
+    }
+
+    // /api/notices/{noticeId}
+    if (workspace && segments.length === 3 && segments[0] === "api" && segments[1] === "notices") {
+      if (method !== "GET") return [404, { error: "not_found" }];
+      checkQuery(url.searchParams, ["unit"]);
+      return [200, await workspace.getNotice({
+        token,
+        staff,
+        subject,
+        noticeId: segments[2],
+      })];
     }
 
     // /api/notices/{noticeId}/pin
@@ -984,6 +1015,7 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
       });
       if (error instanceof CaseServiceError) return send(res, error.status, { error: error.code });
       if (error instanceof DocumentServiceError) return send(res, error.status, { error: error.code });
+      if (error instanceof SearchServiceError) return send(res, error.status, { error: error.code });
       if (error instanceof AuthError) return send(res, 401, { error: "unauthorized" });
       const upstream = error?.name === "JuncturaError";
       if (upstream && error.status === 404) return send(res, 404, { error: "not_found" });

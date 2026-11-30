@@ -66,9 +66,9 @@ export const WS_UNIT_DOCUMENTS_SCHEMA = Object.freeze({
       },
     },
   }),
-  indexed: ["unit", "state", "sharedUnit", "linkedCaseId"],
+  indexed: ["unit", "state", "sharedUnit", "linkedCaseId", "objectId"],
   uniqueKey: null,
-  searchable: [],
+  searchable: ["name"],
   sensitive: [],
 });
 
@@ -198,7 +198,7 @@ const installedUnitsOf = pack => new Set(
  * record is not readable. Callers that serve a single record fail closed on
  * null; list pages skip it like the case timeline skips foreign records.
  */
-function documentOf(record) {
+export function documentOf(record) {
   const data = record?.data;
   const uploadedBy = data?.uploadedBy;
   if (!matches(UUID, record?.id) || !data
@@ -256,7 +256,7 @@ function publicDocumentOf(document, callerUnit) {
   };
 }
 
-const visibleTo = (document, unit) => document.unit === unit || document.sharedUnit === unit;
+export const visibleTo = (document, unit) => document.unit === unit || document.sharedUnit === unit;
 
 /** A page size of 1..100, the contract default of 50 when absent. */
 function pageLimit(value) {
