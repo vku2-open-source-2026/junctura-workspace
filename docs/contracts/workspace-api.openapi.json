@@ -24,6 +24,7 @@
     { "name": "notices", "description": "Coordination notices published to and read from ws_notices, with pinned entries and recipient filters." },
     { "name": "directory", "description": "Units, unit types, groups and members from the DX-OS directory." },
     { "name": "search", "description": "Permission-scoped full-text search over cases, notices and unit documents." },
+    { "name": "assistant", "description": "Opt-in question answering over the notices and unit documents the caller may read, with mandatory source links." },
     { "name": "access-reviews", "description": "Exceptional (break-glass) access post-audit review by the managing unit: queue, saved conclusions and reviewer traceability." },
     { "name": "personal", "description": "The signed-in subject's own DX-OS /v1/me/* consents, access history, suspicious-access reports and break-glass feedback." }
   ],
@@ -664,6 +665,46 @@
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "503": { "$ref": "#/components/responses/UpstreamUnavailable" }
+        }
+      }
+    },
+    "/api/assistant/ask": {
+      "post": {
+        "operationId": "askAssistant",
+        "summary": "Ask the opt-in assistant about permitted notices and documents",
+        "description": "Answers one question from the coordination notices and unit documents the caller may read, using the existing permission-scoped unified search for context. The feature is disabled by default: unless the deployment enables it, the route answers 404 feature_disabled before authentication and the portal hides its page. When enabled, only the trimmed question and the source titles/snippets leave the Workspace for the operator-configured OpenAI-compatible model endpoint; no record id, token or unit is sent. The model's answer is returned as written, truncated to the response bound, and the server always appends the exact permitted sources with their portal links. When no permitted source matches, the answer is exactly \"chưa đủ dữ liệu\" with an empty source list and the model is not called.",
+        "tags": ["assistant"],
+        "security": [{ "userBearer": [] }],
+        "x-workspace-status": "implemented",
+        "x-workspace-upstream": [
+          "verify user token via JWKS",
+          "GET /api/search (notice and document types only; the existing permission-scoped search rechecks every hit)",
+          "POST <JUNCTURA_ASSISTANT_URL> (operator-configured OpenAI-compatible chat-completions endpoint, model JUNCTURA_ASSISTANT_MODEL)"
+        ],
+        "parameters": [
+          { "$ref": "#/components/parameters/CaseUnit" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/AssistantQuestion" },
+              "example": { "question": "Hạn gửi hồ sơ của đợt này là khi nào?" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer with every source it used; sources is empty exactly when the answer is the insufficient-data phrase.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AssistantAnswer" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/FeatureDisabled" },
+          "413": { "$ref": "#/components/responses/JsonTooLarge" },
+          "415": { "$ref": "#/components/responses/UnsupportedMedia" },
+          "503": { "$ref": "#/components/responses/AssistantUnavailable" }
         }
       }
     },
@@ -1725,7 +1766,7 @@
         },
         "required": ["error"],
         "additionalProperties": false,
-        "description": "Workspace error codes: invalid_input (400), unauthorized (401), forbidden (403), not_found (404), task_group_required (403), conflict (409), rate_limited (429), idempotency_key_reused (422), malware_detected (422), too_large (413), unsupported_type (415), junctura_unavailable (503). DX-OS denial codes may surface as forbidden with a requestId; see docs/API.md."
+        "description": "Workspace error codes: invalid_input (400), unauthorized (401), forbidden (403), not_found (404), feature_disabled (404), task_group_required (403), conflict (409), rate_limited (429), idempotency_key_reused (422), malware_detected (422), too_large (413), unsupported_type (415), junctura_unavailable (503), assistant_unavailable (503). DX-OS denial codes may surface as forbidden with a requestId; see docs/API.md."
       },
       "TaskConflictError": {
         "type": "object",
@@ -2288,6 +2329,35 @@
         },
         "required": ["items", "nextCursor"],
         "additionalProperties": false
+      },
+      "AssistantQuestion": {
+        "type": "object",
+        "properties": {
+          "question": { "type": "string", "minLength": 1, "maxLength": 256, "pattern": "\\S" }
+        },
+        "required": ["question"],
+        "additionalProperties": false
+      },
+      "AssistantSource": {
+        "type": "object",
+        "properties": {
+          "kind": { "enum": ["notice", "document"] },
+          "id": { "$ref": "#/components/schemas/Uuid" },
+          "title": { "type": "string", "minLength": 1, "maxLength": 2000 },
+          "url": { "type": "string", "pattern": "^#/(?:lam-viec/bang-tin|lam-viec/tai-lieu)/[0-9a-f-]{36}$" }
+        },
+        "required": ["kind", "id", "title", "url"],
+        "additionalProperties": false
+      },
+      "AssistantAnswer": {
+        "type": "object",
+        "properties": {
+          "answer": { "type": "string", "minLength": 1, "maxLength": 4000 },
+          "sources": { "type": "array", "items": { "$ref": "#/components/schemas/AssistantSource" }, "maxItems": 8 }
+        },
+        "required": ["answer", "sources"],
+        "additionalProperties": false,
+        "description": "The answer text and the exact permitted sources it used. An empty sources array is valid only with the insufficient-data answer \"chưa đủ dữ liệu\"."
       },
       "UnitTypeEntry": {
         "type": "object",
@@ -3320,6 +3390,14 @@
       },
       "NotFound": {
         "description": "The resource does not exist or is hidden from the caller.",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      },
+      "FeatureDisabled": {
+        "description": "The optional feature is disabled on this deployment; the route behaves as absent and answers { error: feature_disabled } before authentication.",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      },
+      "AssistantUnavailable": {
+        "description": "The configured model endpoint failed, timed out or answered an unusable body; no partial answer or invented source is returned.",
         "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
       },
       "IdempotencyConflict": {

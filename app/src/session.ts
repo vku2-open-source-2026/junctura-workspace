@@ -18,6 +18,8 @@ export interface Staff {
   groups: readonly string[];
   /** True when the caller may publish to the shared bulletin board. */
   canPublish: boolean;
+  /** Server-enabled opt-in features; absent means all of them are off. */
+  features?: { assistant: boolean };
 }
 
 const isText = (value: unknown): value is string => typeof value === "string" && value.length > 0;
@@ -25,10 +27,15 @@ const isText = (value: unknown): value is string => typeof value === "string" &&
 /** Validates a `/api/me` answer; anything else is unusable and means "not staff". */
 export function staffFromMe(value: unknown): Staff | null {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
-  const { username, displayName, facility, groups, canPublish } = value as Record<string, unknown>;
+  const { username, displayName, facility, groups, canPublish, features } = value as Record<string, unknown>;
   if (!isText(username) || !isText(displayName) || !isText(facility)) return null;
   if (!Array.isArray(groups) || !groups.every(isText)) return null;
   if (typeof canPublish !== "boolean") return null;
+  if (features !== undefined) {
+    if (features === null || typeof features !== "object" || Array.isArray(features)) return null;
+    if (typeof (features as Record<string, unknown>).assistant !== "boolean") return null;
+    return { username, displayName, facility, groups, canPublish, features: { assistant: (features as { assistant: boolean }).assistant } };
+  }
   return { username, displayName, facility, groups, canPublish };
 }
 

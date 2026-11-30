@@ -4,12 +4,12 @@
 import { useMemo, type ReactNode } from "react";
 import { AppShell, type NavGroup, type SearchResult } from "@junctura/ui";
 import {
-  ArrowLeftRight, BookUser, ClipboardList, Database, FilePlus2, FolderOpen, LayoutDashboard, Megaphone, Network, Search, ShieldAlert, ShieldCheck, Sun, UserRound,
+  ArrowLeftRight, BookUser, ClipboardList, Database, FilePlus2, FolderOpen, LayoutDashboard, Megaphone, MessageCircle, Network, Search, ShieldAlert, ShieldCheck, Sun, UserRound,
 } from "lucide-react";
 import type { SearchPage as SearchApiPage } from "./data";
 import { searchTargetPath } from "./data";
 import { labelOf, usePack } from "../pack/data";
-import { DESK_ROUTES } from "./routes";
+import { ASSISTANT_ROUTE, DESK_ROUTES } from "./routes";
 import { deskStrings as s } from "./strings";
 import { useDesk } from "./context";
 
@@ -19,6 +19,7 @@ const ICONS: Record<string, ReactNode> = {
   "/lam-viec/danh-ba": <BookUser className="size-4" />,
   "/lam-viec/tai-lieu": <FolderOpen className="size-4" />,
   "/lam-viec/tim-kiem": <Search className="size-4" />,
+  [ASSISTANT_ROUTE]: <MessageCircle className="size-4" />,
   "/lam-viec/ca-nhan": <UserRound className="size-4" />,
   "/ho-so": <ClipboardList className="size-4" />,
   "/ho-so/mo": <FilePlus2 className="size-4" />,
@@ -30,17 +31,24 @@ const ICONS: Record<string, ReactNode> = {
   "/dieu-hanh/chia-se": <Network className="size-4" />,
 };
 
-const NAV: NavGroup[] = DESK_ROUTES.map(group => ({
-  label: group.label,
-  items: group.children.map(child => ({ id: child.path, label: child.label, icon: ICONS[child.path] })),
-}));
-const ITEM_IDS = NAV.flatMap(group => group.items.map(item => item.id));
+/** The menu groups of one session; the assistant page appears only when the backend enables it. */
+function navFor(assistant: boolean): NavGroup[] {
+  return DESK_ROUTES.map(group => {
+    const children = group.path === "/lam-viec" && assistant
+      ? [...group.children.slice(0, 5), { path: ASSISTANT_ROUTE, label: s.nav.assistant }, ...group.children.slice(5)]
+      : group.children;
+    return {
+      label: group.label,
+      items: children.map(child => ({ id: child.path, label: child.label, icon: ICONS[child.path] })),
+    };
+  });
+}
 
 /** The menu item a page belongs to: its own path, or the closest parent (a case detail sits under the case list). */
-function menuItemFor(current: string | undefined): string {
-  if (!current) return ITEM_IDS[0];
-  if (ITEM_IDS.includes(current)) return current;
-  return [...ITEM_IDS].sort((a, b) => b.length - a.length).find(id => current.startsWith(`${id}/`)) ?? ITEM_IDS[0];
+function menuItemFor(current: string | undefined, itemIds: readonly string[]): string {
+  if (!current) return itemIds[0];
+  if (itemIds.includes(current)) return current;
+  return [...itemIds].sort((a, b) => b.length - a.length).find(id => current.startsWith(`${id}/`)) ?? itemIds[0];
 }
 
 /**
@@ -50,7 +58,9 @@ function menuItemFor(current: string | undefined): string {
 export function DeskPage({ title, lead, current, children }: { title: string; lead?: string; current?: string; children: ReactNode }) {
   const { api, staff, signOut } = useDesk();
   const pack = usePack();
-  const item = menuItemFor(current && current.split("?")[0]);
+  const nav = useMemo(() => navFor(staff.features?.assistant === true), [staff.features?.assistant]);
+  const itemIds = useMemo(() => nav.flatMap(group => group.items.map(entry => entry.id)), [nav]);
+  const item = menuItemFor(current && current.split("?")[0], itemIds);
   const extra = current && current !== item ? [title] : undefined;
   const search = useMemo(() => ({
     placeholder: s.search.placeholder,
@@ -74,7 +84,7 @@ export function DeskPage({ title, lead, current, children }: { title: string; le
   return (
     <AppShell
       product={s.product}
-      nav={NAV}
+      nav={nav}
       current={item}
       onNavigate={id => { window.location.hash = `#${id}`; }}
       user={{ name: staff.displayName, unit: labelOf(pack)(staff.facility) }}

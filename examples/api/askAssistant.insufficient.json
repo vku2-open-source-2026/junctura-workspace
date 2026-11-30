@@ -1,0 +1,18 @@
+{
+  "operationId": "askAssistant",
+  "scenario": "success",
+  "description": "Không có tin bảng tin hay tài liệu nào người hỏi được đọc khớp câu hỏi: trợ lý trả lời chưa đủ dữ liệu, danh sách nguồn rỗng và không gọi endpoint mô hình.",
+  "request": {
+    "headers": {},
+    "body": {
+      "question": "Quy định chưa có trong không gian?"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "answer": "chưa đủ dữ liệu",
+      "sources": []
+    }
+  }
+}
