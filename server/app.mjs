@@ -19,6 +19,7 @@
 // Nothing is ever logged here: no tokens, no note or file content.
 import { once } from "node:events";
 import { StringDecoder } from "node:string_decoder";
+import { AssistantError } from "./assistant.mjs";
 import { auditEventsPath, auditExportPath, auditPageOf, auditVerificationOf } from "./audit.mjs";
 import { ApiError } from "./errors.mjs";
 import { AuthError } from "./jwt.mjs";
@@ -318,7 +319,7 @@ const coreFailure = status => new ApiError(
 );
 
 /** The route returns a response, or throws. `token` is the caller's access token. */
-export function createApp({ verifyToken, junctura, fetchExecution, staffFor, redeemToken, packProjection, core = null, workspace = null, documents = null, search = null, personal = null, accessReview = null, taskCore, taskReferences, now = () => new Date(), sameClient = null, cases: caseService = null }) {
+export function createApp({ verifyToken, junctura, fetchExecution, staffFor, redeemToken, packProjection, core = null, workspace = null, documents = null, search = null, assistant = null, personal = null, accessReview = null, taskCore, taskReferences, now = () => new Date(), sameClient = null, cases: caseService = null }) {
   /** One DX-OS call with the caller's own bearer, never the application identity. */
   async function coreResponse(token, path, init) {
     if (typeof core !== "function") throw new ApiError(503, "junctura_unavailable");
@@ -896,6 +897,18 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
       })];
     }
 
+    // The opt-in question answering assistant: only the question reaches the
+    // configured model endpoint, and the answer always carries the permitted
+    // notice/document sources the unified search returned for this caller.
+    if (path === "/api/assistant/ask") {
+      if (!assistant) throw new ApiError(404, "feature_disabled");
+      if (method !== "POST") return [404, { error: "not_found" }];
+      checkQuery(url.searchParams, ["unit"]);
+      const input = await readJson(req);
+      if (Object.keys(input).some(key => key !== "question")) throw new ApiError(400, "invalid_input");
+      return [200, await assistant.ask(caller, { question: input.question })];
+    }
+
     if (path === "/api/me" && method === "GET") {
       return [200, {
         username: staff.username,
@@ -903,6 +916,7 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
         facility: staff.facility,
         groups: staff.groups,
         canPublish: staff.canPublish,
+        features: { assistant: assistant !== null },
       }];
     }
 
@@ -1123,6 +1137,11 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
       if (redeemToken && url.pathname === "/api/auth/token") {
         return send(res, ...(await redeemToken(req)));
       }
+      // A disabled optional feature is indistinguishable from an absent route,
+      // before any identity or upstream work.
+      if (url.pathname === "/api/assistant/ask" && assistant === null) {
+        return send(res, 404, { error: "feature_disabled" });
+      }
 
       const caller = await authenticate(req, url);
       if (url.pathname === "/api/tasks/events") {
@@ -1148,6 +1167,7 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
       if (error instanceof CaseServiceError) return send(res, error.status, { error: error.code });
       if (error instanceof DocumentServiceError) return send(res, error.status, { error: error.code });
       if (error instanceof SearchServiceError) return send(res, error.status, { error: error.code });
+      if (error instanceof AssistantError) return send(res, error.status, { error: error.code });
       if (error instanceof AuthError) return send(res, 401, { error: "unauthorized" });
       const upstream = error?.name === "JuncturaError";
       if (upstream && error.status === 404) return send(res, 404, { error: "not_found" });

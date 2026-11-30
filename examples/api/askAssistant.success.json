@@ -1,0 +1,31 @@
+{
+  "operationId": "askAssistant",
+  "scenario": "success",
+  "description": "Tính năng trợ lý đã bật: câu hỏi nhận câu trả lời từ tin bảng tin và tài liệu đơn vị người hỏi được đọc, kèm đúng liên kết nguồn.",
+  "request": {
+    "headers": {},
+    "body": {
+      "question": "Hạn gửi hồ sơ của đợt này là khi nào?"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "answer": "Các đơn vị gửi hồ sơ trước ngày 30/11.",
+      "sources": [
+        {
+          "kind": "notice",
+          "id": "aa0b1c2d-3333-4444-8555-666677778899",
+          "title": "Hướng dẫn gửi hồ sơ",
+          "url": "#/lam-viec/bang-tin/aa0b1c2d-3333-4444-8555-666677778899"
+        },
+        {
+          "kind": "document",
+          "id": "6f7a8b9c-1111-4222-8333-444455556677",
+          "title": "quy-trinh.pdf",
+          "url": "#/lam-viec/tai-lieu/6f7a8b9c-1111-4222-8333-444455556677"
+        }
+      ]
+    }
+  }
+}

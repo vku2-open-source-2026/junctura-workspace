@@ -1,7 +1,8 @@
 {
   "name": "junctura-workspace",
+  "version": "0.1.0",
   "private": true,
-  "description": "Repo-level CI guards of the Junctura Workspace portal (no dependencies, no build): the sector-neutral and storage boundary checks with their fixture tests.",
+  "description": "Repo-level CI guards of the Junctura Workspace portal (no dependencies, no build): the sector-neutral and storage boundary checks with their fixture tests, plus the deterministic source release.",
   "license": "Apache-2.0",
   "type": "module",
   "engines": {
@@ -10,6 +11,8 @@
   "scripts": {
     "check:neutral": "node scripts/check-sector-neutral.mjs",
     "check:storage": "node scripts/check-storage.mjs",
-    "test:guards": "node --test \"scripts/tests/**/*.test.mjs\""
+    "test:guards": "node --test \"scripts/tests/**/*.test.mjs\"",
+    "release:package": "node scripts/release-package.mjs",
+    "release:verify": "node scripts/release-package.mjs --verify"
   }
 }

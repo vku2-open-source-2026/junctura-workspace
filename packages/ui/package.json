@@ -1,6 +1,6 @@
 {
   "name": "@junctura/ui",
-  "version": "0.1.0-rc",
+  "version": "0.1.0",
   "description": "Gói giao diện React dùng chung của Junctura Workspace: 21 thành phần, token, kiểu và phông, không mang giá trị mặc định của một ngành cụ thể.",
   "license": "Apache-2.0",
   "type": "module",

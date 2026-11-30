@@ -16,6 +16,8 @@ export interface DeskStaff {
   facility: string;
   groups: readonly string[];
   canPublish: boolean;
+  /** Optional server-enabled features; absent means every opt-in feature is off. */
+  features?: { assistant: boolean };
 }
 
 /** Thin transport for the space pages; wiring lives in the app shell, not here. */

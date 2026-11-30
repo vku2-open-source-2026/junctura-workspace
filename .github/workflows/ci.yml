@@ -52,6 +52,13 @@ jobs:
         run: npm run check:neutral
       - name: Check runtime storage boundaries
         run: npm run check:storage
+      # The source package is built from the working tree with fixed tar
+      # metadata and one offline CycloneDX SBOM; verify rebuilds both in memory
+      # and compares the recorded SHA-256, so a nondeterministic change fails.
+      - name: Verify the deterministic source package and SBOM
+        run: |
+          npm run release:package
+          npm run release:verify
       - name: Read the pinned Junctura Health revision
         id: health
         run: |
