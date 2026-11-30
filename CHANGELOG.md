@@ -10,6 +10,7 @@
 - Add the real-stack acceptance harness for issue #27 (`scripts/acceptance.sh`, `scripts/acceptance-setup.mjs`, `scripts/acceptance-run.mjs`, `scripts/acceptance-report.mjs`): it starts an isolated DX-OS worktree, installs and selects the Education and Health sample packs, runs the cross-unit case, tasks, decision-with-reason, notes/files, notice read, unit-document share, search, operations and audit flow against the running portal, recreates the Workspace containers, re-reads the data after a pack version bump, writes sanitized evidence under `evidence/` and updates `docs/ACCEPTANCE.md`.
 - Fix the acceptance bootstrap to create disposable `acc-admin-<hex>` Keycloak accounts with password and TOTP credentials at creation, copying admin1's roles, groups and management permissions instead of calling the nonexistent `POST users/{id}/credentials`, and delete them during cleanup.
 - Rekey the sample Health pack workflows to installable DX-OS definition keys (`chuyentuyen`, `thanhtoan`), keeping its record types and labels.
+- Exchange the caller's token through `POST /v1/token-exchange` before reading the operations workflow-execution aggregate, so the report runs in the delegated-participant scope with no fallback to the login or application bearer.
 
 ## [0.1.0] - 2026-12-05
 

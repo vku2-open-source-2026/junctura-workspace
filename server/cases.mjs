@@ -9,6 +9,7 @@
 // be invisible to the other participant unit of the same case.
 import { createHash, randomUUID } from "node:crypto";
 import { isVerifiedIdentity } from "./staff.mjs";
+import { readOperationsSummary } from "./operations.mjs";
 import { packContentHash, readActiveSelection, readInstalledPack } from "./pack-lifecycle.mjs";
 
 /** App-owned DX-OS collections of one case: notes and attachment metadata. */
@@ -762,6 +763,35 @@ export function createCaseService({ junctura, juncturaUrl, expectedTenant, pack,
   }
 
   return {
+    /**
+     * The operations report under delegated authority: the caller's token is
+     * exchanged for a short-lived delegated bearer and the workflow-execution
+     * aggregate is read with it. A refused exchange is 403 and an unusable one
+     * is 503; there is no fallback to the caller's own token or the backend.
+     */
+    async operationsSummary(caller) {
+      let bearer;
+      try {
+        bearer = await exchangeBearer(junctura, caller.token);
+      } catch (error) {
+        if (error instanceof CaseServiceError && [400, 401, 403].includes(error.status)) {
+          throw new CaseServiceError(403, "forbidden");
+        }
+        if (error instanceof CaseServiceError) throw unavailable("the delegated bearer exchange is not usable", error);
+        throw error;
+      }
+      return readOperationsSummary({
+        readJson: async path => {
+          const answer = await call(bearer, path);
+          mapUpstreamStatus(answer.status, answer.body?.error, "reading the operations aggregate");
+          if (answer.body === null || typeof answer.body !== "object" || Array.isArray(answer.body)) {
+            throw unavailable("the operations aggregate is not an object");
+          }
+          return answer.body;
+        },
+      });
+    },
+
     /** Look up case links for the already authorized task page under the same participant scope. */
     async taskCaseIds(caller, executionIds) {
       const { bearer } = await authorize(caller);
