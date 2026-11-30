@@ -3,6 +3,10 @@
 
 # Changelog
 
+## [Unreleased]
+
+- Exchange the caller's token through `POST /v1/token-exchange` before reading the operations workflow-execution aggregate, so the report runs in the delegated-participant scope with no fallback to the login or application bearer.
+
 ## [0.1.0] - 2026-12-05
 
 - Add the opt-in question answering assistant (`POST /api/assistant/ask` and `#/lam-viec/tro-ly`), disabled by default: when `JUNCTURA_ASSISTANT_ENABLED=true` it answers from the caller’s permitted notices and unit documents through the unified search and an operator-configured OpenAI-compatible endpoint, always returns the exact source links, and answers `chưa đủ dữ liệu` without calling the model when nothing matches; the route answers 404 `feature_disabled`, `GET /api/me` reports the feature off and the portal hides the menu item unless enabled, with mocked-fetch backend and UI tests.
