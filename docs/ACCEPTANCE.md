@@ -70,15 +70,15 @@ mật khẩu; tên đăng nhập và mã hồ sơ là dữ liệu tổng hợp c
 
 <!-- acceptance:results:start -->
 
-Lần chạy: `20261130T151718Z` — 2026-11-30T15:24:07.745Z
+Lần chạy: `20261130T160059Z` — 2026-11-30T16:10:07.116Z
 
 ### Môi trường
 
 ```text
-run_id=20261130T151718Z
-date_utc=2026-11-30T15:17:18Z
-workspace_commit=2b998bcf6f57b8530b4a249e92fdb129509155e6
-dxos_commit=fc6228046a100b7bbc5c7fe6c4bcffd556cb7e00
+run_id=20261130T160059Z
+date_utc=2026-11-30T16:00:59Z
+workspace_commit=f7d774d108c98a99593ce2fc70a1b3048c7666aa
+dxos_commit=7b4a9e9f80aa80386362d17acf610db3ac000b24
 node=v24.22.2
 docker=Docker version 29.9.3, build 5457199
 compose=5.7.0
@@ -109,48 +109,54 @@ compose_project=jx-ws27-acc
 
 | Kiểm tra | Kết quả | Chi tiết | Thời gian |
 | --- | --- | --- | --- |
-| GET /api/pack công khai | Đạt | Gói Giáo dục 0.2.0 | 360 ms |
-| GET /api/me xác minh đơn vị/nhóm người gửi | Đạt | truong-tieu-hoc-a1/hoc-vu | 174 ms |
-| GET /api/cases/options theo gói | Đạt | Chuyển trường → 1 đơn vị nhận | 443 ms |
+| GET /api/pack công khai | Đạt | Gói Giáo dục 0.2.0 | 314 ms |
+| GET /api/me xác minh đơn vị/nhóm người gửi | Đạt | truong-tieu-hoc-a1/hoc-vu | 384 ms |
+| GET /api/cases/options theo gói | Đạt | Chuyển trường → 1 đơn vị nhận | 632 ms |
 | Điều hành: ghi nhận số nền trước khi mở hồ sơ | Đạt | 0 | 456 ms |
-| Mở hồ sơ liên đơn vị + phát lại cùng khóa | Đạt | caseId de0f5594-f530-4656-98f3-4ace7cb04578 | 1577 ms |
-| Bên nhận thấy hồ sơ dưới token của mình | Đạt | chuyen-truong / running | 339 ms |
-| Việc hôm nay: bước đầu trong hộp việc bên nhận | Đạt | tiep-nhan-ho-so tại phong-giao-duc-huyen-a | 313 ms |
-| Hoàn tất bước tiep-nhan-ho-so (tiep-nhan) | Đạt | d1c674d3-ecd1-11f1-a754-de2c40ee42a4 @ phong-giao-duc-huyen-a | 856 ms |
-| Hoàn tất bước xet-duyet (chap-nhan) | Đạt | d38e63a0-ecd1-11f1-a754-de2c40ee42a4 @ phong-giao-duc-huyen-a | 2529 ms |
-| Hoàn tất bước thong-bao-ket-qua (hoan-tat) | Đạt | d52a877b-ecd1-11f1-a754-de2c40ee42a4 @ truong-tieu-hoc-a1 | 1498 ms |
-| Hồ sơ hoàn tất và lịch sử đủ bước | Đạt | 3 bước | 1841 ms |
-| Ghi chú hồ sơ + phát lại | Đạt | 815344ca-7c56-4f06-b5f4-0f5b6ad6318e | 1157 ms |
-| Tệp hồ sơ: tải lên, quét sạch, tải về | Đạt | daad7021-5ec6-48d4-89ab-ffc3ace0352a | 1056 ms |
-| Kho tài liệu đơn vị + chia sẻ chỉ đọc | Đạt | 827351c3-e1ba-48c3-a76a-913ee4af1664 | 1811 ms |
-| Bảng tin: đọc tin đúng người nhận | **Không đạt** | the seeded notice is not visible to the receiving unit (0 visible) | 521 ms |
+| Mở hồ sơ liên đơn vị + phát lại cùng khóa | Đạt | caseId 8089b892-6efa-4ffb-847d-b13e7d82eb09 | 2169 ms |
+| Bên nhận thấy hồ sơ dưới token của mình | Đạt | chuyen-truong / running | 312 ms |
+| Việc hôm nay: bước đầu trong hộp việc bên nhận | Đạt | tiep-nhan-ho-so tại phong-giao-duc-huyen-a | 300 ms |
+| Hoàn tất bước tiep-nhan-ho-so (tiep-nhan) | Đạt | f8389f51-ecd7-11f1-bc39-2e6e071231e4 @ phong-giao-duc-huyen-a | 609 ms |
+| Hoàn tất bước xet-duyet (chap-nhan) | Đạt | fa5d05fe-ecd7-11f1-bc39-2e6e071231e4 @ phong-giao-duc-huyen-a | 1582 ms |
+| Hoàn tất bước thong-bao-ket-qua (hoan-tat) | Đạt | fae41059-ecd7-11f1-bc39-2e6e071231e4 @ truong-tieu-hoc-a1 | 1319 ms |
+| Hồ sơ hoàn tất và lịch sử đủ bước | Đạt | 3 bước | 881 ms |
+| Ghi chú hồ sơ + phát lại | Đạt | 8755dd1d-e03c-4c4c-8b04-188dddaad6cb | 1100 ms |
+| Tệp hồ sơ: tải lên, quét sạch, tải về | Đạt | d8c79f82-b803-4302-a095-7dcaa6977689 | 1347 ms |
+| Kho tài liệu đơn vị + chia sẻ chỉ đọc | Đạt | c69dac20-4a0d-43b8-89f9-d9df1102c8fe | 1363 ms |
+| Bảng tin: đọc tin đúng người nhận | Đạt | 1 tin | 440 ms |
+| Bảng tin: đơn vị khác không thấy tin | Đạt | 0 tin | 264 ms |
+| Bảng tin: đăng/ghim qua API | Chưa chạy | chưa chạy — quyền đăng tin hiện ghim cứng đơn vị so-y-te và nhóm ban-tin (chính sách #9), không có đơn vị đó trong cả hai gói mẫu; đường đọc bảng tin vẫn được kiểm bằng một tin do chính người nhận ghi qua bearer ủy quyền trong cùng đơn vị. | 0 ms |
+| Tìm kiếm hợp nhất: hồ sơ, tin, tài liệu | **Không đạt** | search case: timed out (GET /api/search: HTTP 503 junctura_unavailable) | 90100 ms |
 
 #### Mức 2 — gói health 0.1.0
 
 | Kiểm tra | Kết quả | Chi tiết | Thời gian |
 | --- | --- | --- | --- |
-| GET /api/pack công khai | Đạt | Gói Y tế 0.1.0 | 232 ms |
-| GET /api/me xác minh đơn vị/nhóm người gửi | Đạt | phong-kham-xa-b/bac-si | 128 ms |
-| GET /api/cases/options theo gói | Đạt | Chuyển tuyến → 1 đơn vị nhận | 348 ms |
-| Điều hành: ghi nhận số nền trước khi mở hồ sơ | Đạt | 0 | 543 ms |
-| Mở hồ sơ liên đơn vị + phát lại cùng khóa | Đạt | caseId e30b7197-b8d4-4d5e-ad22-d87e6fead9ee | 958 ms |
-| Bên nhận thấy hồ sơ dưới token của mình | Đạt | chuyen-tuyen / running | 296 ms |
-| Việc hôm nay: bước đầu trong hộp việc bên nhận | Đạt | tiep-nhan-benh-nhan tại benh-vien-huyen-a | 239 ms |
-| Hoàn tất bước tiep-nhan-benh-nhan (tiep-nhan) | Đạt | f43a0982-ecd1-11f1-a754-de2c40ee42a4 @ benh-vien-huyen-a | 454 ms |
-| Hoàn tất bước kham-va-chi-dinh (dieu-tri) | Đạt | f56c1fed-ecd1-11f1-a754-de2c40ee42a4 @ benh-vien-huyen-a | 1749 ms |
-| Hoàn tất bước phan-hoi-ket-qua (gui-ket-qua) | Đạt | f68be7d6-ecd1-11f1-a754-de2c40ee42a4 @ phong-kham-xa-b | 1376 ms |
-| Hồ sơ hoàn tất và lịch sử đủ bước | Đạt | 3 bước | 507 ms |
-| Ghi chú hồ sơ + phát lại | Đạt | 97c8f54d-75b9-4190-a319-8f5b15872aad | 783 ms |
-| Tệp hồ sơ: tải lên, quét sạch, tải về | Đạt | 56963b12-170d-4e84-ae7c-45a7b9930101 | 982 ms |
-| Kho tài liệu đơn vị + chia sẻ chỉ đọc | Đạt | 430b5c42-5ff3-438a-a54f-bd373bcc6508 | 1584 ms |
-| Bảng tin: đọc tin đúng người nhận | **Không đạt** | the seeded notice is not visible to the receiving unit (0 visible) | 184 ms |
+| GET /api/pack công khai | Đạt | Gói Y tế 0.1.0 | 180 ms |
+| GET /api/me xác minh đơn vị/nhóm người gửi | Đạt | phong-kham-xa-b/bac-si | 100 ms |
+| GET /api/cases/options theo gói | Đạt | Chuyển tuyến → 1 đơn vị nhận | 174 ms |
+| Điều hành: ghi nhận số nền trước khi mở hồ sơ | Đạt | 0 | 277 ms |
+| Mở hồ sơ liên đơn vị + phát lại cùng khóa | Đạt | caseId 591d8a01-45b8-4db3-a927-c8e53794ac65 | 1047 ms |
+| Bên nhận thấy hồ sơ dưới token của mình | Đạt | chuyen-tuyen / running | 255 ms |
+| Việc hôm nay: bước đầu trong hộp việc bên nhận | Đạt | tiep-nhan-benh-nhan tại benh-vien-huyen-a | 442 ms |
+| Hoàn tất bước tiep-nhan-benh-nhan (tiep-nhan) | Đạt | 3dd70a90-ecd8-11f1-bc39-2e6e071231e4 @ benh-vien-huyen-a | 572 ms |
+| Hoàn tất bước kham-va-chi-dinh (dieu-tri) | Đạt | 3f748dfb-ecd8-11f1-bc39-2e6e071231e4 @ benh-vien-huyen-a | 1330 ms |
+| Hoàn tất bước phan-hoi-ket-qua (gui-ket-qua) | Đạt | 40066dc4-ecd8-11f1-bc39-2e6e071231e4 @ phong-kham-xa-b | 1564 ms |
+| Hồ sơ hoàn tất và lịch sử đủ bước | Đạt | 3 bước | 1877 ms |
+| Ghi chú hồ sơ + phát lại | Đạt | 3f5856a2-efed-45be-87f1-f4b80ccb1344 | 726 ms |
+| Tệp hồ sơ: tải lên, quét sạch, tải về | Đạt | cef5c871-f787-4beb-87eb-3238aa7b51bd | 701 ms |
+| Kho tài liệu đơn vị + chia sẻ chỉ đọc | Đạt | 1a09833a-2371-4b3f-bcf1-6fac9fc4c8c0 | 1625 ms |
+| Bảng tin: đọc tin đúng người nhận | Đạt | 1 tin | 420 ms |
+| Bảng tin: đơn vị khác không thấy tin | Đạt | 0 tin | 485 ms |
+| Bảng tin: đăng/ghim qua API | Chưa chạy | chưa chạy — quyền đăng tin hiện ghim cứng đơn vị so-y-te và nhóm ban-tin (chính sách #9), không có đơn vị đó trong cả hai gói mẫu; đường đọc bảng tin vẫn được kiểm bằng một tin do chính người nhận ghi qua bearer ủy quyền trong cùng đơn vị. | 0 ms |
+| Tìm kiếm hợp nhất: hồ sơ, tin, tài liệu | **Không đạt** | search case: timed out (GET /api/search: HTTP 503 junctura_unavailable) | 90158 ms |
 
 ### Tổng hợp
 
-- Đạt: 28
+- Đạt: 32
 - Không đạt: 2
-- Chưa chạy: 0
-- Bằng chứng thô (log đã lọc, không có token): `evidence/20261130T151718Z/`
+- Chưa chạy: 2
+- Bằng chứng thô (log đã lọc, không có token): `evidence/20261130T160059Z/`
 
 ### Mức 3 — toàn bộ suite Y tế
 
@@ -160,8 +166,8 @@ nghiệm thu này không dựng các ứng dụng đó, nên không ghi kết qu
 
 ### Kiểm tra không đạt
 
-- Bảng tin: đọc tin đúng người nhận — the seeded notice is not visible to the receiving unit (0 visible)
-- Bảng tin: đọc tin đúng người nhận — the seeded notice is not visible to the receiving unit (0 visible)
+- Tìm kiếm hợp nhất: hồ sơ, tin, tài liệu — search case: timed out (GET /api/search: HTTP 503 junctura_unavailable)
+- Tìm kiếm hợp nhất: hồ sơ, tin, tài liệu — search case: timed out (GET /api/search: HTTP 503 junctura_unavailable)
 
 <!-- acceptance:results:end -->
 
