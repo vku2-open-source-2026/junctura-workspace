@@ -90,6 +90,23 @@ npm --prefix app test
 npm --prefix app run build
 ```
 
+### Kiểm tra nhanh không cần stack
+
+Chỉ để xác nhận bản cài chạy được và `GET /api/pack` đọc đúng gói trên đĩa; các trang cần đăng nhập vẫn cần DX-OS. Đặt giá trị giả cho các biến bắt buộc, bind một cổng riêng rồi dừng ngay sau khi đọc:
+
+```sh
+PORT=5391 \
+JUNCTURA_URL=http://127.0.0.1:18080 \
+OIDC_ISSUER=http://127.0.0.1:18080/identity \
+JUNCTURA_APP_CLIENT_ID=check JUNCTURA_APP_CLIENT_SECRET=check \
+JUNCTURA_TENANT=demo node server/main.mjs &
+server_pid=$!
+curl --retry 20 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:5391/api/pack
+kill "$server_pid"
+```
+
+Cấu hình giả này không dùng để triển khai; chỉ route công khai `/api/pack` được kiểm và không có lượt gọi DX-OS.
+
 ## Docker
 
 Trong tệp `.junctura/portal-api.env`, đặt `JUNCTURA_URL` là địa chỉ HTTPS của DX-OS mà container truy cập được. Backend phục vụ gói mặc định (`examples/packs/health`) đã chép vào ảnh; đặt `JUNCTURA_PACK_DIR` trong tệp env để chọn gói khác. Có thể chỉ định tệp cấu hình khác qua `PORTAL_API_ENV_FILE`. Nếu cần, đặt `JUNCTURA_UPSTREAM` cho Caddy.
