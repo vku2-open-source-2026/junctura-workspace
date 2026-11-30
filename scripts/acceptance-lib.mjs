@@ -44,7 +44,36 @@ export async function call(base, path, { method = "GET", token, body, headers = 
 
 export const bearer = token => ({ Authorization: `Bearer ${token}` });
 
+/** Deployment units to keep: the recorded set plus the newly installed pack's units. */
+export function mergeDeploymentUnits(existing, units) {
+  const values = [...(Array.isArray(existing) ? existing : []), ...(Array.isArray(units) ? units : [])]
+    .filter(unit => typeof unit === "string" && unit);
+  return [...new Set(values)].sort();
+}
+
 /** RFC 6238 TOTP over the stored Keycloak secret; the console admin flow requires it. */
+/**
+ * Keycloak rejects a TOTP code that was already accepted for the same user, and
+ * the acceptance steps run as separate processes, so the last code used per
+ * secret is remembered in the temp directory and reused codes wait for the next
+ * 30-second window.
+ */
+export async function freshTotp(secret) {
+  const { createHash } = await import("node:crypto");
+  const { readFileSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const marker = `${tmpdir()}/junctura-acceptance-totp-${createHash("sha256").update(secret).digest("hex").slice(0, 16)}`;
+  let last = "";
+  try { last = readFileSync(marker, "utf8"); } catch { /* first use */ }
+  let code = totp(secret);
+  while (code === last) {
+    await new Promise(resolve => setTimeout(resolve, 30_000 - (Date.now() % 30_000) + 500));
+    code = totp(secret);
+  }
+  writeFileSync(marker, code, { mode: 0o600 });
+  return code;
+}
+
 export function totp(secret, now = Date.now()) {
   const counter = Buffer.alloc(8);
   counter.writeBigUInt64BE(BigInt(Math.floor(now / 30_000)));

@@ -11,6 +11,9 @@
 !app/src/**
 !server/*.mjs
 !server/package*.json
+!schemas/**
+!examples/packs/**
+!packages/ui/**
 !.junctura-health/ui/package*.json
 !.junctura-health/ui/src/**
 !.junctura-health/contracts/index.*
@@ -22,3 +25,5 @@
 app/public/config.json
 **/.env
 **/.env.*
+**/node_modules
+**/dist

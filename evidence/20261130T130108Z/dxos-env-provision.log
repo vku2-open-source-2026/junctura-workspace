@@ -1,0 +1,4 @@
+• production: admin1, admin2, admin3, giamkhao
+• production: created: admin1, admin2, admin3, giamkhao; reset: none
+• Public login hints: console/public/login-hints.json (unchanged)
+• Private credentials: .junctura/demo-accounts.json (mode 0600)

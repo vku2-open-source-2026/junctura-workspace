@@ -1,0 +1,134 @@
+ Image junctura-workspace-portal:jx-ws27-acc Building 
+ Image junctura-workspace-portal-api:jx-ws27-acc Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 957B done
+#1 DONE 0.0s
+
+#2 [portal internal] load build definition from Dockerfile
+#2 transferring dockerfile: 858B done
+#2 DONE 0.0s
+
+#3 [api internal] load build definition from Dockerfile
+#3 transferring dockerfile: 595B 0.0s done
+#3 DONE 0.1s
+
+#4 [portal internal] load metadata for docker.io/library/node:24-alpine
+#4 ...
+
+#5 [portal internal] load metadata for docker.io/library/caddy:2-alpine
+#5 DONE 1.3s
+
+#4 [portal internal] load metadata for docker.io/library/node:24-alpine
+#4 DONE 1.4s
+
+#6 [portal internal] load .dockerignore
+#6 transferring context: 768B 0.1s done
+#6 DONE 0.1s
+
+#7 [portal internal] load build context
+#7 DONE 0.0s
+
+#8 [api build 1/9] FROM docker.io/library/node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5
+#8 resolve docker.io/library/node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5
+#8 resolve docker.io/library/node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 0.0s done
+#8 DONE 0.1s
+
+#9 [portal stage-1 1/3] FROM docker.io/library/caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+#9 resolve docker.io/library/caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0 0.0s done
+#9 DONE 0.1s
+
+#10 [api internal] load build context
+#10 transferring context: 1.92kB 0.1s done
+#10 DONE 0.1s
+
+#7 [portal internal] load build context
+#7 ...
+
+#11 [api build 2/9] WORKDIR /workspace
+#11 CACHED
+
+#12 [api 3/7] COPY server/package.json server/package-lock.json server/
+#12 CACHED
+
+#13 [api 4/7] RUN npm --prefix server ci --omit=dev --ignore-scripts
+#13 CACHED
+
+#14 [api 5/7] COPY server/ server/
+#14 CACHED
+
+#15 [api 6/7] COPY schemas/ schemas/
+#15 CACHED
+
+#16 [api 7/7] COPY examples/packs/ examples/packs/
+#16 CACHED
+
+#17 [api] exporting to image
+#17 exporting layers done
+#17 exporting manifest sha256:addf934281032f731eb3003f11e8243394ce2a99c07d191cd56db74f5674cba8 done
+#17 exporting config sha256:119cac6e3812042d4dfb294eb84a3e63b442464aa8abca0d02031a26065fdcc7 done
+#17 exporting attestation manifest sha256:348b2813542a5a22a550c6f976c7b080a0ee0a8e75e28fc96dd975ee356dca70 0.0s done
+#17 exporting manifest list sha256:54e8f3e4fabaed315fa438d63cbf6819be8d22209e288c082afe6c98fb427ad0 0.0s done
+#17 naming to docker.io/library/junctura-workspace-portal-api:jx-ws27-acc done
+#17 unpacking to docker.io/library/junctura-workspace-portal-api:jx-ws27-acc done
+#17 DONE 0.1s
+
+#18 [api] resolving provenance for metadata file
+#18 DONE 0.0s
+
+#7 [portal internal] load build context
+#7 transferring context: 5.24kB 3.2s done
+#7 DONE 3.2s
+
+#19 [portal build 8/9] COPY app/ app/
+#19 CACHED
+
+#20 [portal build 4/9] RUN npm --prefix packages/ui ci --ignore-scripts
+#20 CACHED
+
+#21 [portal build 6/9] RUN npm --prefix app ci --ignore-scripts
+#21 CACHED
+
+#22 [portal stage-1 2/3] COPY Caddyfile /etc/caddy/Caddyfile
+#22 CACHED
+
+#11 [portal build 2/9] WORKDIR /workspace
+#11 CACHED
+
+#23 [portal build 5/9] COPY app/package.json app/package-lock.json app/
+#23 CACHED
+
+#24 [portal build 7/9] COPY packages/ui/ packages/ui/
+#24 CACHED
+
+#25 [portal build 9/9] RUN npm --prefix app run build
+#25 CACHED
+
+#26 [portal build 3/9] COPY packages/ui/package.json packages/ui/package-lock.json packages/ui/
+#26 CACHED
+
+#27 [portal stage-1 3/3] COPY --from=build /workspace/app/dist /srv/portal
+#27 CACHED
+
+#28 [portal] exporting to image
+#28 exporting layers done
+#28 exporting manifest sha256:b04b02a7d056efbaf4868fff19110b942590299a7a2957e377b4f3e9d3b6ad3f 0.0s done
+#28 exporting config sha256:ab33c44518872172a8f8fbefa38af0bc03c478620615534808b62af83959a1da done
+#28 exporting attestation manifest sha256:b7b3ea4949154e6dd9539ad527031573810121c3643890aed1540b658417a6ed
+#28 exporting attestation manifest sha256:b7b3ea4949154e6dd9539ad527031573810121c3643890aed1540b658417a6ed 0.0s done
+#28 exporting manifest list sha256:225d99c0ce96055d151054bbde160f1820f37ff9bb5a26e011651483b758147a 0.0s done
+#28 naming to docker.io/library/junctura-workspace-portal:jx-ws27-acc done
+#28 unpacking to docker.io/library/junctura-workspace-portal:jx-ws27-acc 0.0s done
+#28 DONE 0.2s
+
+#29 [portal] resolving provenance for metadata file
+#29 DONE 0.0s
+ Image junctura-workspace-portal-api:jx-ws27-acc Built 
+ Image junctura-workspace-portal:jx-ws27-acc Built 
+ Container jx-ws27-acc-portal-1 Creating 
+ Container jx-ws27-acc-api-1 Creating 
+ Container jx-ws27-acc-api-1 Created 
+ Container jx-ws27-acc-portal-1 Created 
+ Container jx-ws27-acc-portal-1 Starting 
+ Container jx-ws27-acc-api-1 Starting 
+ Container jx-ws27-acc-portal-1 Started 
+ Container jx-ws27-acc-api-1 Started 

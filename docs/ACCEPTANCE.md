@@ -46,6 +46,11 @@ che). Log bằng chứng không chứa token, mật khẩu hay nội dung tệp 
 `config.json` công khai (không chứa secret) được mount vào cổng để giao diện dùng
 đúng client `same-client`; redirect URI của cổng được đăng ký cùng client.
 
+Khi chuyển sang gói thứ hai, script giữ `deploymentUnits` của gói trước và thêm
+đơn vị của gói mới. DX-OS từ chối bỏ một đơn vị còn assignment đang hoạt động
+(`409 resource_conflict`); bản thân một deployment unit không cấp quyền cho
+người dùng nào, quyền vẫn do assignment quyết định.
+
 ## Kịch bản và kết quả mong đợi
 
 | Mức | Việc chạy | Kết quả mong đợi |
@@ -64,8 +69,42 @@ mật khẩu; tên đăng nhập và mã hồ sơ là dữ liệu tổng hợp c
 ## Kết quả chạy
 
 <!-- acceptance:results:start -->
-Chưa có lần chạy nào được ghi trong worktree này. Chạy `bash scripts/acceptance.sh`
-trên máy có stack để thay khối này bằng bảng kết quả thật.
+
+Lần chạy: `20261130T150741Z` — 2026-11-30T15:07:50.457Z
+
+### Môi trường
+
+```text
+run_id=20261130T150741Z
+date_utc=2026-11-30T15:07:41Z
+workspace_commit=d628d2601a250788a175c97241c9a459d876e460
+dxos_commit=fc6228046a100b7bbc5c7fe6c4bcffd556cb7e00
+node=v24.22.2
+docker=Docker version 29.9.3, build 5457199
+compose=5.7.0
+tenant=production
+portal_origin=http://127.0.0.1:5280
+dxos_public_url=http://127.0.0.1:18080
+compose_project=jx-ws27-acc
+```
+
+### Bảng mức và vai trò
+
+| Mức | Vai trò | Kết quả | Ghi chú |
+| --- | --- | --- | --- |
+| — | — | — | Chưa có kết quả. |
+
+### Chi tiết kiểm tra
+
+Chưa có bảng kiểm tra chi tiết.
+
+### Tổng hợp
+
+- Đạt: 0
+- Không đạt: 0
+- Chưa chạy: 0
+- Bằng chứng thô (log đã lọc, không có token): `evidence/20261130T150741Z/`
+
 <!-- acceptance:results:end -->
 
 ## Lỗi và giới hạn phát hiện

@@ -1,0 +1,10 @@
+1	DX-OS	PASS	healthcheck /health và /ready
+1	DX-OS	PASS	npm run test:integration (smoke có sẵn)
+2	Operator	PASS	DX-OS provision + app enrollment + portal env
+2	Workspace	PASS	Compose project jx-ws27-acc phục vụ education
+2	Giáo dục	FAIL	kịch bản gói Giáo dục có kiểm tra không đạt (xem evidence)
+2	Workspace	PASS	Compose project jx-ws27-acc phục vụ health
+2	Y tế	FAIL	kịch bản gói Y tế có kiểm tra không đạt (xem evidence)
+3	Workspace	FAIL	không đối chiếu được sau khi dựng lại container
+4	Gói	FAIL	không đối chiếu được dữ liệu cũ sau khi nâng phiên bản gói
+5	Mức 3	SKIP	chưa chạy, cần registry/app — không bịa kết quả
