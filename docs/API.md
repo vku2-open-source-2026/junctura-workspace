@@ -3,7 +3,7 @@
 
 # API Workspace cho ứng dụng Tầng 3 (bản dự thảo)
 
-API Workspace phục vụ ứng dụng **Tầng 3** xử lý hồ sơ liên đơn vị, việc, tệp biểu mẫu, tài liệu đơn vị, bảng tin và danh bạ. [Hợp đồng OpenAPI 3.1.1](contracts/workspace-api.openapi.json) mô tả 30 thao tác. Các route hồ sơ chạy ở chế độ same-client. Bảng tin, danh bạ, tài liệu đơn vị, hộp việc, tìm kiếm hợp nhất và Cổng cá nhân chủ dữ liệu đã có triển khai trong backend. [Kế hoạch](PLAN.md)
+API Workspace phục vụ ứng dụng **Tầng 3** xử lý hồ sơ liên đơn vị, việc, tệp biểu mẫu, tài liệu đơn vị, bảng tin và danh bạ. [Hợp đồng OpenAPI 3.1.1](contracts/workspace-api.openapi.json) mô tả 32 thao tác. Các route hồ sơ chạy ở chế độ same-client. Bảng tin, danh bạ, tài liệu đơn vị, hộp việc, tìm kiếm hợp nhất, Cổng cá nhân chủ dữ liệu và hậu kiểm truy cập ngoại lệ đã có triển khai trong backend. [Kế hoạch](PLAN.md)
 
 Hợp đồng nền được đối chiếu với bản chép pinned của Junctura DX-OS tại `.junctura/dxos-reference/` — **commit `3e0ce519530057f47112f1a6b4f544202deb8bd9`**, tệp `docs/contracts/foundation-api.openapi.json` và SDK `@junctura/server-client` `0.3.0-rc.1` (`sdk/node/`). Luồng hồ sơ ủy quyền còn dùng hợp đồng DX-OS #116 được đối chiếu trong [quyết định #43](decisions/043-independent-participant-discovery-and-replay.md). Trường `x-workspace-upstream` ghi rõ các lời gọi thượng nguồn.
 
@@ -166,6 +166,8 @@ Biên nhận 202 xác nhận DX-OS đã ghi yêu cầu và outbox. Lịch sử x
 | `GET /api/me/data-access` — xem nhật ký truy cập | `GET /v1/me/data-access` bằng bearer người dùng, chuyển `limit`/`cursor` của lõi |
 | `POST /api/me/data-access/{accessId}/flag` — đánh dấu lượt lạ | `POST /v1/me/data-access/{accessId}/flag` bằng bearer người dùng; lõi kiểm lại lượt có hiển thị cho chủ thể hay không |
 | `POST /api/me/emergency-accesses/{executionId}/feedback` — phản hồi truy cập khẩn cấp | `POST /v1/me/emergency-accesses/{executionId}/feedback` bằng bearer người dùng; biên nhận gắn đúng execution |
+| `GET /api/exceptional-accesses` — hàng đợi hậu kiểm ngoại lệ | `GET /v1/exceptional-accesses` bằng bearer người dùng; lõi kiểm `audit.read` và nhóm hậu kiểm đã cấu hình, trả lý do truy cập và kết luận đã lưu |
+| `POST /api/exceptional-accesses/{executionId}/review` — lưu kết luận hậu kiểm | `POST /v1/exceptional-accesses/{executionId}/review` bằng bearer người dùng, thân `{decision, reason}`; lõi niêm phong `execution.exceptional_reviewed` với chủ thể người xử lý |
 
 Ví dụ đầy đủ yêu cầu/phản hồi cho từng ngữ cảnh nằm trong các fixture tại `examples/api/` (bảng ở phần sau).
 
@@ -230,6 +232,22 @@ Các điểm dưới đây được đối chiếu với hợp đồng DX-OS đ�
 - **Phản hồi truy cập ngoại lệ chưa được phục vụ.** Hợp đồng pinned khai báo `POST /v1/me/exceptional-accesses/{id}/feedback` (không deprecated), nhưng lõi hiện chỉ phục vụ `POST /v1/me/emergency-accesses/{id}/feedback` (đã deprecated). Workspace dùng route đang chạy và hiển thị phản hồi cho lượt có `emergency: true`/`exceptionalAccess: true`; không thêm route ngoại lệ tự đặt.
 - **Nhật ký không có bộ lọc hay xuất cho chủ thể.** `GET /v1/me/data-access` chỉ trả trang hợp nhất mới nhất trước; không có lọc theo ứng dụng, hành động, thời gian hay xuất NDJSON, và không trả lại biên nhận phản hồi của chính chủ thể. Muốn các khả năng này cần bổ sung hợp đồng ở lõi.
 
+
+## Hậu kiểm truy cập ngoại lệ theo đơn vị quản lý
+
+Trang Điều hành `#/dieu-hanh/hau-kiem` cho đơn vị quản lý xem hàng đợi hậu kiểm truy cập ngoại lệ (break-glass) và lưu kết luận cho từng lượt. Mọi lời gọi đi thẳng tới họ `/v1/exceptional-accesses` của DX-OS bằng **bearer đăng nhập của người xử lý** qua `server/core-user.mjs`: không đổi token ủy quyền, không dùng credential backend và không nhận chủ thể, tenant, ứng dụng hay người xử lý từ trình duyệt. Workspace dùng đúng route ngoại lệ không deprecated của lõi (migration 071); route `/v1/emergency-accesses` cũ chỉ còn cho phản hồi của chủ thể ở Cổng cá nhân.
+
+| Thao tác Workspace | Lời gọi DX-OS (`x-workspace-upstream`) | Ghi chú |
+| --- | --- | --- |
+| `GET /api/exceptional-accesses` | `GET /v1/exceptional-accesses` bằng bearer người dùng | Lõi kiểm `audit.read` và tư cách thành viên hiện hành trong nhóm hậu kiểm đã cấu hình; mỗi mục mang `taskId`, `executionId`, trạng thái `pending`/`valid`/`invalid`, người truy cập, chủ dữ liệu, năng lực, thời điểm, lý do truy cập, thời điểm và lý do kết luận đã lưu |
+| `POST /api/exceptional-accesses/{executionId}/review` | `POST /v1/exceptional-accesses/{executionId}/review` bằng bearer người dùng | Quyết định `valid` hoặc `invalid`, lý do bắt buộc 1–500 ký tự. Gửi lại y hệt từ cùng người xử lý trả biên nhận đầu (200); kết luận khác trả 409 `conflict`; lượt ngoài hàng đợi trả 404 |
+
+Workspace xác minh đơn vị đã chọn bằng `GET /v1/identity` và đòi người gọi có ít nhất một nhóm đã xác minh thuộc đơn vị đó trước khi gọi lõi; người ngoài đơn vị hoặc không có nhóm vai trò của đơn vị nhận 403 trước khi lõi nhận lệnh. Người có nhóm của đơn vị nhưng không thuộc nhóm hậu kiểm do lõi cấu hình cũng nhận 403 từ lõi, kèm `requestId` để tra audit. Hàng đợi pinned của lõi là theo tenant và áp cho nhóm hậu kiểm đã cấu hình; hợp đồng không trả đơn vị của từng lượt nên Workspace không tự lọc lại và không tự đặt bản sao.
+
+Biên nhận của lõi gắn kết luận với đúng `taskId`/`executionId`, trạng thái và thời điểm; Workspace bổ sung `reason` đã kiểm và tham chiếu **người xử lý** đã xác minh (`subject`, tên hiển thị, đơn vị) vào phản hồi. Lõi lưu kết luận một lần và niêm phong sự kiện `execution.exceptional_reviewed` trong chuỗi audit với chủ thể người xử lý, nên kết luận truy vết được tới cả lượt truy cập và người xử lý.
+
+**Khoảng trống DX-OS:** API hậu kiểm pinned trả lý do truy cập (`justification`) và kết luận đã lưu (`reason`), nhưng không trả phản hồi riêng của chủ thể dữ liệu; phản hồi đó chỉ hiện trong `/v1/me/*` của chính chủ thể ở Cổng cá nhân. Workspace không tự đặt endpoint cho phần còn thiếu. Hàng đợi cũng chưa có cursor hay bộ lọc theo đơn vị/thời gian; lõi trả tối đa 200 mục mới nhất.
+
 ## Luồng same-client đang chạy (Workspace #15)
 
 Với `OIDC_PORTAL_MODE=same-client`, backend Cổng gắn các route hồ sơ same-client theo hợp đồng ở trên và [quyết định #43](decisions/043-independent-participant-discovery-and-replay.md); demo public-client giữ nguyên route cũ của nó:
@@ -265,7 +283,7 @@ python -m pip install -r requirements-contracts.txt
 python scripts/check-api-contract.py
 ```
 
-Lệnh kiểm hợp đồng `docs/contracts/workspace-api.openapi.json` và 66 fixture dưới `examples/api/`.
+Lệnh kiểm hợp đồng `docs/contracts/workspace-api.openapi.json` và 74 fixture dưới `examples/api/`.
 
 - Hợp đồng là OpenAPI 3.1.x hợp lệ, `operationId` không trùng, mọi `$ref` nội bộ trỏ tới được, mọi schema thành phần là draft 2020-12 hợp lệ, response dùng JSON, riêng luồng sự kiện dùng `text/event-stream`.
 - Fixture **thành công** và **gửi lại**: thân yêu cầu khớp schema của thao tác; thân phản hồi khớp schema của mã trạng thái tương ứng.
@@ -306,6 +324,8 @@ Lệnh kiểm hợp đồng `docs/contracts/workspace-api.openapi.json` và 66 f
 | `listAccess.success\|forbidden.json` | Nhật ký hợp nhất gồm lần gọi năng lực khẩn cấp và sự kiện ứng dụng đã đánh dấu; phiên thiếu chủ thể bị 403 |
 | `flagAccess.success\|invalid-input\|conflict.json` | Đánh dấu lượt lạ, lý do ngoài miền và xung đột khi đổi lý do |
 | `emergencyFeedback.success\|invalid-input\|conflict.json` | Phản hồi truy cập khẩn cấp, quyết định ngoài miền và xung đột khi đổi phản hồi |
+| `listExceptionalAccesses.success\|forbidden\|unit-forbidden.json` | Hàng đợi hậu kiểm của đơn vị quản lý; người ngoài vai trò và người ngoài đơn vị bị 403 |
+| `reviewExceptionalAccess.success\|forbidden\|unit-forbidden\|invalid-input\|conflict.json` | Lưu kết luận kèm người xử lý; người ngoài vai trò/đơn vị bị 403, thiếu lý do bị 400, kết luận khác bị 409 |
 
 Lệnh thoát khác 0 kèm từng vi phạm (đường dẫn JSON kèm thông báo) khi có lỗi. CI chạy bước này ngay sau bước kiểm schema gói ngành.
 

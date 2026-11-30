@@ -1,0 +1,20 @@
+{
+  "operationId": "reviewExceptionalAccess",
+  "scenario": "forbidden",
+  "description": "Người ngoài vai trò hậu kiểm bị lõi từ chối khi lưu kết luận, dù thân yêu cầu hợp lệ.",
+  "request": {
+    "headers": {},
+    "query": { "unit": "phong-dieu-hanh" },
+    "body": {
+      "decision": "invalid",
+      "reason": "Không có phiếu yêu cầu tương ứng."
+    }
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "error": "forbidden",
+      "requestId": "9d8e7f60-7777-4888-9999-aaaabbbbcccc"
+    }
+  }
+}

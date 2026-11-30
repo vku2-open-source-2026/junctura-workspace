@@ -1,0 +1,19 @@
+{
+  "operationId": "reviewExceptionalAccess",
+  "scenario": "invalid-input",
+  "description": "Kết luận thiếu lý do bị từ chối trước khi gọi lõi.",
+  "request": {
+    "headers": {},
+    "query": { "unit": "phong-dieu-hanh" },
+    "body": {
+      "decision": "invalid",
+      "reason": ""
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "error": "invalid_input"
+    }
+  }
+}

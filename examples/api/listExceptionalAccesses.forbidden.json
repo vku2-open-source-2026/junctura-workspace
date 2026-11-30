@@ -1,0 +1,17 @@
+{
+  "operationId": "listExceptionalAccesses",
+  "scenario": "forbidden",
+  "description": "Người ngoài vai trò hậu kiểm bị lõi từ chối: thiếu audit.read hoặc không thuộc nhóm hậu kiểm đã cấu hình. Workspace giữ nguyên 403 kèm requestId, không fallback sang định danh app.",
+  "request": {
+    "headers": {},
+    "query": { "unit": "phong-dieu-hanh" },
+    "body": null
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "error": "forbidden",
+      "requestId": "8c7d6e5f-6666-4777-8888-9999aaaabbbb"
+    }
+  }
+}

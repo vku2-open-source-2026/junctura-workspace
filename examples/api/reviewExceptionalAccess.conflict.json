@@ -1,0 +1,19 @@
+{
+  "operationId": "reviewExceptionalAccess",
+  "scenario": "conflict",
+  "description": "Lượt truy cập đã có kết luận khác hoặc do người khác xử lý; lõi trả xung đột và Workspace giữ nguyên 409 conflict.",
+  "request": {
+    "headers": {},
+    "query": { "unit": "phong-dieu-hanh" },
+    "body": {
+      "decision": "valid",
+      "reason": "Kết luận khác với bản đã lưu."
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "error": "conflict"
+    }
+  }
+}

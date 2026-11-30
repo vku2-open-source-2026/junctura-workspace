@@ -5,6 +5,7 @@
 
 ## Unreleased
 
+- Add exceptional-access post-audit review for the managing unit (`#/dieu-hanh/hau-kiem` and `GET /api/exceptional-accesses`, `POST /api/exceptional-accesses/{executionId}/review`): the DX-OS queue and conclusions with the reviewer's own bearer, verified unit/group refusal, reviewer traceability, contract fixtures and UI tests.
 - Add the personal data-rights portal (`#/lam-viec/ca-nhan` and the `/api/me/*` consent, access-history, flag and break-glass feedback routes) that calls DX-OS `/v1/me/*` with the caller's own bearer, with grant/revoke, suspicious-access flags, own-subject tests, contract fixtures and the MyHealth boundary for the Medical pack.
 - Add permission-scoped unified search over cases, coordination notices and unit documents (`GET /api/search`, DX-OS `/v1/search` for the app-owned collections and the participant-scoped execution list for case metadata), with source-linked results and a single notice read for result navigation.
 - Add the unit document library in `ws_unit_documents` with scan-gated `/v2/objects` uploads, label filtering and edits, optional case links, owner-unit scope and one explicit read-only share to another installed unit, plus the H-space document page.

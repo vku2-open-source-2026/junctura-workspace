@@ -1,0 +1,42 @@
+{
+  "operationId": "listExceptionalAccesses",
+  "scenario": "success",
+  "description": "Đơn vị quản lý xem hàng đợi hậu kiểm truy cập ngoại lệ của mình: một lượt còn chờ và một lượt đã có kết luận kèm người xử lý trong chuỗi audit của lõi.",
+  "request": {
+    "headers": {},
+    "query": { "unit": "phong-dieu-hanh" },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "unit": "phong-dieu-hanh",
+      "items": [
+        {
+          "taskId": "55555555-5555-4555-8555-555555555555",
+          "executionId": "55555555-5555-4555-8555-555555555555",
+          "state": "pending",
+          "actor": "nguyen-van-a",
+          "capabilityId": "urn:junctura:capability:33333333-3333-4333-8333-333333333333:lookup",
+          "subjectId": "subject-7",
+          "accessedAt": "2026-11-29T08:00:00Z",
+          "justification": "Người bệnh không liên lạc được trong ca trực.",
+          "reviewedAt": null,
+          "reason": null
+        },
+        {
+          "taskId": "66666666-6666-4666-8666-666666666666",
+          "executionId": "66666666-6666-4666-8666-666666666666",
+          "state": "valid",
+          "actor": "tran-thi-b",
+          "capabilityId": "urn:junctura:capability:33333333-3333-4333-8333-333333333333:lookup",
+          "subjectId": "subject-8",
+          "accessedAt": "2026-11-28T08:00:00Z",
+          "justification": "Cần đối chiếu hồ sơ ngoài giờ tiếp nhận.",
+          "reviewedAt": "2026-11-29T09:00:00Z",
+          "reason": "Đã đối chiếu với phiếu yêu cầu."
+        }
+      ]
+    }
+  }
+}

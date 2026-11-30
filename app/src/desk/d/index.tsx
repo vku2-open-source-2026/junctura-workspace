@@ -6,6 +6,7 @@ import { dataStrings as d } from "./strings";
 import { DataExchangePage } from "./exchange";
 import { DataMapPage } from "./data-map";
 import { DataOverviewPage } from "./overview";
+import { AccessReviewPage } from "./access-review";
 import { AuditInspectionPage } from "./audit";
 import { CatalogRedirect, DataSharingPage } from "./sharing";
 
@@ -29,6 +30,7 @@ export function dataPageFor(route: string): ReactNode | null {
   switch (route) {
     case "/dieu-hanh": return <DataOverviewPage />;
     case "/dieu-hanh/doi-soat": return <AuditInspectionPage />;
+    case "/dieu-hanh/hau-kiem": return <AccessReviewPage />;
     case "/dieu-hanh/trao-doi": return <DataExchangePage />;
     case "/dieu-hanh/du-lieu": return <DataMapPage />;
     case "/dieu-hanh/chia-se": return <DataSharingPage />;
