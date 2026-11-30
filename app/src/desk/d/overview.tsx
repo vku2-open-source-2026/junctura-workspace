@@ -57,7 +57,7 @@ export function DataOverviewPage() {
   const [error, setError] = useState<unknown>(null);
 
   // The operations report loads apart from the other widgets: when its
-  // collection or authority is missing it fails closed inside its own card
+  // resource or authority is missing it fails closed inside its own card
   // and the rest of the page keeps working.
   const loadOperations = useCallback(() => {
     setOperationsError(null);

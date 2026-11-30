@@ -21,7 +21,7 @@ Repo đang có hai lớp API `/api` cần phân biệt:
 | `GET`/`POST` `/api/ho-so/{executionId}/ghi-chu` | Ghi chú trên hồ sơ |
 | `GET`/`POST` `/api/ho-so/{executionId}/tep` | Tệp đính kèm trên hồ sơ |
 | `GET /api/tep/{fileId}` | Tải tệp đính kèm |
-| `GET /api/operations/summary` | Báo cáo điều hành: tổng số hồ sơ và số theo trạng thái, loại, đơn vị gửi, đơn vị nhận, ngày tạo (UTC), đọc bằng `GET /v2/data/ws_cases/aggregate` với bearer người dùng; mỗi con số kèm `source` và đường dẫn truy vấn tái lập được |
+| `GET /api/operations/summary` | Báo cáo điều hành: tổng số hồ sơ và số theo trạng thái, loại hồ sơ (nhãn gói ánh xạ từ `definitionKey`), đơn vị gửi, đơn vị nhận, ngày bắt đầu (UTC), đọc bằng `GET /v1/workflows/executions:aggregate` với bearer người dùng; mỗi con số kèm `source` và đường dẫn truy vấn tái lập được |
 | `GET /api/audit/events` | Đối soát audit có phân trang: lọc `unit`, `action`, `actor`, `subjectId`, `from`, `to`, `limit`, `cursor`; gọi `GET /v1/audit-events` bằng bearer người dùng, 403 nếu thiếu `audit.read` |
 | `POST /api/audit/verify` | Xác minh chuỗi băm tenant: gọi `POST /v1/audit-events/verify` bằng bearer người dùng, trả `verified`, `entries`, `headHash`, `firstBreak` |
 | `GET /api/audit/export` | Tải NDJSON đã được cấp quyền từ `/v1/audit-events:export`, dòng đầu là đầu chuỗi băm; cùng bộ lọc với danh sách, không nhận `limit`/`cursor` |
@@ -59,7 +59,7 @@ Workspace là tầng ứng dụng: nó không có kho riêng ngoài DX-OS. Trọ
 | Tìm kiếm | `GET /v1/search` của DX-OS cho trường tìm kiếm của `ws_notices`, `ws_unit_documents` và văn bản tệp sạch | Metadata hồ sơ lấy từ danh sách execution theo quyền tham gia; mỗi kết quả được kiểm lại quyền người nhận/đơn vị/chia sẻ trước khi trả |
 | Đồng thuận, nhật ký truy cập | `/v1/me/*` của DX-OS bằng bearer của chính người đang đăng nhập: đồng thuận thuộc chủ thể đã xác minh, nhật ký hợp nhất lần gọi năng lực và sự kiện ứng dụng người đó được xem | Không có bản sao hay cache ở Workspace. Báo cáo lượt lạ và phản hồi truy cập khẩn cấp là bản ghi riêng của lõi, không sửa chuỗi audit hay hậu kiểm của đơn vị |
 
-DX-OS giữ các bản ghi ghi chú, tệp và bảng tin theo phạm vi được cấp. Phần hoàn tất việc chỉ chấp nhận tạo `ws_case_notes` và `ws_case_files` gắn với chính việc. Route bảng tin giữ quyền đăng và ghim riêng. Báo cáo Điều hành hiện có vẫn dùng nguồn aggregate `ws_cases` nếu nguồn này được triển khai.
+DX-OS giữ các bản ghi ghi chú, tệp và bảng tin theo phạm vi được cấp. Phần hoàn tất việc chỉ chấp nhận tạo `ws_case_notes` và `ws_case_files` gắn với chính việc. Route bảng tin giữ quyền đăng và ghim riêng. Báo cáo Điều hành đếm thẳng từ aggregate workflow execution (`GET /v1/workflows/executions:aggregate`) bằng bearer người dùng.
 
 Về hạn xử lý theo bước: `taskDueAt` trong hợp đồng pinned của DX-OS là **thời điểm tuyệt đối**, áp lại cho từng lần kích hoạt của bước; nó không thiết lập hạn **tương đối theo từng kích hoạt** (ví dụ `deadlineDays` của gói đếm từ khi mở hồ sơ) nếu chưa có ánh xạ runtime đã kiểm. Khi mở hồ sơ, DX-OS lưu hạn của execution từ `dueInDays` của bước đầu. Hạn riêng theo từng lần kích hoạt bước còn nằm ngoài hợp đồng.
 

@@ -65,7 +65,7 @@ function DimensionTable({ dimension }: { dimension: OperationsDimension }) {
 
 /**
  * The operations report: counts by status, record type, sender unit, receiver
- * unit and UTC creation day. Every figure is a DX-OS aggregate answer for the
+ * unit and UTC start day. Every figure is a DX-OS aggregate answer for the
  * caller's own scope; the source of each figure is shown and the CSV is built
  * from these same rows, so the spreadsheet cannot drift from the screen. A
  * failed load shows its own refusal instead of fake zeros, and never takes
@@ -108,7 +108,7 @@ export function OperationsReport({ summary, error = null, onRetry }: {
       <div className="mt-4 rounded-lg border border-line bg-surface-2/60 p-4">
         <p className="text-sm text-muted">{d.report.total}</p>
         <p className="mt-1 text-3xl font-bold tabular-nums">{formatNumber(summary.total.count)}</p>
-        <p className="mt-1 text-xs text-muted">{d.report.collection}: <code className="font-mono">{summary.collection}</code></p>
+        <p className="mt-1 text-xs text-muted">{d.report.resource}: <code className="font-mono">{summary.resource}</code></p>
         <SourceNote source={summary.total.source} query={summary.total.query} />
       </div>
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
