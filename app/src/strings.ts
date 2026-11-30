@@ -42,7 +42,7 @@ export const strings = {
       { title: "Làm việc chung", text: "Mỗi đơn vị thấy việc của mình hôm nay, đọc bảng tin chung và tra danh bạ liên thông." },
       { title: "Hồ sơ liên thông", text: "Các loại hồ sơ của gói ngành là hồ sơ số đi qua từng đơn vị theo quy trình chung, có trao đổi và tệp đính kèm." },
       { title: "Điều hành bằng số liệu", text: "Cơ quan điều phối xem số liệu sống: hồ sơ đang chờ ở đâu, xử lý mất bao lâu, dữ liệu nằm ở đâu và chia sẻ cho ai." },
-      { title: "Trợ lý AI (sắp có)", text: "Tóm tắt và gợi ý trên dữ liệu của không gian, luôn ghi rõ cần người kiểm tra lại." },
+      { title: "Trợ lý hỏi đáp (tuỳ chọn)", text: "Hỏi về bảng tin và tài liệu đơn vị bạn được đọc; câu trả lời luôn kèm nguồn để kiểm tra lại." },
     ],
     howTitle: "Một hồ sơ đi qua các đơn vị như thế nào",
     how: [

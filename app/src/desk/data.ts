@@ -246,6 +246,21 @@ export interface SearchPage {
   nextCursor: string | null;
 }
 
+/** One notice or document the opt-in assistant used for its answer. */
+export interface AssistantSource {
+  kind: "notice" | "document";
+  id: string;
+  title: string;
+  /** Relative portal link (`#/…`) to the exact source record. */
+  url: string;
+}
+
+/** The answer and its mandatory source list; empty sources mean no data was found. */
+export interface AssistantAnswer {
+  answer: string;
+  sources: readonly AssistantSource[];
+}
+
 /** The hash route of a search hit, pointing at its source record. */
 export const searchTargetPath = (target: SearchTarget): string =>
   target.kind === "case" ? `/ho-so/${target.caseId}`

@@ -6,7 +6,7 @@ import { configureApi, getBlob, getJson, patchJson, postBytes, postForm, postJso
 import { auth, handleCallback, login, refreshSession, signOut, useSession } from "./auth";
 import { isDeskApiError } from "./desk/context";
 import { loadConfig, type PortalConfig } from "./config";
-import { DeskProvider, deskPageFor, isDeskRoute, type DeskApi } from "./desk";
+import { ASSISTANT_ROUTE, DeskNotFound, DeskProvider, deskPageFor, isDeskRoute, type DeskApi } from "./desk";
 import { PublicHome } from "./pages/PublicHome";
 import { useHashRoute } from "./router";
 import { fetchStaffProfile, type Staff } from "./session";
@@ -157,7 +157,9 @@ function PortalContent() {
     <StaffGate config={config}>
       {staff => (
         <DeskProvider staff={staff} api={deskApi} signOut={() => { void signOut(config); }} sameClient={config.oidcMode === "same-client"}>
-          {deskPageFor(route) ?? deskPageFor(DESK_HOME)}
+          {route === ASSISTANT_ROUTE && staff.features?.assistant !== true
+            ? <DeskNotFound />
+            : deskPageFor(route) ?? deskPageFor(DESK_HOME)}
         </DeskProvider>
       )}
     </StaffGate>

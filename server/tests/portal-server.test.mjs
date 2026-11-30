@@ -256,12 +256,13 @@ test("GET /api/me answers the staff identity of the token, groups included", asy
       facility: "so-y-te",
       groups: [`/so-y-te/${BOARD_GROUP}`],
       canPublish: true,
+      features: { assistant: false },
     });
   });
   await withServer(deps({ units: ["tram-y-te", "so-y-te"], groups: [], preferredUsername: null }), async base => {
     const response = await get(base, "/api/me?unit=tram-y-te");
     assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), { username: ADMIN.username, displayName: ADMIN.username, facility: "tram-y-te", groups: [], canPublish: false });
+    assert.deepEqual(await response.json(), { username: ADMIN.username, displayName: ADMIN.username, facility: "tram-y-te", groups: [], canPublish: false, features: { assistant: false } });
     assert.equal((await get(base, "/api/me")).status, 403, "several units without an explicit choice fail closed");
     assert.equal((await get(base, "/api/me?unit=benh-vien")).status, 403, "selection outside the verified membership");
     assert.equal((await get(base, "/api/me?unit=Ban_Dieu_Hanh")).status, 400);

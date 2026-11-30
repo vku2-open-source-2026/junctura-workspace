@@ -17,7 +17,7 @@ Workspace là không gian làm việc chung cho các tổ chức nhiều đơn v
 | --- | --- | --- |
 | Chuyển cổng từ Junctura Health và giữ lịch sử | `app/`, `server/`, Compose, Dockerfile và CI | Các luồng hiện có của cổng chạy được và CI, REUSE xanh |
 | Đặc tả định dạng gói | `docs/PACK_FORMAT.md`, `schemas/pack.schema.json` | Gói Y tế và Giáo dục bản nháp đều qua schema |
-| Tách giao diện dùng chung | `packages/ui/` | `@junctura/ui@0.1.0-rc` có 21 thành phần, token, font và style. `@junctura/health-ui` build được với gói này |
+| Tách giao diện dùng chung | `packages/ui/` | `@junctura/ui@0.1.0` có 21 thành phần, token, font và style. `@junctura/health-ui` build được với gói này |
 | Trung lập hóa nội dung, phiên và dữ liệu | `app/src/`, cấu hình Vite | Nhãn ngành, danh sách app, hợp đồng và quy trình lấy từ gói đã cài. `check:neutral` xanh |
 | Thêm bộ đọc gói và lệnh `pack:install` | `server/packs.mjs`, `scripts/pack-install.mjs` | Sau khi định dạng gói và API danh bạ, workflow sẵn sàng, cài được gói Giáo dục nháp trên stack trống |
 | Thêm kiểm tra trung lập và lưu trữ | `scripts/`, CI | `check:neutral` và `check:storage` chạy trong CI |

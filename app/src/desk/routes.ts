@@ -10,6 +10,9 @@ export interface DeskChildRoute {
   label: string;
 }
 
+/** The opt-in assistant page, added to the menu only when the backend enables it. */
+export const ASSISTANT_ROUTE = "/lam-viec/tro-ly";
+
 /** A group of the side menu with its pages. */
 export interface DeskSpaceRoute {
   path: string;
