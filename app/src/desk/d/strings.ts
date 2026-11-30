@@ -103,11 +103,11 @@ export const dataStrings = {
   },
   report: {
     title: "Số hồ sơ theo chiều điều hành",
-    lead: "Số hồ sơ trong sổ hồ sơ của Workspace, đếm bằng API tổng hợp của DX-OS trong đúng phạm vi quyền của bạn. Mỗi con số kèm nguồn truy vấn để tái lập.",
+    lead: "Số hồ sơ, đếm bằng API tổng hợp workflow execution của DX-OS trong đúng phạm vi quyền của bạn. Mỗi con số kèm nguồn truy vấn để tái lập.",
     download: "Xuất CSV",
     failed: "Không tải được báo cáo điều hành từ DX-OS. Các số liệu khác của trang vẫn hoạt động.",
     total: "Tổng số hồ sơ",
-    collection: "Bộ sưu tập",
+    resource: "Nguồn dữ liệu",
     source: "Nguồn",
     sourceQuery: "Truy vấn tái lập",
     none: "Chưa có hồ sơ nào ở chiều này.",
