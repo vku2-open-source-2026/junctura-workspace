@@ -70,14 +70,14 @@ mật khẩu; tên đăng nhập và mã hồ sơ là dữ liệu tổng hợp c
 
 <!-- acceptance:results:start -->
 
-Lần chạy: `20261130T150741Z` — 2026-11-30T15:07:50.457Z
+Lần chạy: `20261130T151718Z` — 2026-11-30T15:24:07.745Z
 
 ### Môi trường
 
 ```text
-run_id=20261130T150741Z
-date_utc=2026-11-30T15:07:41Z
-workspace_commit=d628d2601a250788a175c97241c9a459d876e460
+run_id=20261130T151718Z
+date_utc=2026-11-30T15:17:18Z
+workspace_commit=2b998bcf6f57b8530b4a249e92fdb129509155e6
 dxos_commit=fc6228046a100b7bbc5c7fe6c4bcffd556cb7e00
 node=v24.22.2
 docker=Docker version 29.9.3, build 5457199
@@ -92,18 +92,76 @@ compose_project=jx-ws27-acc
 
 | Mức | Vai trò | Kết quả | Ghi chú |
 | --- | --- | --- | --- |
-| — | — | — | Chưa có kết quả. |
+| 1 | DX-OS | Đạt | healthcheck /health và /ready |
+| 1 | DX-OS | Đạt | npm run test:integration (smoke có sẵn) |
+| 2 | Operator | Đạt | DX-OS provision + app enrollment + portal env |
+| 2 | Workspace | Đạt | Compose project jx-ws27-acc phục vụ education |
+| 2 | Giáo dục | **Không đạt** | kịch bản gói Giáo dục có kiểm tra không đạt (xem evidence) |
+| 2 | Workspace | Đạt | Compose project jx-ws27-acc phục vụ health |
+| 2 | Y tế | **Không đạt** | kịch bản gói Y tế có kiểm tra không đạt (xem evidence) |
+| 3 | Workspace | **Không đạt** | không đối chiếu được sau khi dựng lại container |
+| 4 | Gói | **Không đạt** | không đối chiếu được dữ liệu cũ sau khi nâng phiên bản gói |
+| 5 | Mức 3 | Chưa chạy | chưa chạy, cần registry/app — không bịa kết quả |
 
 ### Chi tiết kiểm tra
 
-Chưa có bảng kiểm tra chi tiết.
+#### Mức 2 — gói education 0.2.0
+
+| Kiểm tra | Kết quả | Chi tiết | Thời gian |
+| --- | --- | --- | --- |
+| GET /api/pack công khai | Đạt | Gói Giáo dục 0.2.0 | 360 ms |
+| GET /api/me xác minh đơn vị/nhóm người gửi | Đạt | truong-tieu-hoc-a1/hoc-vu | 174 ms |
+| GET /api/cases/options theo gói | Đạt | Chuyển trường → 1 đơn vị nhận | 443 ms |
+| Điều hành: ghi nhận số nền trước khi mở hồ sơ | Đạt | 0 | 456 ms |
+| Mở hồ sơ liên đơn vị + phát lại cùng khóa | Đạt | caseId de0f5594-f530-4656-98f3-4ace7cb04578 | 1577 ms |
+| Bên nhận thấy hồ sơ dưới token của mình | Đạt | chuyen-truong / running | 339 ms |
+| Việc hôm nay: bước đầu trong hộp việc bên nhận | Đạt | tiep-nhan-ho-so tại phong-giao-duc-huyen-a | 313 ms |
+| Hoàn tất bước tiep-nhan-ho-so (tiep-nhan) | Đạt | d1c674d3-ecd1-11f1-a754-de2c40ee42a4 @ phong-giao-duc-huyen-a | 856 ms |
+| Hoàn tất bước xet-duyet (chap-nhan) | Đạt | d38e63a0-ecd1-11f1-a754-de2c40ee42a4 @ phong-giao-duc-huyen-a | 2529 ms |
+| Hoàn tất bước thong-bao-ket-qua (hoan-tat) | Đạt | d52a877b-ecd1-11f1-a754-de2c40ee42a4 @ truong-tieu-hoc-a1 | 1498 ms |
+| Hồ sơ hoàn tất và lịch sử đủ bước | Đạt | 3 bước | 1841 ms |
+| Ghi chú hồ sơ + phát lại | Đạt | 815344ca-7c56-4f06-b5f4-0f5b6ad6318e | 1157 ms |
+| Tệp hồ sơ: tải lên, quét sạch, tải về | Đạt | daad7021-5ec6-48d4-89ab-ffc3ace0352a | 1056 ms |
+| Kho tài liệu đơn vị + chia sẻ chỉ đọc | Đạt | 827351c3-e1ba-48c3-a76a-913ee4af1664 | 1811 ms |
+| Bảng tin: đọc tin đúng người nhận | **Không đạt** | the seeded notice is not visible to the receiving unit (0 visible) | 521 ms |
+
+#### Mức 2 — gói health 0.1.0
+
+| Kiểm tra | Kết quả | Chi tiết | Thời gian |
+| --- | --- | --- | --- |
+| GET /api/pack công khai | Đạt | Gói Y tế 0.1.0 | 232 ms |
+| GET /api/me xác minh đơn vị/nhóm người gửi | Đạt | phong-kham-xa-b/bac-si | 128 ms |
+| GET /api/cases/options theo gói | Đạt | Chuyển tuyến → 1 đơn vị nhận | 348 ms |
+| Điều hành: ghi nhận số nền trước khi mở hồ sơ | Đạt | 0 | 543 ms |
+| Mở hồ sơ liên đơn vị + phát lại cùng khóa | Đạt | caseId e30b7197-b8d4-4d5e-ad22-d87e6fead9ee | 958 ms |
+| Bên nhận thấy hồ sơ dưới token của mình | Đạt | chuyen-tuyen / running | 296 ms |
+| Việc hôm nay: bước đầu trong hộp việc bên nhận | Đạt | tiep-nhan-benh-nhan tại benh-vien-huyen-a | 239 ms |
+| Hoàn tất bước tiep-nhan-benh-nhan (tiep-nhan) | Đạt | f43a0982-ecd1-11f1-a754-de2c40ee42a4 @ benh-vien-huyen-a | 454 ms |
+| Hoàn tất bước kham-va-chi-dinh (dieu-tri) | Đạt | f56c1fed-ecd1-11f1-a754-de2c40ee42a4 @ benh-vien-huyen-a | 1749 ms |
+| Hoàn tất bước phan-hoi-ket-qua (gui-ket-qua) | Đạt | f68be7d6-ecd1-11f1-a754-de2c40ee42a4 @ phong-kham-xa-b | 1376 ms |
+| Hồ sơ hoàn tất và lịch sử đủ bước | Đạt | 3 bước | 507 ms |
+| Ghi chú hồ sơ + phát lại | Đạt | 97c8f54d-75b9-4190-a319-8f5b15872aad | 783 ms |
+| Tệp hồ sơ: tải lên, quét sạch, tải về | Đạt | 56963b12-170d-4e84-ae7c-45a7b9930101 | 982 ms |
+| Kho tài liệu đơn vị + chia sẻ chỉ đọc | Đạt | 430b5c42-5ff3-438a-a54f-bd373bcc6508 | 1584 ms |
+| Bảng tin: đọc tin đúng người nhận | **Không đạt** | the seeded notice is not visible to the receiving unit (0 visible) | 184 ms |
 
 ### Tổng hợp
 
-- Đạt: 0
-- Không đạt: 0
+- Đạt: 28
+- Không đạt: 2
 - Chưa chạy: 0
-- Bằng chứng thô (log đã lọc, không có token): `evidence/20261130T150741Z/`
+- Bằng chứng thô (log đã lọc, không có token): `evidence/20261130T151718Z/`
+
+### Mức 3 — toàn bộ suite Y tế
+
+**Chưa chạy** — cần Capability Registry và các ứng dụng Tầng 3 của suite Health
+(Clinic, Hospital, MyHealth, Pharmacy, Insurance) dựng trên cùng stack. Phạm vi
+nghiệm thu này không dựng các ứng dụng đó, nên không ghi kết quả mức 3.
+
+### Kiểm tra không đạt
+
+- Bảng tin: đọc tin đúng người nhận — the seeded notice is not visible to the receiving unit (0 visible)
+- Bảng tin: đọc tin đúng người nhận — the seeded notice is not visible to the receiving unit (0 visible)
 
 <!-- acceptance:results:end -->
 

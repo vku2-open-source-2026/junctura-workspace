@@ -458,7 +458,7 @@ async function fullRun(client, state, evidenceDir) {
   await report.check("Bảng tin: đọc tin đúng người nhận", async () => {
     const page = await client.json(receiver, "/api/notices?limit=100");
     const seeded = page.items.find(item => item.id === state.seededNoticeId);
-    if (!seeded) throw new Error("the seeded notice is not visible to the receiving unit");
+    if (!seeded) throw new Error(`the seeded notice is not visible to the receiving unit (${page.items.length} visible)`);
     return `${page.items.length} tin`;
   });
 
