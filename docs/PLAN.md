@@ -57,7 +57,7 @@ Gói gồm `pack.json`, BPMN và `units.json`. Manifest mô tả nhãn, loại �
 | Tài liệu đơn vị | `ws_unit_documents` và `/v2/objects` gắn `recordRef`; nhãn và liên kết hồ sơ trong metadata |
 | Bảng tin và tùy chọn người dùng | `ws_notices`, `ws_user_prefs` |
 
-Báo cáo Điều hành đếm từ aggregate workflow execution (`GET /v1/workflows/executions:aggregate`) bằng bearer người dùng; luồng hồ sơ same-client/Tầng 3 không ghi bản sao `ws_cases`. Kiểm tra lưu trữ bao phủ SQLite, ghi tệp ngoài thư mục tạm, đọc `seed/` lúc chạy và đọc `.env` của repo khác. Nạp dữ liệu demo qua API.
+Báo cáo Điều hành đếm từ aggregate workflow execution (`GET /v1/workflows/executions:aggregate`) bằng bearer ủy quyền đổi qua `POST /v1/token-exchange` ở phạm vi `delegated-participant`; luồng hồ sơ same-client/Tầng 3 không ghi bản sao `ws_cases`. Kiểm tra lưu trữ bao phủ SQLite, ghi tệp ngoài thư mục tạm, đọc `seed/` lúc chạy và đọc `.env` của repo khác. Nạp dữ liệu demo qua API.
 
 ## Module và tiêu chí nghiệm thu
 

@@ -23,7 +23,6 @@ import { AssistantError } from "./assistant.mjs";
 import { auditEventsPath, auditExportPath, auditPageOf, auditVerificationOf } from "./audit.mjs";
 import { ApiError } from "./errors.mjs";
 import { AuthError } from "./jwt.mjs";
-import { readOperationsSummary } from "./operations.mjs";
 import { CaseServiceError, createCaseService } from "./cases.mjs";
 import { DocumentServiceError } from "./documents.mjs";
 import { SearchServiceError } from "./search.mjs";
@@ -921,14 +920,14 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
     }
 
     // The operations report reads the workflow execution aggregate with the
-    // caller's bearer: DX-OS owns the count and its replayable source, the
-    // portal owns neither.
+    // caller's short-lived delegated bearer, never the login or backend token.
+    // Without the same-client service the exchange is unusable, so the report
+    // fails closed instead of widening the caller's scope.
     if (path === "/api/operations/summary") {
       if (method !== "GET") return [404, { error: "not_found" }];
       if ([...url.searchParams.keys()].some(name => name !== "unit")) throw new ApiError(400, "invalid_input");
-      return [200, await readOperationsSummary({
-        readJson: corePath => readCoreJson(token, corePath),
-      })];
+      if (!cases) throw new ApiError(503, "junctura_unavailable");
+      return [200, await cases.operationsSummary(caller)];
     }
 
     // Audit inspection: only the documented filters and paging reach DX-OS;
