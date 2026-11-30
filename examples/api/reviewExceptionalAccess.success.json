@@ -1,0 +1,28 @@
+{
+  "operationId": "reviewExceptionalAccess",
+  "scenario": "success",
+  "description": "Đơn vị quản lý lưu kết luận hợp lệ cho một lượt truy cập ngoại lệ; biên nhận gắn đúng lượt truy cập và người xử lý đã xác minh.",
+  "request": {
+    "headers": {},
+    "query": { "unit": "phong-dieu-hanh" },
+    "body": {
+      "decision": "valid",
+      "reason": "Đã đối chiếu với phiếu yêu cầu."
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "taskId": "55555555-5555-4555-8555-555555555555",
+      "executionId": "55555555-5555-4555-8555-555555555555",
+      "state": "valid",
+      "reviewedAt": "2026-11-30T09:00:00Z",
+      "reason": "Đã đối chiếu với phiếu yêu cầu.",
+      "reviewer": {
+        "subject": "login-42",
+        "displayName": "Nguyễn Văn A",
+        "unit": "phong-dieu-hanh"
+      }
+    }
+  }
+}

@@ -3,7 +3,7 @@
   "info": {
     "title": "Junctura Workspace API (Tier 3)",
     "version": "0.1.0-draft",
-    "description": "Contract for the Workspace API that Tier 3 apps call to work cross-unit cases, tasks, files, the unit document library, notices, the directory and the signed-in subject's own consents and access history. The case operations, including case notes and scan-gated attachments, are implemented for the same-client portal, and the notice board, directory, task and unified search routes run in the portal backend. The remaining Tier 3 operations are planned per docs/PLAN.md and the Layer 1 release conditions.\n\nIdentity: every request carries the signed-in user's Junctura access token. The Workspace backend verifies it (RS256 via JWKS), exchanges it through POST /v1/token-exchange for a short-lived delegated Core bearer and calls DX-OS on the user's behalf, so group and unit authorization keep being checked in the core. Case participation is checked with that delegated bearer; app-owned case notes/files are read and written with the enrolled backend credential because DX-OS scopes v2 data by unit. Tenant or app IDs in headers or bodies never supply authority.\n\nData sources: per decision #43 (docs/decisions/043-independent-participant-discovery-and-replay.md) the participant-scoped workflow execution is the authoritative case record for same-client/Tier 3 — listing and the exact caseId lookup go through GET /v1/workflows/executions with the delegated bearer, and there is no ws_cases mirror; notes, files, unit documents and notices are app-owned records and objects in DX-OS, and case notes/files and unit documents are read and written with the enrolled backend credential after the delegated identity lookup; directory entries are read from the DX-OS directory. See docs/API.md for the weighting rules, pagination, error codes, idempotency semantics and the records/outbox payload.\n\nUpstream evidence: composed from the pinned DX-OS checkout excerpt .junctura/dxos-reference (revision 3e0ce519530057f47112f1a6b4f544202deb8bd9, file docs/contracts/foundation-api.openapi.json, SDK @junctura/server-client 0.3.0-rc.1). The delegated case routes also use the upstream contract reviewed in decision #43. Each operation lists the exact upstream calls under x-workspace-upstream.\n\nAuthority notes: the pinned DX-OS directory list operations require an enrolled tenant directory administrator, so GET /api/directory serves only callers whose own delegated authority carries it; the Workspace preserves the user's scope with no admin fallback (it never substitutes the app identity to widen access). Case routes currently verify azp against the enrolled same-client portal client. The Tier 3 onboarding allowlist remains planned. Every 503 junctura_unavailable after an upstream-dependent call may leave the outcome unknown when DX-OS has possibly already accepted a mutation; the documented recovery is an exact same-key retry. Pinned taskDueAt is absolute per step activation and does not establish per-activation relative step deadlines without a verified runtime mapping. The task inbox, claims, completion, form uploads and live events use the login bearer for DX-OS. The personal portal routes call DX-OS /v1/me/* with the caller's own login bearer, so the core binds every consent and access-history answer to the token's verified subject; no subject, tenant or app selector is accepted from the browser."
+    "description": "Contract for the Workspace API that Tier 3 apps call to work cross-unit cases, tasks, files, the unit document library, notices, the directory and the signed-in subject's own consents and access history. The case operations, including case notes and scan-gated attachments, are implemented for the same-client portal, and the notice board, directory, task and unified search routes run in the portal backend. The remaining Tier 3 operations are planned per docs/PLAN.md and the Layer 1 release conditions.\n\nIdentity: every request carries the signed-in user's Junctura access token. The Workspace backend verifies it (RS256 via JWKS), exchanges it through POST /v1/token-exchange for a short-lived delegated Core bearer and calls DX-OS on the user's behalf, so group and unit authorization keep being checked in the core. Case participation is checked with that delegated bearer; app-owned case notes/files are read and written with the enrolled backend credential because DX-OS scopes v2 data by unit. Tenant or app IDs in headers or bodies never supply authority.\n\nData sources: per decision #43 (docs/decisions/043-independent-participant-discovery-and-replay.md) the participant-scoped workflow execution is the authoritative case record for same-client/Tier 3 — listing and the exact caseId lookup go through GET /v1/workflows/executions with the delegated bearer, and there is no ws_cases mirror; notes, files, unit documents and notices are app-owned records and objects in DX-OS, and case notes/files and unit documents are read and written with the enrolled backend credential after the delegated identity lookup; directory entries are read from the DX-OS directory. See docs/API.md for the weighting rules, pagination, error codes, idempotency semantics and the records/outbox payload.\n\nUpstream evidence: composed from the pinned DX-OS checkout excerpt .junctura/dxos-reference (revision 3e0ce519530057f47112f1a6b4f544202deb8bd9, file docs/contracts/foundation-api.openapi.json, SDK @junctura/server-client 0.3.0-rc.1). The delegated case routes also use the upstream contract reviewed in decision #43. Each operation lists the exact upstream calls under x-workspace-upstream.\n\nAuthority notes: the pinned DX-OS directory list operations require an enrolled tenant directory administrator, so GET /api/directory serves only callers whose own delegated authority carries it; the Workspace preserves the user's scope with no admin fallback (it never substitutes the app identity to widen access). Case routes currently verify azp against the enrolled same-client portal client. The Tier 3 onboarding allowlist remains planned. Every 503 junctura_unavailable after an upstream-dependent call may leave the outcome unknown when DX-OS has possibly already accepted a mutation; the documented recovery is an exact same-key retry. Pinned taskDueAt is absolute per step activation and does not establish per-activation relative step deadlines without a verified runtime mapping. The task inbox, claims, completion, form uploads and live events use the login bearer for DX-OS. The personal portal routes call DX-OS /v1/me/* with the caller's own login bearer, so the core binds every consent and access-history answer to the token's verified subject; no subject, tenant or app selector is accepted from the browser. The exceptional-access review routes call DX-OS /v1/exceptional-accesses with the reviewer's own login bearer; the core checks audit.read and the configured reviewer group, seals each conclusion in the audit chain, and Workspace adds only the verified reviewer reference."
   },
   "servers": [
     {
@@ -24,6 +24,7 @@
     { "name": "notices", "description": "Coordination notices published to and read from ws_notices, with pinned entries and recipient filters." },
     { "name": "directory", "description": "Units, unit types, groups and members from the DX-OS directory." },
     { "name": "search", "description": "Permission-scoped full-text search over cases, notices and unit documents." },
+    { "name": "access-reviews", "description": "Exceptional (break-glass) access post-audit review by the managing unit: queue, saved conclusions and reviewer traceability." },
     { "name": "personal", "description": "The signed-in subject's own DX-OS /v1/me/* consents, access history, suspicious-access reports and break-glass feedback." }
   ],
   "paths": {
@@ -1089,6 +1090,160 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/exceptional-accesses": {
+      "get": {
+        "operationId": "listExceptionalAccesses",
+        "summary": "List exceptional-access review tasks of the managing unit",
+        "description": "Returns the break-glass access review queue the caller's DX-OS reviewer authority reaches, newest access first. The core checks audit.read and current membership in the configured reviewer group; the Workspace verifies the selected unit and rejects a caller carrying no role group of that unit before calling DX-OS. The queue is read with the caller's own login bearer and nothing is cached. Justification and the saved conclusion travel with each task; the subject's own feedback is not part of the pinned management review answer and is documented as a DX-OS gap.",
+        "tags": [
+          "access-reviews"
+        ],
+        "security": [
+          {
+            "userBearer": []
+          }
+        ],
+        "x-workspace-status": "implemented",
+        "x-workspace-upstream": [
+          "verify the user token via JWKS and the caller's verified unit and groups",
+          "reject a caller without a verified role group of the selected unit",
+          "call DX-OS with the caller's own bearer (no delegation and no application credential)",
+          "GET /v1/exceptional-accesses"
+        ],
+        "parameters": [
+          {
+            "name": "unit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/UnitId"
+            },
+            "description": "Selects one verified unit. The caller must carry a verified group of that unit and the core must confirm the configured reviewer group."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The review tasks the caller's reviewer authority reaches.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExceptionalAccessReviewPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/UpstreamUnavailable"
+          }
+        }
+      }
+    },
+    "/api/exceptional-accesses/{executionId}/review": {
+      "post": {
+        "operationId": "reviewExceptionalAccess",
+        "summary": "Record a conclusion for one exceptional access",
+        "description": "Records once whether an exceptional (break-glass) access was valid, with the reviewer's reason. The core derives the reviewer from the verified token and checks audit.read plus the configured reviewer group; the access execution must be in the tenant review queue. The decision is sealed in the DX-OS audit chain with the reviewer subject. Identical decisions from the same reviewer replay the original receipt; a different decision answers 409 conflict. Workspace returns the core receipt together with the verified reviewer reference, so the saved conclusion traces to both the access execution and the person who handled it.",
+        "tags": [
+          "access-reviews"
+        ],
+        "security": [
+          {
+            "userBearer": []
+          }
+        ],
+        "x-workspace-status": "implemented",
+        "x-workspace-upstream": [
+          "verify the user token via JWKS and the caller's verified unit and groups",
+          "reject a caller without a verified role group of the selected unit",
+          "call DX-OS with the caller's own bearer (no delegation and no application credential)",
+          "POST /v1/exceptional-accesses/{executionId}/review"
+        ],
+        "parameters": [
+          {
+            "name": "executionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Uuid"
+            },
+            "description": "The execution ID of one exceptional access in the review queue."
+          },
+          {
+            "name": "unit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/UnitId"
+            },
+            "description": "Selects one verified unit. The caller must carry a verified group of that unit and the core must confirm the configured reviewer group."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExceptionalAccessReviewWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The recorded conclusion and the verified reviewer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExceptionalAccessReviewResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/JsonTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMedia"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/UpstreamUnavailable"
           }
         }
       }
@@ -2281,6 +2436,186 @@
             "revoked"
           ]
         },
+      "ExceptionalAccessReview": {
+        "type": "object",
+        "properties": {
+          "taskId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "executionId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "valid",
+              "invalid"
+            ]
+          },
+          "actor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "capabilityId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "subjectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "accessedAt": {
+            "$ref": "#/components/schemas/DateTime"
+          },
+          "justification": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "reviewedAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DateTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "taskId",
+          "executionId",
+          "state",
+          "actor",
+          "capabilityId",
+          "subjectId",
+          "accessedAt",
+          "justification",
+          "reviewedAt",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "ExceptionalAccessReviewPage": {
+        "type": "object",
+        "properties": {
+          "unit": {
+            "$ref": "#/components/schemas/UnitId"
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "$ref": "#/components/schemas/ExceptionalAccessReview"
+            }
+          }
+        },
+        "required": [
+          "unit",
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "ExceptionalAccessReviewWrite": {
+        "type": "object",
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "valid",
+              "invalid"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "decision",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "ReviewReviewer": {
+        "type": "object",
+        "properties": {
+          "subject": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "unit": {
+            "$ref": "#/components/schemas/UnitId"
+          }
+        },
+        "required": [
+          "subject",
+          "displayName",
+          "unit"
+        ],
+        "additionalProperties": false
+      },
+      "ExceptionalAccessReviewResult": {
+        "type": "object",
+        "properties": {
+          "taskId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "executionId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "valid",
+              "invalid"
+            ]
+          },
+          "reviewedAt": {
+            "$ref": "#/components/schemas/DateTime"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "reviewer": {
+            "$ref": "#/components/schemas/ReviewReviewer"
+          }
+        },
+        "required": [
+          "taskId",
+          "executionId",
+          "state",
+          "reviewedAt",
+          "reason",
+          "reviewer"
+        ],
+        "additionalProperties": false
+      },
       "PersonalConsent": {
           "type": "object",
           "properties": {
