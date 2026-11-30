@@ -1,13 +1,15 @@
 // SPDX-FileCopyrightText: 2026 Junctura Contributors
 // SPDX-License-Identifier: Apache-2.0
 // Tests of the operations report and audit inspection routes. The real HTTP
-// server runs on loopback with a fake DX-OS transport: every assertion checks
-// the exact Gateway path and the caller's bearer, so no application identity,
-// tenant or app selector can leak into either route.
+// server runs on loopback with fake DX-OS transports: the operations report is
+// checked for an exchange followed by aggregate calls carrying the delegated
+// bearer (never the login or application bearer), while audit inspection keeps
+// the caller's own bearer.
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { test } from "node:test";
 import { createApp } from "../app.mjs";
+import { createCaseService } from "../cases.mjs";
 import { AuthError } from "../jwt.mjs";
 import { createStaffFor } from "../staff.mjs";
 
@@ -26,7 +28,7 @@ const identityBody = () => ({
   groups: [],
 });
 
-function appOf(core) {
+function appOf(core, cases = null) {
   const fetchIdentity = async token => token === "good" ? { status: 200, body: identityBody() } : { status: 401 };
   return createApp({
     verifyToken: async token => {
@@ -40,6 +42,7 @@ function appOf(core) {
     packProjection: {},
     core,
     now: NOW,
+    ...(cases ? { cases } : {}),
   });
 }
 
@@ -99,8 +102,73 @@ function aggregateAnswer(path) {
   });
 }
 
-test("the operations report asks DX-OS for the overall execution count and each stated dimension with the user bearer", async () => {
-  await withServer(aggregateAnswer, async (base, calls) => {
+const MINIMAL_PACK = {
+  manifest: { id: "protocol-pack", version: "1.0.0" },
+  units: { units: [] },
+  workflows: [],
+};
+
+const juncturaError = (status, code) =>
+  Object.assign(new Error(`Junctura request failed (${status}, ${code})`), { name: "JuncturaError", status, code });
+
+/**
+ * The same-client case service over a fake app credential and a delegated
+ * transport. Only POST /v1/token-exchange reaches the SDK; every aggregate read
+ * must carry the delegated bearer.
+ */
+function operationsSetup({ exchange = "ok", aggregate = aggregateAnswer } = {}) {
+  const requests = [];
+  const exchanges = [];
+  const junctura = {
+    async request(path, options = {}) {
+      requests.push({ path, method: options.method ?? "GET" });
+      assert.equal(path, "/v1/token-exchange");
+      assert.equal(options.method, "POST");
+      exchanges.push(options.json);
+      if (exchange === "rejected") throw juncturaError(403, "not_assigned_to_app");
+      if (exchange === "unauthorized") throw juncturaError(401, "not_authenticated");
+      if (exchange === "down") throw juncturaError(503, "gateway_unavailable");
+      if (exchange === "malformed") return Response.json({});
+      return Response.json({ access_token: "delegated-good", token_type: "Bearer", expires_in: 30 });
+    },
+  };
+  const delegatedCalls = [];
+  const fetcher = async (url, init) => {
+    assert.equal(url.origin, "https://core.example.test");
+    delegatedCalls.push({ path: `${url.pathname}${url.search}`, authorization: init.headers.authorization });
+    return aggregate(url, init);
+  };
+  const cases = createCaseService({
+    junctura,
+    juncturaUrl: "https://core.example.test",
+    expectedTenant: TENANT,
+    pack: MINIMAL_PACK,
+    fetcher,
+    now: NOW,
+  });
+  return { cases, requests, exchanges, delegatedCalls };
+}
+
+/** The portal over the case service; the user-bearer `core` transport records any fallback attempt. */
+async function withOperationsServer(options, run) {
+  const setup = operationsSetup(options);
+  const coreCalls = [];
+  const core = async (token, path, init) => {
+    coreCalls.push({ token, path, init });
+    return Response.json({});
+  };
+  const server = createServer(appOf(core, setup.cases));
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    return await run(base, setup, coreCalls);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
+}
+
+test("the operations report exchanges the caller token and reads every aggregate with the delegated bearer", async () => {
+  await withOperationsServer({}, async (base, setup, coreCalls) => {
     const response = await get(base, "/api/operations/summary");
     assert.equal(response.status, 200);
     const body = await response.json();
@@ -119,8 +187,11 @@ test("the operations report asks DX-OS for the overall execution count and each 
     assert.equal(body.dimensions[1].groupBy, "definitionKey");
     assert.equal(body.dimensions[1].query, "/v1/workflows/executions:aggregate?groupBy=definitionKey");
     assert.deepEqual(body.dimensions[4].source.groupBy, ["startDay"]);
-    assert.ok(calls.every(call => call.token === "good"), "every read uses the caller's own bearer");
-    assert.deepEqual(calls.map(call => call.path), [
+    assert.deepEqual(setup.exchanges, [{ subjectToken: "good" }]);
+    assert.deepEqual(setup.requests.map(call => call.path), ["/v1/token-exchange"]);
+    assert.ok(setup.delegatedCalls.every(call => call.authorization === "Bearer delegated-good"),
+      "every aggregate read uses the delegated bearer");
+    assert.deepEqual(setup.delegatedCalls.map(call => call.path), [
       "/v1/workflows/executions:aggregate",
       "/v1/workflows/executions:aggregate?groupBy=status",
       "/v1/workflows/executions:aggregate?groupBy=definitionKey",
@@ -128,13 +199,16 @@ test("the operations report asks DX-OS for the overall execution count and each 
       "/v1/workflows/executions:aggregate?groupBy=receiverUnit",
       "/v1/workflows/executions:aggregate?groupBy=startDay",
     ]);
+    assert.deepEqual(coreCalls, [], "neither the login bearer nor the application identity is a fallback");
   });
 });
 
 test("the operations report renders an empty execution set instead of failing", async () => {
-  await withServer(async path => {
-    const body = await aggregateAnswer(path).json();
-    return Response.json({ ...body, rows: [], total: 0 });
+  await withOperationsServer({
+    aggregate: async path => {
+      const body = await aggregateAnswer(path).json();
+      return Response.json({ ...body, rows: [], total: 0 });
+    },
   }, async base => {
     const response = await get(base, "/api/operations/summary");
     assert.equal(response.status, 200);
@@ -144,35 +218,51 @@ test("the operations report renders an empty execution set instead of failing", 
   });
 });
 
-test("the operations report accepts the tenant-management scope without an application", async () => {
-  await withServer(async path => {
-    const body = await aggregateAnswer(path).json();
-    return Response.json({ ...body, source: { ...body.source, scope: "tenant-management", appId: null } });
+test("the operations report accepts only the delegated-participant source scope", async () => {
+  await withOperationsServer({
+    aggregate: async path => {
+      const body = await aggregateAnswer(path).json();
+      return Response.json({ ...body, source: { ...body.source, scope: "tenant-management", appId: null } });
+    },
   }, async base => {
-    const response = await get(base, "/api/operations/summary");
-    assert.equal(response.status, 200);
-    const body = await response.json();
-    assert.equal(body.total.source.scope, "tenant-management");
-    assert.equal(body.total.source.appId, null);
-    assert.ok(body.dimensions.every(item => item.source.scope === "tenant-management" && item.source.appId === null));
-  });
-});
-
-test("the operations report keeps a 403, an outage and a malformed aggregate answer apart", async () => {
-  await withServer(async () => new Response(JSON.stringify({ error: "forbidden" }), { status: 403 }), async base => {
-    const response = await get(base, "/api/operations/summary");
-    assert.equal(response.status, 403);
-    assert.deepEqual(await response.json(), { error: "forbidden" });
-  });
-  await withServer(async () => { throw new Error("down"); }, async base => {
     const response = await get(base, "/api/operations/summary");
     assert.equal(response.status, 503);
     assert.deepEqual(await response.json(), { error: "junctura_unavailable" });
   });
-  await withServer(async () => Response.json({ count: 1, groups: [] }), async base => {
+});
+
+test("the operations report keeps a 403, an outage and a malformed aggregate answer apart", async () => {
+  await withOperationsServer({ aggregate: async () => new Response(JSON.stringify({ error: "forbidden" }), { status: 403 }) }, async base => {
+    const response = await get(base, "/api/operations/summary");
+    assert.equal(response.status, 403);
+    assert.deepEqual(await response.json(), { error: "forbidden" });
+  });
+  await withOperationsServer({ aggregate: async () => { throw new Error("down"); } }, async base => {
+    const response = await get(base, "/api/operations/summary");
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { error: "junctura_unavailable" });
+  });
+  await withOperationsServer({ aggregate: async () => Response.json({ count: 1, groups: [] }) }, async base => {
     const response = await get(base, "/api/operations/summary");
     assert.equal(response.status, 503, "an aggregate without its source is unusable");
   });
+});
+
+test("the operations report refuses a rejected exchange and fails closed when the exchange is unusable", async () => {
+  for (const [exchange, status, code] of [
+    ["rejected", 403, "forbidden"],
+    ["unauthorized", 403, "forbidden"],
+    ["down", 503, "junctura_unavailable"],
+    ["malformed", 503, "junctura_unavailable"],
+  ]) {
+    await withOperationsServer({ exchange }, async (base, setup, coreCalls) => {
+      const response = await get(base, "/api/operations/summary");
+      assert.equal(response.status, status, exchange);
+      assert.deepEqual(await response.json(), { error: code }, exchange);
+      assert.equal(setup.delegatedCalls.length, 0, `${exchange}: no aggregate is read without a usable delegated bearer`);
+      assert.deepEqual(coreCalls, [], `${exchange}: no fallback to the login or backend bearer`);
+    });
+  }
 });
 
 test("the operations report refuses a mixed, incomplete or inconsistent aggregate", async () => {
@@ -201,18 +291,29 @@ test("the operations report refuses a mixed, incomplete or inconsistent aggregat
       return Response.json(body);
     },
   ];
-  for (const core of variants) {
-    await withServer(core, async base => {
+  for (const aggregate of variants) {
+    await withOperationsServer({ aggregate }, async base => {
       assert.equal((await get(base, "/api/operations/summary")).status, 503);
     });
   }
 });
 
 test("the operations report accepts only the portal's unit selector and nothing else", async () => {
-  await withServer(aggregateAnswer, async (base, calls) => {
+  await withOperationsServer({}, async (base, setup) => {
     assert.equal((await get(base, "/api/operations/summary?ownerAppId=other")).status, 400);
-    assert.equal(calls.length, 0, "nothing reaches DX-OS");
+    assert.equal(setup.requests.length, 0, "nothing reaches DX-OS");
+    assert.equal(setup.delegatedCalls.length, 0, "nothing reaches the aggregate transport");
     assert.equal((await get(base, "/api/operations/summary?unit=phong-dieu-hanh")).status, 200);
+    assert.equal(setup.requests.length, 1);
+  });
+});
+
+test("without the delegated case service the operations report fails closed instead of using the login bearer", async () => {
+  await withServer(aggregateAnswer, async (base, calls) => {
+    const response = await get(base, "/api/operations/summary");
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { error: "junctura_unavailable" });
+    assert.equal(calls.length, 0, "the login bearer is never used as a fallback");
   });
 });
 

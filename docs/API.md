@@ -21,12 +21,12 @@ Repo đang có hai lớp API `/api` cần phân biệt:
 | `GET`/`POST` `/api/ho-so/{executionId}/ghi-chu` | Ghi chú trên hồ sơ |
 | `GET`/`POST` `/api/ho-so/{executionId}/tep` | Tệp đính kèm trên hồ sơ |
 | `GET /api/tep/{fileId}` | Tải tệp đính kèm |
-| `GET /api/operations/summary` | Báo cáo điều hành: tổng số hồ sơ và số theo trạng thái, loại hồ sơ (nhãn gói ánh xạ từ `definitionKey`), đơn vị gửi, đơn vị nhận, ngày bắt đầu (UTC), đọc bằng `GET /v1/workflows/executions:aggregate` với bearer người dùng; mỗi con số kèm `source` và đường dẫn truy vấn tái lập được |
+| `GET /api/operations/summary` | Báo cáo điều hành: tổng số hồ sơ và số theo trạng thái, loại hồ sơ (nhãn gói ánh xạ từ `definitionKey`), đơn vị gửi, đơn vị nhận, ngày bắt đầu (UTC), đọc bằng `GET /v1/workflows/executions:aggregate` với bearer ủy quyền đổi qua `POST /v1/token-exchange` ở phạm vi `delegated-participant`; mỗi con số kèm `source` và đường dẫn truy vấn tái lập được |
 | `GET /api/audit/events` | Đối soát audit có phân trang: lọc `unit`, `action`, `actor`, `subjectId`, `from`, `to`, `limit`, `cursor`; gọi `GET /v1/audit-events` bằng bearer người dùng, 403 nếu thiếu `audit.read` |
 | `POST /api/audit/verify` | Xác minh chuỗi băm tenant: gọi `POST /v1/audit-events/verify` bằng bearer người dùng, trả `verified`, `entries`, `headHash`, `firstBreak` |
 | `GET /api/audit/export` | Tải NDJSON đã được cấp quyền từ `/v1/audit-events:export`, dòng đầu là đầu chuỗi băm; cùng bộ lọc với danh sách, không nhận `limit`/`cursor` |
 
-Bốn route điều hành/đối soát trên là route nội bộ của Cổng (không thuộc hợp đồng Tầng 3), luôn gọi DX-OS bằng **bearer của người gọi** — không dùng định danh app, không nhận tham số tenant/app từ trình duyệt. Trên route đối soát, `unit` là bộ lọc audit của DX-OS; người thuộc nhiều đơn vị chọn đơn vị cổng bằng `portalUnit`, và backend bỏ tham số này trước khi gọi DX-OS.
+Bốn route điều hành/đối soát trên là route nội bộ của Cổng (không thuộc hợp đồng Tầng 3), không đọc dữ liệu bằng định danh app và không nhận tham số tenant/app từ trình duyệt. Ba route đối soát gọi DX-OS bằng **bearer của người gọi**; route Điều hành đổi token người gọi qua `POST /v1/token-exchange` rồi đọc aggregate bằng bearer ủy quyền ngắn hạn — exchange bị từ chối là 403 và không có fallback sang bearer backend. Trên route đối soát, `unit` là bộ lọc audit của DX-OS; người thuộc nhiều đơn vị chọn đơn vị cổng bằng `portalUnit`, và backend bỏ tham số này trước khi gọi DX-OS.
 
 **Lớp 2 — API Tầng 3 dự thảo** (tài liệu này): tên tài nguyên tiếng Anh ổn định, định danh người dùng thật và quyền chuyển tiếp qua DX-OS, hợp đồng có kiểm tra tự động. App Tầng 3 chỉ gọi lớp 2; lớp 1 không là một phần của cam kết này và sẽ được gỡ bỏ dần khi các module tương ứng chạy trên API mới.
 
@@ -59,7 +59,7 @@ Workspace là tầng ứng dụng: nó không có kho riêng ngoài DX-OS. Trọ
 | Tìm kiếm | `GET /v1/search` của DX-OS cho trường tìm kiếm của `ws_notices`, `ws_unit_documents` và văn bản tệp sạch | Metadata hồ sơ lấy từ danh sách execution theo quyền tham gia; mỗi kết quả được kiểm lại quyền người nhận/đơn vị/chia sẻ trước khi trả |
 | Đồng thuận, nhật ký truy cập | `/v1/me/*` của DX-OS bằng bearer của chính người đang đăng nhập: đồng thuận thuộc chủ thể đã xác minh, nhật ký hợp nhất lần gọi năng lực và sự kiện ứng dụng người đó được xem | Không có bản sao hay cache ở Workspace. Báo cáo lượt lạ và phản hồi truy cập khẩn cấp là bản ghi riêng của lõi, không sửa chuỗi audit hay hậu kiểm của đơn vị |
 
-DX-OS giữ các bản ghi ghi chú, tệp và bảng tin theo phạm vi được cấp. Phần hoàn tất việc chỉ chấp nhận tạo `ws_case_notes` và `ws_case_files` gắn với chính việc. Route bảng tin giữ quyền đăng và ghim riêng. Báo cáo Điều hành đếm thẳng từ aggregate workflow execution (`GET /v1/workflows/executions:aggregate`) bằng bearer người dùng.
+DX-OS giữ các bản ghi ghi chú, tệp và bảng tin theo phạm vi được cấp. Phần hoàn tất việc chỉ chấp nhận tạo `ws_case_notes` và `ws_case_files` gắn với chính việc. Route bảng tin giữ quyền đăng và ghim riêng. Báo cáo Điều hành đếm thẳng từ aggregate workflow execution (`GET /v1/workflows/executions:aggregate`) bằng bearer ủy quyền đổi qua `POST /v1/token-exchange`, với `source.scope` là `delegated-participant`.
 
 Về hạn xử lý theo bước: `taskDueAt` trong hợp đồng pinned của DX-OS là **thời điểm tuyệt đối**, áp lại cho từng lần kích hoạt của bước; nó không thiết lập hạn **tương đối theo từng kích hoạt** (ví dụ `deadlineDays` của gói đếm từ khi mở hồ sơ) nếu chưa có ánh xạ runtime đã kiểm. Khi mở hồ sơ, DX-OS lưu hạn của execution từ `dueInDays` của bước đầu. Hạn riêng theo từng lần kích hoạt bước còn nằm ngoài hợp đồng.
 
