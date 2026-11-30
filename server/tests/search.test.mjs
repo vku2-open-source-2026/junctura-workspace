@@ -114,11 +114,11 @@ function fakeAppCore({ hits = [], notices = [], hiddenNotices = [], documents = 
     }
     throw Object.assign(new Error(`unexpected ${path}`), { status: 500 });
   };
-  return { state, junctura: { request }, fetcher: delegatedFetcher({ notices, hiddenNotices }) };
+  return { state, junctura: { request }, fetcher: delegatedFetcher({ notices, hiddenNotices, search: request }) };
 }
 
 /** The delegated user calls: identity and the per-notice read that must stay in the caller's Core scope. */
-function delegatedFetcher({ notices = [], hiddenNotices = [] } = {}) {
+function delegatedFetcher({ notices = [], hiddenNotices = [], search = null } = {}) {
   const hidden = new Set(hiddenNotices);
   return async (input, init = {}) => {
     const url = new URL(String(input));
@@ -126,6 +126,14 @@ function delegatedFetcher({ notices = [], hiddenNotices = [] } = {}) {
     if (url.pathname === "/v1/identity") {
       if (authorization !== "Bearer delegated-good") return Response.json({ error: "unauthorized" }, { status: 401 });
       return Response.json(identity());
+    }
+    if (url.pathname === "/v1/search" && search) {
+      if (authorization !== "Bearer delegated-good") return Response.json({ error: "unauthorized" }, { status: 401 });
+      try {
+        return await search(`${url.pathname}${url.search}`);
+      } catch (error) {
+        return Response.json({ error: "unavailable" }, { status: error.status ?? 503 });
+      }
     }
     const noticePath = new RegExp(`^/v2/data/${WS_NOTICES_COLLECTION}/([0-9a-f-]{36})$`, "u").exec(url.pathname);
     if (noticePath) {
