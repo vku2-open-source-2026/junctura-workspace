@@ -1,0 +1,10 @@
+1	DX-OS	PASS	healthcheck /health và /ready
+1	DX-OS	PASS	npm run test:integration (smoke có sẵn)
+2	Operator	PASS	DX-OS provision + app enrollment + portal env
+2	Workspace	PASS	Compose project jx-ws27-acc phục vụ education
+2	Giáo dục	PASS	kịch bản đầy đủ trên gói Giáo dục
+2	Workspace	PASS	Compose project jx-ws27-acc phục vụ health
+2	Y tế	PASS	kịch bản đầy đủ trên gói Y tế
+3	Workspace	PASS	down/up giữ DX-OS; dữ liệu hồ sơ, tệp, tài liệu, tin, audit còn nguyên
+4	Gói	PASS	nâng phiên bản gói Health; dữ liệu cũ vẫn đọc được
+5	Mức 3	SKIP	chưa chạy, cần registry/app — không bịa kết quả

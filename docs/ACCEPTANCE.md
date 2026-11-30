@@ -70,15 +70,15 @@ mật khẩu; tên đăng nhập và mã hồ sơ là dữ liệu tổng hợp c
 
 <!-- acceptance:results:start -->
 
-Lần chạy: `20261130T160059Z` — 2026-11-30T16:10:07.116Z
+Lần chạy: `20261130T181036Z` — 2026-11-30T18:18:56.098Z
 
 ### Môi trường
 
 ```text
-run_id=20261130T160059Z
-date_utc=2026-11-30T16:00:59Z
-workspace_commit=f7d774d108c98a99593ce2fc70a1b3048c7666aa
-dxos_commit=7b4a9e9f80aa80386362d17acf610db3ac000b24
+run_id=20261130T181036Z
+date_utc=2026-11-30T18:10:36Z
+workspace_commit=204e1d1d781b8abe3f6bb2773de8237b455b1b4d
+dxos_commit=4066bf3070cb5466090169756bc2288847aeab50
 node=v24.22.2
 docker=Docker version 29.9.3, build 5457199
 compose=5.7.0
@@ -96,11 +96,11 @@ compose_project=jx-ws27-acc
 | 1 | DX-OS | Đạt | npm run test:integration (smoke có sẵn) |
 | 2 | Operator | Đạt | DX-OS provision + app enrollment + portal env |
 | 2 | Workspace | Đạt | Compose project jx-ws27-acc phục vụ education |
-| 2 | Giáo dục | **Không đạt** | kịch bản gói Giáo dục có kiểm tra không đạt (xem evidence) |
+| 2 | Giáo dục | Đạt | kịch bản đầy đủ trên gói Giáo dục |
 | 2 | Workspace | Đạt | Compose project jx-ws27-acc phục vụ health |
-| 2 | Y tế | **Không đạt** | kịch bản gói Y tế có kiểm tra không đạt (xem evidence) |
-| 3 | Workspace | **Không đạt** | không đối chiếu được sau khi dựng lại container |
-| 4 | Gói | **Không đạt** | không đối chiếu được dữ liệu cũ sau khi nâng phiên bản gói |
+| 2 | Y tế | Đạt | kịch bản đầy đủ trên gói Y tế |
+| 3 | Workspace | Đạt | down/up giữ DX-OS; dữ liệu hồ sơ, tệp, tài liệu, tin, audit còn nguyên |
+| 4 | Gói | Đạt | nâng phiên bản gói Health; dữ liệu cũ vẫn đọc được |
 | 5 | Mức 3 | Chưa chạy | chưa chạy, cần registry/app — không bịa kết quả |
 
 ### Chi tiết kiểm tra
@@ -109,65 +109,90 @@ compose_project=jx-ws27-acc
 
 | Kiểm tra | Kết quả | Chi tiết | Thời gian |
 | --- | --- | --- | --- |
-| GET /api/pack công khai | Đạt | Gói Giáo dục 0.2.0 | 314 ms |
-| GET /api/me xác minh đơn vị/nhóm người gửi | Đạt | truong-tieu-hoc-a1/hoc-vu | 384 ms |
-| GET /api/cases/options theo gói | Đạt | Chuyển trường → 1 đơn vị nhận | 632 ms |
-| Điều hành: ghi nhận số nền trước khi mở hồ sơ | Đạt | 0 | 456 ms |
-| Mở hồ sơ liên đơn vị + phát lại cùng khóa | Đạt | caseId 8089b892-6efa-4ffb-847d-b13e7d82eb09 | 2169 ms |
-| Bên nhận thấy hồ sơ dưới token của mình | Đạt | chuyen-truong / running | 312 ms |
-| Việc hôm nay: bước đầu trong hộp việc bên nhận | Đạt | tiep-nhan-ho-so tại phong-giao-duc-huyen-a | 300 ms |
-| Hoàn tất bước tiep-nhan-ho-so (tiep-nhan) | Đạt | f8389f51-ecd7-11f1-bc39-2e6e071231e4 @ phong-giao-duc-huyen-a | 609 ms |
-| Hoàn tất bước xet-duyet (chap-nhan) | Đạt | fa5d05fe-ecd7-11f1-bc39-2e6e071231e4 @ phong-giao-duc-huyen-a | 1582 ms |
-| Hoàn tất bước thong-bao-ket-qua (hoan-tat) | Đạt | fae41059-ecd7-11f1-bc39-2e6e071231e4 @ truong-tieu-hoc-a1 | 1319 ms |
-| Hồ sơ hoàn tất và lịch sử đủ bước | Đạt | 3 bước | 881 ms |
-| Ghi chú hồ sơ + phát lại | Đạt | 8755dd1d-e03c-4c4c-8b04-188dddaad6cb | 1100 ms |
-| Tệp hồ sơ: tải lên, quét sạch, tải về | Đạt | d8c79f82-b803-4302-a095-7dcaa6977689 | 1347 ms |
-| Kho tài liệu đơn vị + chia sẻ chỉ đọc | Đạt | c69dac20-4a0d-43b8-89f9-d9df1102c8fe | 1363 ms |
-| Bảng tin: đọc tin đúng người nhận | Đạt | 1 tin | 440 ms |
-| Bảng tin: đơn vị khác không thấy tin | Đạt | 0 tin | 264 ms |
+| GET /api/pack công khai | Đạt | Gói Giáo dục 0.2.0 | 194 ms |
+| GET /api/me xác minh đơn vị/nhóm người gửi | Đạt | truong-tieu-hoc-a1/hoc-vu | 201 ms |
+| GET /api/cases/options theo gói | Đạt | Chuyển trường → 1 đơn vị nhận | 569 ms |
+| Điều hành: ghi nhận số nền trước khi mở hồ sơ | Đạt | 0 | 631 ms |
+| Mở hồ sơ liên đơn vị + phát lại cùng khóa | Đạt | caseId 3cdf5e2e-52c7-4dc9-ab9f-a8583690849f | 4901 ms |
+| Bên nhận thấy hồ sơ dưới token của mình | Đạt | chuyen-truong / running | 747 ms |
+| Việc hôm nay: bước đầu trong hộp việc bên nhận | Đạt | tiep-nhan-ho-so tại phong-giao-duc-huyen-a | 847 ms |
+| Hoàn tất bước tiep-nhan-ho-so (tiep-nhan) | Đạt | 0f93263b-ecea-11f1-a1ee-4e7cd6829bf9 @ phong-giao-duc-huyen-a | 2037 ms |
+| Hoàn tất bước xet-duyet (chap-nhan) | Đạt | 14723f18-ecea-11f1-a1ee-4e7cd6829bf9 @ phong-giao-duc-huyen-a | 2716 ms |
+| Hoàn tất bước thong-bao-ket-qua (hoan-tat) | Đạt | 15cb1863-ecea-11f1-a1ee-4e7cd6829bf9 @ truong-tieu-hoc-a1 | 3035 ms |
+| Hồ sơ hoàn tất và lịch sử đủ bước | Đạt | 3 bước | 4162 ms |
+| Ghi chú hồ sơ + phát lại | Đạt | fbcd671a-2b33-49bd-a4dd-4388cc03bf59 | 3985 ms |
+| Tệp hồ sơ: tải lên, quét sạch, tải về | Đạt | 6b6cb727-0606-4adb-8d95-5b44b1064915 | 4680 ms |
+| Kho tài liệu đơn vị + chia sẻ chỉ đọc | Đạt | 9ce6fc52-44fd-40ef-986e-3f7df7b9e200 | 8402 ms |
+| Bảng tin: đọc tin đúng người nhận | Đạt | 1 tin | 1353 ms |
+| Bảng tin: đơn vị khác không thấy tin | Đạt | 0 tin | 1469 ms |
 | Bảng tin: đăng/ghim qua API | Chưa chạy | chưa chạy — quyền đăng tin hiện ghim cứng đơn vị so-y-te và nhóm ban-tin (chính sách #9), không có đơn vị đó trong cả hai gói mẫu; đường đọc bảng tin vẫn được kiểm bằng một tin do chính người nhận ghi qua bearer ủy quyền trong cùng đơn vị. | 0 ms |
-| Tìm kiếm hợp nhất: hồ sơ, tin, tài liệu | **Không đạt** | search case: timed out (GET /api/search: HTTP 503 junctura_unavailable) | 90100 ms |
+| Tìm kiếm hợp nhất: hồ sơ, tin, tài liệu | Đạt | Hồ sơ nghiệm thu education 20261130T181036Z f44a279b / Nghiệm thu education 20261130T181036Z / tai-lieu-20261130T181036Z.pdf | 6510 ms |
+| Đối soát audit: trang sự kiện + xác minh chuỗi | Đạt | 20 sự kiện, đầu chuỗi sha256:20b30d6d94b16a868d73b8a9a2e54697ef32c3f78fe8d8a934ead4fb0a42eea4 | 720 ms |
+| Hồ sơ thứ hai: quyết định kèm lý do | Đạt | caseId 7d92cbb1-3ff9-4234-b9ba-6a468ae7cc5e | 3205 ms |
+| Điều hành: số tăng đúng và nhóm trạng thái khớp | Đạt | 2 hồ sơ (nền 0), undefined | 694 ms |
 
 #### Mức 2 — gói health 0.1.0
 
 | Kiểm tra | Kết quả | Chi tiết | Thời gian |
 | --- | --- | --- | --- |
-| GET /api/pack công khai | Đạt | Gói Y tế 0.1.0 | 180 ms |
-| GET /api/me xác minh đơn vị/nhóm người gửi | Đạt | phong-kham-xa-b/bac-si | 100 ms |
-| GET /api/cases/options theo gói | Đạt | Chuyển tuyến → 1 đơn vị nhận | 174 ms |
-| Điều hành: ghi nhận số nền trước khi mở hồ sơ | Đạt | 0 | 277 ms |
-| Mở hồ sơ liên đơn vị + phát lại cùng khóa | Đạt | caseId 591d8a01-45b8-4db3-a927-c8e53794ac65 | 1047 ms |
-| Bên nhận thấy hồ sơ dưới token của mình | Đạt | chuyen-tuyen / running | 255 ms |
-| Việc hôm nay: bước đầu trong hộp việc bên nhận | Đạt | tiep-nhan-benh-nhan tại benh-vien-huyen-a | 442 ms |
-| Hoàn tất bước tiep-nhan-benh-nhan (tiep-nhan) | Đạt | 3dd70a90-ecd8-11f1-bc39-2e6e071231e4 @ benh-vien-huyen-a | 572 ms |
-| Hoàn tất bước kham-va-chi-dinh (dieu-tri) | Đạt | 3f748dfb-ecd8-11f1-bc39-2e6e071231e4 @ benh-vien-huyen-a | 1330 ms |
-| Hoàn tất bước phan-hoi-ket-qua (gui-ket-qua) | Đạt | 40066dc4-ecd8-11f1-bc39-2e6e071231e4 @ phong-kham-xa-b | 1564 ms |
-| Hồ sơ hoàn tất và lịch sử đủ bước | Đạt | 3 bước | 1877 ms |
-| Ghi chú hồ sơ + phát lại | Đạt | 3f5856a2-efed-45be-87f1-f4b80ccb1344 | 726 ms |
-| Tệp hồ sơ: tải lên, quét sạch, tải về | Đạt | cef5c871-f787-4beb-87eb-3238aa7b51bd | 701 ms |
-| Kho tài liệu đơn vị + chia sẻ chỉ đọc | Đạt | 1a09833a-2371-4b3f-bcf1-6fac9fc4c8c0 | 1625 ms |
-| Bảng tin: đọc tin đúng người nhận | Đạt | 1 tin | 420 ms |
-| Bảng tin: đơn vị khác không thấy tin | Đạt | 0 tin | 485 ms |
+| GET /api/pack công khai | Đạt | Gói Y tế 0.1.0 | 394 ms |
+| GET /api/me xác minh đơn vị/nhóm người gửi | Đạt | phong-kham-xa-b/bac-si | 150 ms |
+| GET /api/cases/options theo gói | Đạt | Chuyển tuyến → 1 đơn vị nhận | 222 ms |
+| Điều hành: ghi nhận số nền trước khi mở hồ sơ | Đạt | 0 | 368 ms |
+| Mở hồ sơ liên đơn vị + phát lại cùng khóa | Đạt | caseId 37b66e77-73b4-4a3f-91e2-e19a01623c99 | 1014 ms |
+| Bên nhận thấy hồ sơ dưới token của mình | Đạt | chuyen-tuyen / running | 266 ms |
+| Việc hôm nay: bước đầu trong hộp việc bên nhận | Đạt | tiep-nhan-benh-nhan tại benh-vien-huyen-a | 321 ms |
+| Hoàn tất bước tiep-nhan-benh-nhan (tiep-nhan) | Đạt | 5b3f1841-ecea-11f1-a1ee-4e7cd6829bf9 @ benh-vien-huyen-a | 461 ms |
+| Hoàn tất bước kham-va-chi-dinh (dieu-tri) | Đạt | 5cc5b84c-ecea-11f1-a1ee-4e7cd6829bf9 @ benh-vien-huyen-a | 1386 ms |
+| Hoàn tất bước phan-hoi-ket-qua (gui-ket-qua) | Đạt | 5d51a4a5-ecea-11f1-a1ee-4e7cd6829bf9 @ phong-kham-xa-b | 1284 ms |
+| Hồ sơ hoàn tất và lịch sử đủ bước | Đạt | 3 bước | 883 ms |
+| Ghi chú hồ sơ + phát lại | Đạt | 7911f1ff-69b9-41df-857e-389b486a345d | 1182 ms |
+| Tệp hồ sơ: tải lên, quét sạch, tải về | Đạt | eac0b7d9-4369-4da7-8c4a-97f50c4c4892 | 1195 ms |
+| Kho tài liệu đơn vị + chia sẻ chỉ đọc | Đạt | 6abaaa27-9456-467e-8011-72559d89f264 | 2759 ms |
+| Bảng tin: đọc tin đúng người nhận | Đạt | 1 tin | 331 ms |
+| Bảng tin: đơn vị khác không thấy tin | Đạt | 0 tin | 183 ms |
 | Bảng tin: đăng/ghim qua API | Chưa chạy | chưa chạy — quyền đăng tin hiện ghim cứng đơn vị so-y-te và nhóm ban-tin (chính sách #9), không có đơn vị đó trong cả hai gói mẫu; đường đọc bảng tin vẫn được kiểm bằng một tin do chính người nhận ghi qua bearer ủy quyền trong cùng đơn vị. | 0 ms |
-| Tìm kiếm hợp nhất: hồ sơ, tin, tài liệu | **Không đạt** | search case: timed out (GET /api/search: HTTP 503 junctura_unavailable) | 90158 ms |
+| Tìm kiếm hợp nhất: hồ sơ, tin, tài liệu | Đạt | Hồ sơ nghiệm thu health 20261130T181036Z 23476690 / Nghiệm thu health 20261130T181036Z / tai-lieu-20261130T181036Z.pdf | 2287 ms |
+| Đối soát audit: trang sự kiện + xác minh chuỗi | Đạt | 20 sự kiện, đầu chuỗi sha256:bb1df778951e559932b6d351d79a20161fd267fc146cde065c849c946fd102e5 | 338 ms |
+| Hồ sơ thứ hai: quyết định kèm lý do | Đạt | caseId d9feb2e8-2062-44d6-8be8-a9ba4fd02001 | 5970 ms |
+| Điều hành: số tăng đúng và nhóm trạng thái khớp | Đạt | 2 hồ sơ (nền 0), undefined | 835 ms |
+
+#### Đối chiếu dữ liệu (bump) — gói health 0.1.1
+
+| Kiểm tra | Kết quả | Chi tiết | Thời gian |
+| --- | --- | --- | --- |
+| Phiên bản gói đang phục vụ | Đạt | health 0.1.1 | 223 ms |
+| Hồ sơ cũ còn đọc được ở cả hai bên | Đạt | 2 lượt đọc khớp | 749 ms |
+| Ghi chú và tệp cũ còn nguyên | Đạt | 1 ghi chú, 1 tệp | 551 ms |
+| Tài liệu đơn vị và chia sẻ còn nguyên | Đạt | tai-lieu-20261130T181036Z.pdf (available) | 206 ms |
+| Bảng tin và tìm kiếm còn khớp | Đạt | 1 tin, 1 kết quả | 429 ms |
+| Điều hành vẫn khớp số đã ghi | Đạt | 2 hồ sơ | 671 ms |
+| Chuỗi audit vẫn xác minh | Đạt | 430 sự kiện | 371 ms |
+
+#### Đối chiếu dữ liệu (recreate) — gói health 0.1.0
+
+| Kiểm tra | Kết quả | Chi tiết | Thời gian |
+| --- | --- | --- | --- |
+| Phiên bản gói đang phục vụ | Đạt | health 0.1.0 | 168 ms |
+| Hồ sơ cũ còn đọc được ở cả hai bên | Đạt | 2 lượt đọc khớp | 814 ms |
+| Ghi chú và tệp cũ còn nguyên | Đạt | 1 ghi chú, 1 tệp | 522 ms |
+| Tài liệu đơn vị và chia sẻ còn nguyên | Đạt | tai-lieu-20261130T181036Z.pdf (available) | 164 ms |
+| Bảng tin và tìm kiếm còn khớp | Đạt | 1 tin, 1 kết quả | 687 ms |
+| Điều hành vẫn khớp số đã ghi | Đạt | 2 hồ sơ | 1051 ms |
+| Chuỗi audit vẫn xác minh | Đạt | 382 sự kiện | 246 ms |
 
 ### Tổng hợp
 
-- Đạt: 32
-- Không đạt: 2
+- Đạt: 54
+- Không đạt: 0
 - Chưa chạy: 2
-- Bằng chứng thô (log đã lọc, không có token): `evidence/20261130T160059Z/`
+- Bằng chứng thô (log đã lọc, không có token): `evidence/20261130T181036Z/`
 
 ### Mức 3 — toàn bộ suite Y tế
 
 **Chưa chạy** — cần Capability Registry và các ứng dụng Tầng 3 của suite Health
 (Clinic, Hospital, MyHealth, Pharmacy, Insurance) dựng trên cùng stack. Phạm vi
 nghiệm thu này không dựng các ứng dụng đó, nên không ghi kết quả mức 3.
-
-### Kiểm tra không đạt
-
-- Tìm kiếm hợp nhất: hồ sơ, tin, tài liệu — search case: timed out (GET /api/search: HTTP 503 junctura_unavailable)
-- Tìm kiếm hợp nhất: hồ sơ, tin, tài liệu — search case: timed out (GET /api/search: HTTP 503 junctura_unavailable)
 
 <!-- acceptance:results:end -->
 

@@ -1,0 +1,33 @@
+{
+  "stateFile": "20261130T181036Z",
+  "pack": {
+    "id": "health",
+    "version": "0.1.0",
+    "contentHash": "7a10e93042688b023492c8acb90deb9cd59eb4242aa0eba29772426c669e7869",
+    "dir": "/home/nguyen/jx-ws-27/examples/packs/health",
+    "definitionId": "chuyentuyen:1:403fee65-ecea-11f1-a1ee-4e7cd6829bf9",
+    "workflowId": "chuyentuyen"
+  },
+  "runId": "20261130T181036Z",
+  "happy": {
+    "caseId": "37b66e77-73b4-4a3f-91e2-e19a01623c99",
+    "executionId": "5b3e7bf9-ecea-11f1-a1ee-4e7cd6829bf9",
+    "key": "23476690-a362-43bf-ac6e-249fb827be96",
+    "subject": "Hồ sơ nghiệm thu health 20261130T181036Z 23476690"
+  },
+  "reasoned": {
+    "caseId": "d9feb2e8-2062-44d6-8be8-a9ba4fd02001",
+    "executionId": "6383a44e-ecea-11f1-a1ee-4e7cd6829bf9",
+    "key": "20bad65b-0a58-4d9d-a140-b88241769e59",
+    "subject": "Hồ sơ quyết định kèm lý do health 20261130T181036Z"
+  },
+  "noteFile": {
+    "document": "6abaaa27-9456-467e-8011-72559d89f264",
+    "file": "eac0b7d9-4369-4da7-8c4a-97f50c4c4892"
+  },
+  "expected": {
+    "operationsTotal": 2,
+    "sender": "phong-kham-xa-b",
+    "receiver": "benh-vien-huyen-a"
+  }
+}

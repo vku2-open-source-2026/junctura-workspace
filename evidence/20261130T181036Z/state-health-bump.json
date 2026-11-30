@@ -1,0 +1,235 @@
+{
+  "runId": "20261130T181036Z",
+  "tenant": "production",
+  "baseUrl": "http://127.0.0.1:18080",
+  "issuer": "http://127.0.0.1:18080/identity/realms/junctura",
+  "portalOrigin": "http://127.0.0.1:5280",
+  "app": {
+    "appId": "55d23ef4-d836-48d2-a89c-c888aa511246",
+    "clientId": "app-wsacc-20261130t181036z",
+    "redirectUri": "http://127.0.0.1:9876/callback"
+  },
+  "pack": {
+    "id": "health",
+    "version": "0.1.1",
+    "contentHash": "44029b0ba1849216fd6edd05e5efed0c9f2edb1a58f77564f4466b0669ea6d81",
+    "dir": "/home/nguyen/jx-ws-27/evidence/20261130T181036Z/packs/health-0.1.1",
+    "definitionId": "chuyentuyen:1:403fee65-ecea-11f1-a1ee-4e7cd6829bf9",
+    "workflowId": "chuyentuyen"
+  },
+  "scenario": {
+    "workflow": {
+      "id": "chuyentuyen",
+      "name": "Chuyển tuyến",
+      "recordType": "chuyen-tuyen",
+      "openRole": "bac-si",
+      "steps": [
+        {
+          "id": "tiep-nhan-benh-nhan",
+          "role": "y-ta",
+          "unitTypes": [
+            "benh-vien"
+          ]
+        },
+        {
+          "id": "kham-va-chi-dinh",
+          "role": "bac-si",
+          "unitTypes": [
+            "benh-vien"
+          ]
+        },
+        {
+          "id": "phan-hoi-ket-qua",
+          "role": "bac-si",
+          "unitTypes": [
+            "phong-kham"
+          ]
+        }
+      ]
+    },
+    "sender": {
+      "unit": "phong-kham-xa-b",
+      "group": "bac-si",
+      "username": "phong-kham-xa-b/bac-si"
+    },
+    "receiver": {
+      "unit": "benh-vien-huyen-a",
+      "group": "y-ta",
+      "username": "benh-vien-huyen-a/y-ta"
+    },
+    "steps": [
+      {
+        "stepKey": "tiep-nhan-benh-nhan",
+        "username": "benh-vien-huyen-a/y-ta",
+        "unit": "benh-vien-huyen-a",
+        "group": "y-ta",
+        "decision": "tiep-nhan",
+        "form": {
+          "ma-chuyen-tuyen": "Nghiệm thu ma-chuyen-tuyen 20261130T181036Z"
+        }
+      },
+      {
+        "stepKey": "kham-va-chi-dinh",
+        "username": "benh-vien-huyen-a/bac-si",
+        "unit": "benh-vien-huyen-a",
+        "group": "bac-si",
+        "decision": "dieu-tri",
+        "form": {
+          "chan-doan": "Nghiệm thu chan-doan 20261130T181036Z",
+          "phuong-an": "Điều trị tại bệnh viện"
+        }
+      },
+      {
+        "stepKey": "phan-hoi-ket-qua",
+        "username": "phong-kham-xa-b/bac-si",
+        "unit": "phong-kham-xa-b",
+        "group": "bac-si",
+        "decision": "gui-ket-qua",
+        "form": {
+          "ket-luan": "Nghiệm thu ket-luan 20261130T181036Z",
+          "dieu-tri-tiep": "Nghiệm thu dieu-tri-tiep 20261130T181036Z"
+        }
+      }
+    ],
+    "open": {
+      "recordType": "chuyen-tuyen",
+      "receiverUnit": "benh-vien-huyen-a",
+      "subject": "Hồ sơ nghiệm thu health 20261130T181036Z",
+      "input": {
+        "ly-do-chuyen-tuyen": "Nghiệm thu ly-do-chuyen-tuyen 20261130T181036Z",
+        "muc-uu-tien": "Cấp cứu"
+      }
+    },
+    "reasoned": {
+      "stepKey": "kham-va-chi-dinh",
+      "username": "benh-vien-huyen-a/bac-si",
+      "decision": "chuyen-tiep",
+      "reason": "Lý do nghiệm thu kham-va-chi-dinh 20261130T181036Z",
+      "form": {
+        "chan-doan": "Nghiệm thu chan-doan 20261130T181036Z",
+        "phuong-an": "Điều trị tại bệnh viện"
+      }
+    },
+    "publisher": null,
+    "users": [
+      {
+        "key": "phong-kham-xa-b/bac-si",
+        "kind": "editor",
+        "unit": "phong-kham-xa-b",
+        "group": "bac-si",
+        "role": "sender",
+        "username": "wsacc-health-20261130T181036Z-1",
+        "roles": [
+          "sender"
+        ]
+      },
+      {
+        "key": "benh-vien-huyen-a/y-ta",
+        "kind": "editor",
+        "unit": "benh-vien-huyen-a",
+        "group": "y-ta",
+        "role": "step:tiep-nhan-benh-nhan",
+        "username": "wsacc-health-20261130T181036Z-2",
+        "roles": [
+          "step:tiep-nhan-benh-nhan"
+        ]
+      },
+      {
+        "key": "benh-vien-huyen-a/bac-si",
+        "kind": "editor",
+        "unit": "benh-vien-huyen-a",
+        "group": "bac-si",
+        "role": "step:kham-va-chi-dinh",
+        "username": "wsacc-health-20261130T181036Z-3",
+        "roles": [
+          "step:kham-va-chi-dinh"
+        ]
+      }
+    ]
+  },
+  "seededNoticeId": "1c91fa6b-0b0f-4764-8751-f6fd255c7bae",
+  "users": {
+    "phong-kham-xa-b/bac-si": {
+      "username": "wsacc-health-20261130T181036Z-1",
+      "subject": "a7043b19-4b17-4c65-bf40-f4e8e31f52ca",
+      "unit": "phong-kham-xa-b",
+      "group": "bac-si",
+      "roles": [
+        "sender"
+      ]
+    },
+    "benh-vien-huyen-a/y-ta": {
+      "username": "wsacc-health-20261130T181036Z-2",
+      "subject": "1d04664d-6ca9-4476-820d-0d6eea539a8d",
+      "unit": "benh-vien-huyen-a",
+      "group": "y-ta",
+      "roles": [
+        "step:tiep-nhan-benh-nhan"
+      ]
+    },
+    "benh-vien-huyen-a/bac-si": {
+      "username": "wsacc-health-20261130T181036Z-3",
+      "subject": "32b67514-caa0-47db-9312-be3e4a6d1453",
+      "unit": "benh-vien-huyen-a",
+      "group": "bac-si",
+      "roles": [
+        "step:kham-va-chi-dinh"
+      ]
+    }
+  },
+  "steps": [
+    {
+      "stepKey": "tiep-nhan-benh-nhan",
+      "username": "benh-vien-huyen-a/y-ta",
+      "unit": "benh-vien-huyen-a",
+      "group": "y-ta",
+      "decision": "tiep-nhan",
+      "form": {
+        "ma-chuyen-tuyen": "Nghiệm thu ma-chuyen-tuyen 20261130T181036Z"
+      },
+      "usernameOf": "benh-vien-huyen-a/y-ta",
+      "subject": "1d04664d-6ca9-4476-820d-0d6eea539a8d"
+    },
+    {
+      "stepKey": "kham-va-chi-dinh",
+      "username": "benh-vien-huyen-a/bac-si",
+      "unit": "benh-vien-huyen-a",
+      "group": "bac-si",
+      "decision": "dieu-tri",
+      "form": {
+        "chan-doan": "Nghiệm thu chan-doan 20261130T181036Z",
+        "phuong-an": "Điều trị tại bệnh viện"
+      },
+      "usernameOf": "benh-vien-huyen-a/bac-si",
+      "subject": "32b67514-caa0-47db-9312-be3e4a6d1453"
+    },
+    {
+      "stepKey": "phan-hoi-ket-qua",
+      "username": "phong-kham-xa-b/bac-si",
+      "unit": "phong-kham-xa-b",
+      "group": "bac-si",
+      "decision": "gui-ket-qua",
+      "form": {
+        "ket-luan": "Nghiệm thu ket-luan 20261130T181036Z",
+        "dieu-tri-tiep": "Nghiệm thu dieu-tri-tiep 20261130T181036Z"
+      },
+      "usernameOf": "phong-kham-xa-b/bac-si",
+      "subject": "a7043b19-4b17-4c65-bf40-f4e8e31f52ca"
+    }
+  ],
+  "reasoned": {
+    "stepKey": "kham-va-chi-dinh",
+    "username": "benh-vien-huyen-a/bac-si",
+    "decision": "chuyen-tiep",
+    "reason": "Lý do nghiệm thu kham-va-chi-dinh 20261130T181036Z",
+    "form": {
+      "chan-doan": "Nghiệm thu chan-doan 20261130T181036Z",
+      "phuong-an": "Điều trị tại bệnh viện"
+    },
+    "subject": "32b67514-caa0-47db-9312-be3e4a6d1453"
+  },
+  "publisher": null,
+  "generatedAt": "2026-11-30T18:17:34.674Z",
+  "previousVersion": "0.1.0",
+  "bumpedAt": "2026-11-30T18:18:30.614Z"
+}
