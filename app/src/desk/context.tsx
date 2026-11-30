@@ -22,6 +22,8 @@ export interface DeskStaff {
 export interface DeskApi {
   getJson<T>(path: string): Promise<T>;
   postJson<T>(path: string, body?: unknown, opts?: { idempotencyKey?: string }): Promise<T | null>;
+  /** PATCH a JSON body (a metadata edit). */
+  patchJson<T>(path: string, body: unknown): Promise<T>;
   /** GET a binary resource (e.g. an attachment of a case) as a Blob. */
   getBlob(path: string): Promise<Blob>;
   /** POST raw bytes with explicit headers (e.g. Content-Type and X-File-Name for uploads). */

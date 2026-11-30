@@ -5,6 +5,7 @@
 
 ## Unreleased
 
+- Add the unit document library in `ws_unit_documents` with scan-gated `/v2/objects` uploads, label filtering and edits, optional case links, owner-unit scope and one explicit read-only share to another installed unit, plus the H-space document page.
 - Add case notes in `ws_case_notes` and scan-gated attachment uploads to `ws_case_files` with a `recordRef` object link, an app-owned timeline shared by both participant units, retry-safe metadata/object writes and a merged permission-scoped case timeline.
 - Add the live task inbox with group claims, overdue flags and pack-driven completion alongside today’s notices.
 - Add the operations report (DX-OS `ws_cases` aggregates by status, record type, sender unit, receiver unit and UTC day, with the replayable source shown and a UTF-8 BOM CSV built from the same rows) and the audit inspection page (unit/action/subject/time filters, chain verification and an authorized NDJSON export carrying the chain head) to space D, backed by minimal portal routes that call DX-OS with the caller's own bearer.

@@ -226,6 +226,36 @@ export interface CaseAttachmentPage {
   nextCursor: string | null;
 }
 
+/** One linked record of a unit document: the exact case and its execution. */
+export interface DocumentRecordLink {
+  caseId: string;
+  executionId: string;
+}
+
+/** The malware scan state of a unit document; only available documents are listed. */
+export type DocumentState = "pending" | "available" | "rejected";
+
+/** One unit document metadata record; bytes download separately. */
+export interface UnitDocument {
+  id: string;
+  name: string;
+  mediaType: string;
+  size: number;
+  labels: readonly string[];
+  ownerUnit: string;
+  shared: boolean;
+  sharedWith: string | null;
+  record: DocumentRecordLink | null;
+  uploadedBy: NoticeAuthor;
+  uploadedAt: string;
+  state: DocumentState;
+}
+
+export interface UnitDocumentPage {
+  items: readonly UnitDocument[];
+  nextCursor: string | null;
+}
+
 export interface CaseOptionsWorkflow {
   id: string;
   name: string;
