@@ -37,10 +37,24 @@ const FILE_NAME_CONTROL = /[\u0000-\u001f\u007f]/u;
 const DELEGATED_TIMEOUT = 10_000;
 const DEFAULT_PAGE_LIMIT = 50;
 const MAX_PAGE_LIMIT = 100;
+const SEARCH_QUERY = { min: 1, max: 256 };
+// A search scans at most this many participant-scoped execution pages in one
+// request; when the cap is reached the cursor continues from the last page.
+const MAX_SEARCH_PAGES = 20;
 // The authorized execution records read for the summary metadata, per page,
 // in flight at once — a bounded concurrent read, never one request per item
 // in flight.
 const METADATA_CONCURRENCY = 8;
+
+/** Case- and diacritic-insensitive text used by the case search. */
+const foldSearch = value => value
+  .normalize("NFD")
+  .replace(/\p{Diacritic}/gu, "")
+  .replace(/đ/gu, "d")
+  .replace(/Đ/gu, "D")
+  .toLocaleLowerCase("vi");
+const searchSignature = value => createHash("sha256").update(JSON.stringify(value)).digest("base64url");
+const encodeCursor = value => Buffer.from(JSON.stringify(value)).toString("base64url");
 
 /** Service failure with the HTTP status and Workspace error code to answer with. */
 export class CaseServiceError extends Error {
@@ -347,6 +361,9 @@ const workflowOfKey = (pack, key) => pack?.manifest?.workflows?.find(workflow =>
 
 const recordTypeNameOf = (pack, recordTypeId) =>
   pack?.manifest?.recordTypes?.find(recordType => recordType.id === recordTypeId)?.name ?? null;
+
+const unitNameOf = (pack, unitId) =>
+  pack?.units?.units?.find(unit => unit?.id === unitId)?.name ?? unitId;
 
 /** The role groups verified for exactly the selected unit (`/{unit}/{group}` paths). */
 const openGroupPath = (workflow, unit) => `/${unit}/${workflow.open.role}`;
@@ -934,6 +951,97 @@ export function createCaseService({ junctura, juncturaUrl, expectedTenant, pack,
         }),
         nextCursor: body.nextCursor,
       };
+    },
+
+    /**
+     * Full-text search of the cases the caller participates in. DX-OS does not
+     * index workflow executions, so the Workspace scans the participant-scoped
+     * execution list under the caller's delegated bearer, joins the same
+     * subject/urgency metadata the case list uses, and matches the query case-
+     * and diacritic-insensitively. Nothing outside that participant-scoped
+     * list is ever read, and the cursor is bound to the query, the unit and
+     * the caller subject.
+     */
+    async search(caller, { query, limit, cursor = null }) {
+      if (!within(query, SEARCH_QUERY) || !query.isWellFormed()) throw invalidInput();
+      if (typeof limit !== "number" || !Number.isInteger(limit) || limit < 1 || limit > MAX_PAGE_LIMIT) throw invalidInput();
+      const unit = caller?.staff?.facility;
+      if (!matches(UNIT, unit)) throw invalidInput();
+      const signature = searchSignature({ v: 1, q: query, unit, subject: caller?.subject ?? null });
+      let state = { f: signature, c: null };
+      if (cursor !== null) {
+        if (!matches(CURSOR, cursor)) throw invalidInput();
+        let decoded;
+        try {
+          decoded = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"));
+        } catch {
+          throw invalidInput();
+        }
+        if (decoded === null || typeof decoded !== "object" || Array.isArray(decoded)
+          || decoded.f !== signature
+          || !(decoded.c === null || (typeof decoded.c === "string" && matches(CURSOR, decoded.c)))) {
+          throw invalidInput();
+        }
+        state = decoded;
+      }
+      const needle = foldSearch(query);
+      const { bearer } = await authorize(caller);
+      const items = [];
+      let pageCursor = state.c;
+      let pages = 0;
+      while (items.length < limit && pages < MAX_SEARCH_PAGES) {
+        const remaining = limit - items.length;
+        const params = new URLSearchParams({ limit: String(remaining) });
+        if (pageCursor) params.set("cursor", pageCursor);
+        const { status, body } = await call(bearer, `/v1/workflows/executions?${params}`);
+        mapUpstreamStatus(status, body?.error, "searching the cases");
+        if (!Array.isArray(body?.items) || body.items.length > remaining || !validCursor(body.nextCursor)) {
+          throw unavailable("the delegated case search is not a usable page");
+        }
+        const summaries = body.items
+          .map(item => {
+            const summary = summaryOf(pack, item, now().getTime());
+            return summary === null ? null : { item, summary };
+          })
+          .filter(Boolean);
+        const metadata = await metadataOfPage(bearer, summaries);
+        for (let index = 0; index < summaries.length; index++) {
+          const fields = metadata[index];
+          if (!fields) continue;
+          const { item, summary } = summaries[index];
+          const text = [
+            fields.subject,
+            fields.urgency,
+            summary.caseId,
+            summary.executionId,
+            summary.recordType,
+            recordTypeNameOf(pack, summary.recordType),
+            item.definition?.key,
+            item.definition?.name,
+            summary.senderUnit,
+            unitNameOf(pack, summary.senderUnit),
+            summary.receiverUnit,
+            unitNameOf(pack, summary.receiverUnit),
+            fields.openedBy?.displayName,
+          ].filter(value => typeof value === "string" && value.length > 0).join("\n");
+          if (!foldSearch(text).includes(needle)) continue;
+          items.push({
+            ...summary,
+            subject: fields.subject,
+            ...(fields.urgency !== undefined ? { urgency: fields.urgency } : {}),
+          });
+          if (items.length >= limit) break;
+        }
+        const next = body.nextCursor;
+        if (items.length >= limit) {
+          pageCursor = next;
+          break;
+        }
+        pages += 1;
+        if (!next) { pageCursor = null; break; }
+        pageCursor = next;
+      }
+      return { items, nextCursor: pageCursor ? encodeCursor({ f: signature, c: pageCursor }) : null };
     },
 
     /** One case by its exact caseId: the scoped list resolves the execution, the authorized record carries the metadata. */

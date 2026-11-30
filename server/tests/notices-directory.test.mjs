@@ -362,6 +362,21 @@ test("replaying a create key returns the stored record and detects a changed req
   });
 });
 
+test("GET /api/notices/{id} returns a readable notice and hides another audience", async () => {
+  const visible = record({ data: noticeData({ title: "Tin đọc được" }) });
+  const hidden = record({ data: noticeData({ title: "Tin nhóm khác", audienceKind: "group", audienceUnit: "truong", audienceGroup: "van-thu" }) });
+  const core = createCore({ notices: [visible, hidden], ignoreAudienceFilter: true });
+  await withHandler(core, async request => {
+    const response = await get(request, `/api/notices/${visible.id}`);
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).title, "Tin đọc được");
+    const refused = await get(request, `/api/notices/${hidden.id}`);
+    assert.equal(refused.status, 404);
+    assert.equal((await refused.json()).error, "not_found");
+    assert.equal((await get(request, "/api/notices/not-a-uuid")).status, 400);
+  });
+});
+
 test("POST /api/notices/{id}/pin sets the flag under the record ETag", async () => {
   const seeded = record({ data: noticeData({ title: "Tin cần ghim" }) });
   const core = createCore({ notices: [seeded] });

@@ -1,11 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Junctura Contributors
 // SPDX-License-Identifier: Apache-2.0
 
-import type { ReactNode } from "react";
-import { AppShell, type NavGroup } from "@junctura/ui";
+import { useMemo, type ReactNode } from "react";
+import { AppShell, type NavGroup, type SearchResult } from "@junctura/ui";
 import {
-  ArrowLeftRight, BookUser, ClipboardList, Database, FilePlus2, FolderOpen, LayoutDashboard, Megaphone, Network, ShieldCheck, Sun,
+  ArrowLeftRight, BookUser, ClipboardList, Database, FilePlus2, FolderOpen, LayoutDashboard, Megaphone, Network, Search, ShieldCheck, Sun,
 } from "lucide-react";
+import type { SearchPage as SearchApiPage } from "./data";
+import { searchTargetPath } from "./data";
 import { labelOf, usePack } from "../pack/data";
 import { DESK_ROUTES } from "./routes";
 import { deskStrings as s } from "./strings";
@@ -16,6 +18,7 @@ const ICONS: Record<string, ReactNode> = {
   "/lam-viec/bang-tin": <Megaphone className="size-4" />,
   "/lam-viec/danh-ba": <BookUser className="size-4" />,
   "/lam-viec/tai-lieu": <FolderOpen className="size-4" />,
+  "/lam-viec/tim-kiem": <Search className="size-4" />,
   "/ho-so": <ClipboardList className="size-4" />,
   "/ho-so/mo": <FilePlus2 className="size-4" />,
   "/dieu-hanh": <LayoutDashboard className="size-4" />,
@@ -43,10 +46,29 @@ function menuItemFor(current: string | undefined): string {
  * account menu with text size and theme, bottom bar on phones), then the page title and content.
  */
 export function DeskPage({ title, lead, current, children }: { title: string; lead?: string; current?: string; children: ReactNode }) {
-  const { staff, signOut } = useDesk();
+  const { api, staff, signOut } = useDesk();
   const pack = usePack();
-  const item = menuItemFor(current);
+  const item = menuItemFor(current && current.split("?")[0]);
   const extra = current && current !== item ? [title] : undefined;
+  const search = useMemo(() => ({
+    placeholder: s.search.placeholder,
+    hint: s.search.hint,
+    onSearch: async (query: string) => {
+      const page = await api.getJson<SearchApiPage>(`/api/search?${new URLSearchParams({ q: query, limit: "6" })}`);
+      return page.items.map(hit => ({
+        id: `${hit.type}:${hit.id}:${searchTargetPath(hit.target)}`,
+        title: hit.title,
+        subtitle: hit.subtitle,
+        badge: <span className="text-xs text-muted">{s.search.types[hit.type]}</span>,
+      }));
+    },
+    onSelect: (result: SearchResult) => {
+      const first = result.id.indexOf(":");
+      const last = result.id.lastIndexOf(":");
+      if (first < 0 || last <= first) return;
+      window.location.hash = `#${result.id.slice(last + 1)}`;
+    },
+  }), [api]);
   return (
     <AppShell
       product={s.product}
@@ -56,6 +78,7 @@ export function DeskPage({ title, lead, current, children }: { title: string; le
       user={{ name: staff.displayName, unit: labelOf(pack)(staff.facility) }}
       onSignOut={signOut}
       breadcrumbs={extra}
+      search={search}
     >
       <div className="py-4 sm:py-6">
         <h1 className="max-w-3xl text-2xl font-bold tracking-tight sm:text-3xl">{title}</h1>

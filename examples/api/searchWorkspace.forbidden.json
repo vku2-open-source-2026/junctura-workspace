@@ -1,0 +1,17 @@
+{
+  "operationId": "searchWorkspace",
+  "scenario": "forbidden",
+  "description": "Phiên đã chọn một đơn vị mà danh tính ủy quyền không xác nhận, nên yêu cầu tìm kiếm bị từ chối trước khi đọc bất kỳ bản ghi nào.",
+  "request": {
+    "headers": {},
+    "query": { "q": "chuyển trường", "type": "all", "limit": "20" },
+    "body": null
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "error": "forbidden",
+      "requestId": "4d5e6f70-1111-4222-8333-444455556666"
+    }
+  }
+}

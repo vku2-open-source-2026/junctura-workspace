@@ -226,6 +226,32 @@ export interface CaseAttachmentPage {
   nextCursor: string | null;
 }
 
+/** The source record a unified search result points at. */
+export type SearchTarget =
+  | { readonly kind: "case"; readonly caseId: string; readonly executionId: string }
+  | { readonly kind: "notice"; readonly noticeId: string }
+  | { readonly kind: "document"; readonly documentId: string };
+
+/** One unified search result over cases, notices and unit documents. */
+export interface SearchItem {
+  type: "case" | "notice" | "document";
+  id: string;
+  title: string;
+  subtitle?: string;
+  target: SearchTarget;
+}
+
+export interface SearchPage {
+  items: readonly SearchItem[];
+  nextCursor: string | null;
+}
+
+/** The hash route of a search hit, pointing at its source record. */
+export const searchTargetPath = (target: SearchTarget): string =>
+  target.kind === "case" ? `/ho-so/${target.caseId}`
+    : target.kind === "notice" ? `/lam-viec/bang-tin/${target.noticeId}`
+      : `/lam-viec/tai-lieu/${target.documentId}`;
+
 /** One linked record of a unit document: the exact case and its execution. */
 export interface DocumentRecordLink {
   caseId: string;

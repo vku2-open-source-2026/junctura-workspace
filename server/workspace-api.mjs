@@ -35,7 +35,7 @@ export const WS_NOTICES_SCHEMA = Object.freeze({
   }),
   indexed: ["audienceKey", "pinned"],
   uniqueKey: null,
-  searchable: [],
+  searchable: ["title", "body"],
   sensitive: [],
 });
 
@@ -109,7 +109,7 @@ const audienceOf = key => {
 };
 
 /** One notice of a record, or null when the record is not a readable notice. */
-const noticeOf = record => {
+export const noticeOf = record => {
   const data = record?.data;
   if (typeof record?.id !== "string" || !UUID.test(record.id) || !data) return null;
   const author = data.author;
@@ -130,7 +130,7 @@ const noticeOf = record => {
 };
 
 /** The recipient targets visible to the caller: all, its unit and its unit's own groups. */
-const audienceKeysFor = ({ facility, groups }) => {
+export const audienceKeysFor = ({ facility, groups }) => {
   const keys = new Set(["all", `unit/${facility}`]);
   for (const path of groups) {
     const key = `group${path}`;
@@ -339,6 +339,18 @@ export function createWorkspace({ junctura, baseUrl, fetcher = globalThis.fetch,
         if (page.nextCursor) return { items, nextCursor: encodeCursor({ a: signature, p: pinned, c: page.nextCursor }) };
       }
       return { items, nextCursor: null };
+    },
+
+    /** One notice addressed to the caller, or 404 when it is outside the verified audience. */
+    async getNotice({ token, staff, subject, noticeId }) {
+      if (!UUID.test(noticeId)) throw invalid();
+      const { bearer, keys } = await noticeBearer(token, staff, subject);
+      await ensureSchema();
+      const response = await call(bearer, `/v2/data/${WS_NOTICES_COLLECTION}/${noticeId}`);
+      const notice = noticeOf(await jsonOf(response));
+      if (!notice || notice.id !== noticeId) throw unavailable();
+      if (!keys.includes(audienceKeyOf(notice.audience))) throw new WorkspaceError(404, "not_found");
+      return notice;
     },
 
     /** Publish one notice as the caller's verified unit; returns the stored notice. */

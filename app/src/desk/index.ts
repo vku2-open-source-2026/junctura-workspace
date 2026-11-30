@@ -16,6 +16,7 @@ export { TodayPage } from "./today";
 export { NoticesPage } from "./notices";
 export { DirectoryPage } from "./directory";
 export { DocumentsPage } from "./documents";
+export { SearchPage } from "./search";
 export { ExecutionsPage } from "./executions";
 export { OpenCasePage } from "./open";
 export { CaseDetailPage } from "./detail";
