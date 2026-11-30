@@ -13,6 +13,7 @@
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
 import { createJuncturaClient } from "@junctura/server-client";
+import { createAccessReviewService } from "./access-review.mjs";
 import { createApp } from "./app.mjs";
 import { createCaseService } from "./cases.mjs";
 import { createUserCore } from "./core-user.mjs";
@@ -161,6 +162,11 @@ const workspace = createWorkspace({ junctura, baseUrl: juncturaUrl });
 // application credential or subject selector is involved.
 const personal = createPersonalService({ core });
 
+// The managing unit's exceptional-access post-audit queue and decisions come
+// from DX-OS `/v1/exceptional-accesses` with the reviewer's own bearer; the
+// core keeps the reviewer-group check and the audit-chain seal.
+const accessReview = createAccessReviewService({ core });
+
 // The unit document library verifies the caller's delegated identity and then
 // keeps app-owned metadata and object bytes under the enrolled backend so a
 // document can be shared read-only with one installed unit.
@@ -186,7 +192,7 @@ const search = createSearchService({ junctura, juncturaUrl, expectedTenant, case
 const taskCore = createTaskCore(core);
 const taskReferences = createTaskReferences(backendClientSecret);
 const server = createServer(createApp({
-  verifyToken: verifier, junctura, fetchExecution, staffFor, packProjection, redeemToken, core, workspace, documents, search, personal, sameClient, cases: caseService, taskCore, taskReferences,
+  verifyToken: verifier, junctura, fetchExecution, staffFor, packProjection, redeemToken, core, workspace, documents, search, personal, accessReview, sameClient, cases: caseService, taskCore, taskReferences,
 }));
 server.listen(port, host, () => {
   console.log(`Junctura Workspace portal API listening on http://${host}:${server.address().port}`);

@@ -1,0 +1,19 @@
+{
+  "operationId": "reviewExceptionalAccess",
+  "scenario": "forbidden",
+  "description": "Người ngoài đơn vị quản lý không có nhóm vai trò đã xác minh của đơn vị đã chọn nên bị từ chối trước khi lõi nhận lệnh.",
+  "request": {
+    "headers": {},
+    "query": { "unit": "don-vi-khac" },
+    "body": {
+      "decision": "valid",
+      "reason": "Đã kiểm tra."
+    }
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "error": "forbidden"
+    }
+  }
+}

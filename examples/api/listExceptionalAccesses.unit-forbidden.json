@@ -1,0 +1,16 @@
+{
+  "operationId": "listExceptionalAccesses",
+  "scenario": "forbidden",
+  "description": "Người ngoài đơn vị quản lý bị từ chối trước khi đọc hàng đợi: đơn vị đã chọn không có nhóm vai trò đã xác minh nào, hoặc lõi không xác nhận nhóm hậu kiểm của đơn vị đó.",
+  "request": {
+    "headers": {},
+    "query": { "unit": "don-vi-khac" },
+    "body": null
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "error": "forbidden"
+    }
+  }
+}

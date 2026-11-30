@@ -191,7 +191,7 @@ describe("space D routing", () => {
 
   it("exports one route with hash per sub-page", () => {
     expect(DATA_ROUTES.map(route => route.hash)).toEqual([
-      "#/dieu-hanh", "#/dieu-hanh/doi-soat", "#/dieu-hanh/trao-doi", "#/dieu-hanh/du-lieu", "#/dieu-hanh/chia-se",
+      "#/dieu-hanh", "#/dieu-hanh/doi-soat", "#/dieu-hanh/hau-kiem", "#/dieu-hanh/trao-doi", "#/dieu-hanh/du-lieu", "#/dieu-hanh/chia-se",
     ]);
   });
 

@@ -178,6 +178,65 @@ export const eventFamilyCounts = (items: readonly AuditEventItem[]): readonly { 
     .sort((a, b) => b.count - a.count || a.family.localeCompare(b.family));
 };
 
+// ---------------------------------------------------------------- exceptional access review
+
+/** The state of one exceptional-access review task. */
+export type ExceptionalAccessState = "pending" | "valid" | "invalid";
+
+/** One break-glass access the managing unit must review. */
+export interface ExceptionalAccessReview {
+  taskId: string;
+  executionId: string;
+  state: ExceptionalAccessState;
+  actor: string;
+  capabilityId: string;
+  subjectId: string;
+  accessedAt: string;
+  justification: string;
+  reviewedAt: string | null;
+  reason: string | null;
+  /** The verified reviewer of a conclusion saved in this session. */
+  reviewer?: ExceptionalAccessReviewer;
+}
+
+/** The review queue of the caller's verified managing unit, newest access first. */
+export interface ExceptionalAccessReviewPage {
+  unit: string;
+  items: readonly ExceptionalAccessReview[];
+}
+
+/** The verified reviewer of a saved conclusion. */
+export interface ExceptionalAccessReviewer {
+  subject: string;
+  displayName: string;
+  unit: string;
+}
+
+/** The conclusion the core stored, returned with its verified reviewer. */
+export interface ExceptionalAccessReviewResult {
+  taskId: string;
+  executionId: string;
+  state: "valid" | "invalid";
+  reviewedAt: string;
+  reason: string;
+  reviewer: ExceptionalAccessReviewer;
+}
+
+/** The review queue path of the caller's selected verified unit. */
+export const accessReviewPath = (): string => "/api/exceptional-accesses";
+
+/** The conclusion path of one exceptional access. */
+export const accessReviewDecisionPath = (executionId: string): string =>
+  `/api/exceptional-accesses/${encodeURIComponent(executionId)}/review`;
+
+/** Replaces one saved review task with the conclusion the core returned. */
+export const withSavedConclusion = (
+  items: readonly ExceptionalAccessReview[],
+  result: ExceptionalAccessReviewResult,
+): readonly ExceptionalAccessReview[] => items.map(item => item.executionId === result.executionId
+  ? { ...item, state: result.state, reviewedAt: result.reviewedAt, reason: result.reason, reviewer: result.reviewer }
+  : item);
+
 /** The emergency-access events the coordinating unit must review. */
 export const emergencyEvents = (items: readonly AuditEventItem[]): readonly AuditEventItem[] =>
   items.filter(item => item.event === "execution.emergency_access");
