@@ -3,7 +3,7 @@
 
 # API Workspace cho ứng dụng Tầng 3 (bản dự thảo)
 
-API Workspace phục vụ ứng dụng **Tầng 3** xử lý hồ sơ liên đơn vị, việc, tệp biểu mẫu, bảng tin và danh bạ. [Hợp đồng OpenAPI 3.1.1](contracts/workspace-api.openapi.json) mô tả 15 thao tác. Các route hồ sơ chạy ở chế độ same-client. Bảng tin, danh bạ và hộp việc đã có triển khai trong backend. [Kế hoạch](PLAN.md)
+API Workspace phục vụ ứng dụng **Tầng 3** xử lý hồ sơ liên đơn vị, việc, tệp biểu mẫu, bảng tin và danh bạ. [Hợp đồng OpenAPI 3.1.1](contracts/workspace-api.openapi.json) mô tả 18 thao tác. Các route hồ sơ chạy ở chế độ same-client. Bảng tin, danh bạ và hộp việc đã có triển khai trong backend. [Kế hoạch](PLAN.md)
 
 Hợp đồng nền được đối chiếu với bản chép pinned của Junctura DX-OS tại `.junctura/dxos-reference/` — **commit `3e0ce519530057f47112f1a6b4f544202deb8bd9`**, tệp `docs/contracts/foundation-api.openapi.json` và SDK `@junctura/server-client` `0.3.0-rc.1` (`sdk/node/`). Luồng hồ sơ ủy quyền còn dùng hợp đồng DX-OS #116 được đối chiếu trong [quyết định #43](decisions/043-independent-participant-discovery-and-replay.md). Trường `x-workspace-upstream` ghi rõ các lời gọi thượng nguồn.
 
@@ -51,7 +51,7 @@ Workspace là tầng ứng dụng: nó không có kho riêng ngoài DX-OS. Trọ
 | Hạn xử lý | `dueAt` trong biên nhận mở hồ sơ của lõi (từ `dueInDays` của gói); gửi lại cùng key trả lại đúng hạn đã lưu | `startedAt`/`updatedAt` bền vững của lõi là nguồn thời gian; Workspace không tự đặt lại hạn |
 | Việc đang chờ | `GET /v1/workflows/tasks` với đơn vị đã xác minh và bearer đăng nhập | `caseId` lấy từ execution đã xác minh quyền tham gia khi có, nếu thiếu trả `null` và việc vẫn xử lý được |
 | Bước đã hoàn tất, quyết định, lý do | Lịch sử workflow (`GET /v1/workflows/executions/{executionId}/history`) | Dòng thời gian ghép từ lịch sử + tệp + ghi chú |
-| Ghi chú, tệp đính kèm | Bản ghi thuộc app Workspace: `ws_case_notes`, `ws_case_files` (Workspace #17) | Byte tệp ở `/v2/objects` gắn `recordRef`; tên gốc chỉ nằm trong bản ghi metadata |
+| Ghi chú, tệp đính kèm | Bản ghi thuộc app Workspace: `ws_case_notes`, `ws_case_files` (Workspace #17); quyền tham gia hồ sơ kiểm bằng bearer ủy quyền, dữ liệu app đọc/ghi bằng credential backend để cả hai đơn vị tham gia thấy cùng dòng thời gian | Byte tệp ở `/v2/objects` gắn `recordRef`; tên gốc chỉ nằm trong bản ghi metadata |
 | Bảng tin | `ws_notices` | Lọc theo chỉ mục `audienceKey` và `pinned`. Dùng `created_at` của DX-OS để sắp tin trong từng trạng thái ghim |
 | Danh bạ | Directory DX-OS (`/v1/directory/*`) | Giữ phạm vi quyền của bearer người dùng. Xem [Khoảng trống DX-OS](#khoảng-trống-dx-os) |
 
@@ -96,7 +96,7 @@ Mọi thao tác phụ thuộc lệnh gọi DX-OS dùng chung phản hồi 503 `j
 
 ## Idempotency
 
-Các lệnh tạo hoặc hoàn tất hồ sơ nhận `Idempotency-Key` (UUID chữ thường). Key bắt buộc với `POST /api/cases`, `POST /api/tasks/{taskId}/complete` và `POST /api/tasks/{taskId}/files`, tùy chọn với `POST /api/cases/{caseId}/files` và `POST /api/notices`. Với lệnh đăng tin, Workspace tạo một key DX-OS mới cho mỗi yêu cầu thiếu key. Ứng dụng phải gửi key của mình để phát lại sau lỗi kết nối.
+Các lệnh tạo hoặc hoàn tất hồ sơ nhận `Idempotency-Key` (UUID chữ thường). Key bắt buộc với `POST /api/cases`, `POST /api/tasks/{taskId}/complete` và `POST /api/tasks/{taskId}/files`, tùy chọn với `POST /api/cases/{caseId}/files`, `POST /api/cases/{caseId}/notes` và `POST /api/notices`. Với lệnh đăng tin, Workspace tạo một key DX-OS mới cho mỗi yêu cầu thiếu key. Ứng dụng phải gửi key của mình để phát lại sau lỗi kết nối.
 
 - **Gửi lại đúng**: cùng key, cùng thân yêu cầu — trả lại đúng phản hồi đầu tiên trong cửa sổ phát lại, kể cả khi bước đã hoàn tất từ lần đầu. Không nhân đôi hồ sơ, không hoàn tất bước hai lần, không tạo bản ghi thứ hai.
 - **Gửi lại lệch**: cùng key nhưng khác thân yêu cầu — `422 idempotency_key_reused`; dữ liệu cũ giữ nguyên.
@@ -140,7 +140,10 @@ Biên nhận 202 xác nhận DX-OS đã ghi yêu cầu và outbox. Lịch sử x
 | `POST /api/tasks/{taskId}/complete` — hoàn tất bước | `completeWorkflowTask` với bearer đăng nhập, quyết định và lý do trong `output`, biểu mẫu trong `output.form`, tùy chọn `records` và outbox bền vững |
 | `POST /api/tasks/{taskId}/files` — tệp biểu mẫu | Kiểm `X-Task-Ref` và claim, gọi `PUT /v2/objects/{id}` với bearer đăng nhập và `Idempotency-Key`, trả `fileRef` |
 | `GET /api/tasks/events` — sự kiện | `GET /v1/events` với bearer đăng nhập, chuyển tiếp sự kiện việc đã được DX-OS cấp quyền |
-| `POST /api/cases/{caseId}/files` — đính kèm tệp | `exchangeUserToken` → `uploadObjectWithMetadata` trên `/v2/objects` (quét mã độc, `recordRef` trỏ bản ghi hồ sơ) → `createVersionedRecord` vào `ws_case_files` |
+| `GET /api/cases/{caseId}/notes` — đọc ghi chú | `exchangeUserToken` → tra cứu đúng `caseId` theo quyền tham gia → `GET /v2/data/ws_case_notes` lọc `caseId` bằng credential backend (bản ghi app-owned, không chia theo đơn vị), mới nhất trước |
+| `POST /api/cases/{caseId}/notes` — ghi chú | `exchangeUserToken` → tra cứu đúng `caseId` → `POST /v2/data/ws_case_notes` bằng credential backend; tác giả và đơn vị lấy từ danh tính đã xác minh |
+| `GET /api/cases/{caseId}/files` — đọc tệp | `exchangeUserToken` → tra cứu đúng `caseId` → `GET /v2/data/ws_case_files` lọc `caseId` và `state=available` bằng credential backend; tệp đang chờ hoặc bị từ chối không xuất hiện |
+| `POST /api/cases/{caseId}/files` — đính kèm tệp | `exchangeUserToken` → tra cứu đúng `caseId` → `POST /v2/data/ws_case_files` trạng thái `pending` bằng credential backend → `PUT /v2/objects/{objectId}` multipart với `recordRef` trỏ bản ghi metadata (quét mã độc) → `PATCH` bản ghi sang `available` dưới `If-Match`. Gửi lại cùng key và byte trả lại cùng bản ghi/object; tệp bị từ chối không bao giờ được liệt kê |
 | `GET /api/notices` — đọc bảng tin | `exchangeUserToken` → `GET /v1/identity` đối chiếu người dùng, đơn vị và nhóm → đăng ký schema `ws_notices` desired-state → `listFilteredRecords` theo `audienceKey` và `pinned` |
 | `POST /api/notices` — đăng bảng tin | `exchangeUserToken` → kiểm danh tính ủy quyền và schema → `createVersionedRecord` vào `ws_notices`. Tác giả đến từ danh tính đã xác minh, thời điểm đến từ DX-OS |
 | `POST /api/notices/{noticeId}/pin` — ghim/bỏ ghim | `exchangeUserToken` → kiểm danh tính ủy quyền và schema → `getVersionedRecord` kiểm người nhận và lấy ETag → `replaceVersionedRecord` dưới `If-Match` |
@@ -163,7 +166,7 @@ SSE chuyển các sự kiện `workflow.task.created`, `workflow.task.due_soon` 
 | 1 | **Không có lệnh liệt kê execution** — `/v1/workflows/executions` chỉ có `POST`; không có `GET /v1/workflows/executions` để liệt kê hồ sơ theo đơn vị/trạng thái | `paths` chỉ khai báo `post` cho `/v1/workflows/executions`; `GET` chỉ có ở `/v1/workflows/executions/{executionId}` | **Đã đền bù bởi DX-OS #116** với các lệnh execution ủy quyền (xem [quyết định #43](decisions/043-independent-participant-discovery-and-replay.md)): `GET /v1/workflows/executions` theo quyền tham gia là nguồn danh sách của same-client/Tầng 3 (D2/D4), kèm `GET …/{id}` và lịch sử; bản chiếu `ws_cases` bị thôi dùng cho luồng này |
 | 2 | **Directory thiếu bộ lọc tên và tên hiển thị thành viên** | Chỉ nhận `limit`/`cursor`. Mục thành viên cung cấp `subject`, `unit` và `groups` | Workspace lọc theo tên đơn vị hoặc mã tài khoản trên các trang đã được cấp. Tìm người theo tên hiển thị cần DX-OS cung cấp trường đó |
 | 3 | **Quét hộp việc có trần** — mỗi lệnh `GET /v1/workflows/tasks` chỉ quét tối đa 20 trang × 100 task đang hoạt động trước khi lọc đơn vị/nhóm/quá hạn | Mô tả `listWorkflowTasks` | Hợp đồng giữ phân trang cursor bình thường nhưng ghi nhận: hộp việc quá lớn có thể hết cursor sớm; việc hiển thị "quá hạn" phụ thuộc lọc sau quét |
-| 4 | **Metadata tệp không có tên gốc** — `ObjectMetadata` của `/v2/objects` chỉ gồm `id`, `size`, `recordRef`, `tags` | Schema `ObjectMetadata` | Tên gốc và loại tệp nằm trong bản ghi `ws_case_files` ghi ngay sau upload; hai lần ghi này không nguyên tố — sự cố giữa chừng để lại một object chưa vào danh sách và được đối soát theo hạn mức, không bao giờ lộ tệp không có bản ghi metadata |
+| 4 | **Metadata tệp không có tên gốc** — `ObjectMetadata` của `/v2/objects` chỉ gồm `id`, `size`, `recordRef`, `tags` | Schema `ObjectMetadata` | Tên gốc và loại tệp nằm trong bản ghi `ws_case_files`. Workspace tạo bản ghi `pending` trước để lấy `recordRef`, tải object, rồi chuyển bản ghi sang `available`; sự cố giữa chừng để lại bản ghi `pending` không bao giờ được liệt kê, và lần thử lại cùng key hoàn tất đúng bản ghi/object đó |
 | 5 | **Lọc theo trường đòi schema chỉ mục** — `where` của `GET /v2/data/{collection}` chỉ nhận trường đã khai báo chỉ mục qua `PUT /v2/data-schemas/{collection}` | Mô tả tham số `where` và `sort` | `pack:install` (issue #12) đăng ký schema các bộ sưu tập `ws_*` kèm chỉ mục (`executionId`, `caseId`, `createdAt`, …) trước khi API mới tiếp nhận lưu lượng; cho đến khi đó, hợp đồng yêu cầu bộ lọc danh sách chỉ dùng trường đã chỉ mục |
 | 6 | **Bearer ủy quyền ngắn hạn** — token đổi qua `/v1/token-exchange` có `expires_in` 1–60 giây | Schema phản hồi `exchangeUserToken` | Mỗi yêu cầu của app Tầng 3 đổi mới một bearer, không cache trên giây; chi phí một lần gọi thêm mỗi lượt là chấp nhận được cho đúng đắn |
 | 7 | **Danh bạ chặn bearer ủy quyền** | DX-OS main chặn họ route `/v1/directory/*` cho người dùng của ứng dụng đã chọn đơn vị. Lệnh quản trị Directory còn yêu cầu `directory.write` | Workspace trả 403 theo Core. Danh bạ cho người dùng Workspace cần một đường đọc được DX-OS cấp quyền theo phạm vi |
@@ -182,8 +185,11 @@ Với `OIDC_PORTAL_MODE=same-client`, backend Cổng gắn các route hồ sơ s
 | `GET /api/cases` | Danh sách theo quyền tham gia với `limit` (1–100), `cursor`, `status`, `recordType`; `nextCursor` được giữ nguyên kể cả khi trang lọc rỗng |
 | `GET /api/cases/{caseId}` | Tra cứu đúng `caseId` trên danh sách có kiểm phạm vi, rồi đọc bản ghi thực thi ủy quyền (`id`, `definitionId`, `status`, `input`, `dueAt`, `caseId`); trả rỗng là 404 |
 | `GET /api/cases/{caseId}/history` | Lịch sử bước của hồ sơ với `limit` (1–100, mặc định 20) và `cursor`. Phản hồi `{items, nextCursor}` gồm các mục mang `taskId`, `stepKey`, `unit`, `decision`/`reason` tùy chọn và `completedAt` |
+| `GET`/`POST /api/cases/{caseId}/notes` | Đọc ghi chú mới nhất trước hoặc thêm ghi chú vào `ws_case_notes`; tác giả/đơn vị lấy từ danh tính đã xác minh, gửi lại cùng `Idempotency-Key` và nội dung trả lại đúng bản ghi đầu |
+| `GET`/`POST /api/cases/{caseId}/files` | Liệt kê metadata tệp đã quét sạch hoặc tải lên tệp mới (multipart `file` + `name`) qua `ws_case_files` và `/v2/objects`; tệp chờ/bị từ chối không xuất hiện |
+| `GET /api/tep/{fileId}` | Tải byte của tệp đã `available`; backend kiểm quyền tham gia qua hồ sơ rồi đọc object bằng credential backend |
 
-Mỗi lời gọi đều: đổi bearer người dùng lấy bearer ủy quyền qua `POST /v1/token-exchange` (SDK ứng dụng), kiểm danh tính ủy quyền khớp **đúng** chủ thể đã xác minh của phiên, **một** đơn vị duy nhất khớp đơn vị đã chọn và đúng tenant, rồi gọi lõi bằng bearer ủy quyền qua `fetch` (cấm redirect, có timeout, URL đã kiểm). Bearer ứng dụng chỉ dùng cho việc đổi token và đọc cấu hình gói thuộc ứng dụng (lựa chọn đang hoạt động, trạng thái cài, `definitionId` đã lưu bền) — không bao giờ cho lời gọi hồ sơ.
+Mỗi lời gọi đều: đổi bearer người dùng lấy bearer ủy quyền qua `POST /v1/token-exchange` (SDK ứng dụng), kiểm danh tính ủy quyền khớp **đúng** chủ thể đã xác minh của phiên, **một** đơn vị duy nhất khớp đơn vị đã chọn và đúng tenant, rồi gọi lõi bằng bearer ủy quyền qua `fetch` (cấm redirect, có timeout, URL đã kiểm). Quyền tham gia hồ sơ luôn được xác nhận bằng bearer ủy quyền đó. Bản ghi và object app-owned của dòng thời gian (`ws_case_notes`, `ws_case_files`, `/v2/objects`) được đọc/ghi bằng credential backend sau bước xác nhận quyền: DX-OS chia phạm vi dữ liệu v2 theo đơn vị của bearer người dùng, nên nếu ghi bằng bearer người gửi thì bên nhận trong cùng hồ sơ sẽ không đọc được. Bearer ứng dụng không bao giờ thay thế bước kiểm quyền tham gia và không rời khỏi tenant/app của Workspace.
 
 Thân lệnh mở hồ sơ mang hình dạng `input` không xung đột: giá trị biểu mẫu lồng dưới `form`, còn `subject`, `urgency` và `openedBy` (từ danh tính người gửi đã xác minh) là metadata tóm tắt do server sinh và kiểm. `taskUnits` được sinh từ `unitTypes` của từng bước cùng hai đơn vị thực: bước nào loại đơn vị của đơn vị nhận định tuyến mặc định không nhận mà nhận được loại đơn vị của đơn vị gửi thì ghi đè về đơn vị gửi (bước cuối của cả hai quy trình kiểm chứng). `dueInDays` là hạn của bước đầu trong gói; hạn trả về luôn lấy từ biên nhận đã lưu của lõi.
 
@@ -200,7 +206,7 @@ python -m pip install -r requirements-contracts.txt
 python scripts/check-api-contract.py
 ```
 
-Lệnh kiểm hợp đồng `docs/contracts/workspace-api.openapi.json` và 36 fixture dưới `examples/api/`.
+Lệnh kiểm hợp đồng `docs/contracts/workspace-api.openapi.json` và 40 fixture dưới `examples/api/`.
 
 - Hợp đồng là OpenAPI 3.1.x hợp lệ, `operationId` không trùng, mọi `$ref` nội bộ trỏ tới được, mọi schema thành phần là draft 2020-12 hợp lệ, response dùng JSON, riêng luồng sự kiện dùng `text/event-stream`.
 - Fixture **thành công** và **gửi lại**: thân yêu cầu khớp schema của thao tác; thân phản hồi khớp schema của mã trạng thái tương ứng.
@@ -217,6 +223,9 @@ Lệnh kiểm hợp đồng `docs/contracts/workspace-api.openapi.json` và 36 f
 | `listCaseHistory.success.json` | Trang lịch sử các bước đã hoàn tất |
 | `getCase.success\|forbidden.json` | Xem hồ sơ của đơn vị mình; đơn vị ngoài bị 403 |
 | `attachCaseFile.success\|invalid-input.json` | Đính kèm tệp (multipart, không kiểm JSON); tên tệp không hợp lệ |
+| `listCaseFiles.success.json` | Trang metadata tệp đã quét sạch của hồ sơ |
+| `listCaseNotes.success.json` | Trang ghi chú đọc được của hồ sơ |
+| `createCaseNote.success\|forbidden.json` | Ghi chú gắn đúng hồ sơ; người ngoài phạm vi tham gia bị 403 |
 | `listTasks.success.json` | Việc hôm nay, có bước quá hạn và người giữ claim |
 | `completeTask.success\|replay\|replay-conflict\|forbidden\|conflict\|invalid-input\|invalid-collection.json` | Hoàn tất bước kèm `records`; gửi lại, gửi lại lệch key, thiếu nhóm, xung đột claim, thiếu quyết định, dùng bộ sưu tập ngoài danh mục |
 | `claimTask.success\|conflict.json` | Nhận việc và xung đột khi có người giữ claim |
@@ -231,4 +240,4 @@ Lệnh thoát khác 0 kèm từng vi phạm (đường dẫn JSON kèm thông b�
 
 ## Ngoài phạm vi
 
-Các route bảng tin và danh bạ nằm trong `server/app.mjs`. `server/workspace-api.mjs` dùng phiên bản SDK khóa trong repo để đăng ký schema và đổi token. Các lời gọi cần bearer ủy quyền dùng HTTPS đến cùng gateway vì SDK hiện tại chỉ gắn bearer ứng dụng. Việc nghiệm thu phân phối tin và danh bạ phụ thuộc các quyền trong [Khoảng trống DX-OS](#khoảng-trống-dx-os). Route đính kèm tệp hồ sơ Tầng 3 `POST /api/cases/{caseId}/files` còn ở mức hợp đồng. Route tệp biểu mẫu của việc đã có triển khai riêng theo bước của gói.
+Các route bảng tin và danh bạ nằm trong `server/app.mjs`. `server/workspace-api.mjs` dùng phiên bản SDK khóa trong repo để đăng ký schema và đổi token. Các lời gọi cần bearer ủy quyền dùng HTTPS đến cùng gateway vì SDK hiện tại chỉ gắn bearer ứng dụng. Việc nghiệm thu phân phối tin và danh bạ phụ thuộc các quyền trong [Khoảng trống DX-OS](#khoảng-trống-dx-os). Các route ghi chú và tệp hồ sơ Tầng 3 (`GET`/`POST /api/cases/{caseId}/notes`, `GET`/`POST /api/cases/{caseId}/files`) đã có triển khai same-client; byte tệp tải về qua route portal `/api/tep/{fileId}` sau khi backend kiểm quyền tham gia hồ sơ. Route tệp biểu mẫu của việc có triển khai riêng theo bước của gói. Các route cũ `/api/ho-so/{executionId}/ghi-chu` và `/api/ho-so/{executionId}/tep` chỉ còn phục vụ chế độ public-client cũ.

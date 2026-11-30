@@ -44,6 +44,7 @@ const makeApi = (
       },
       getBlob: async () => { throw new Error("not used here"); },
       postBytes: async () => { throw new Error("not used here"); },
+      postForm: async () => { throw new Error("not used here"); },
     },
   };
 };
@@ -317,6 +318,7 @@ function makeTaskApi({ tasks = [TASK_MINE, TASK_GROUP, TASK_HELD], fail, streamO
     },
     getBlob: async (): Promise<Blob> => { throw new Error("not used here"); },
     postBytes: async <T,>(): Promise<T> => { throw new Error("not used here"); },
+    postForm: async <T,>(): Promise<T> => { throw new Error("not used here"); },
     streamEvents: async (_path, { signal, onOpen, onEvent }) => {
       streamCount += 1;
       if (streamOnce && streamCount === 1) return;

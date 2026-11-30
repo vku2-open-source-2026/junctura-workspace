@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { SignInPage, Skeleton } from "@junctura/ui";
 import { useEffect, useRef, useState } from "react";
-import { configureApi, getBlob, getJson, postBytes, postJson, streamEvents } from "./api";
+import { configureApi, getBlob, getJson, postBytes, postForm, postJson, streamEvents } from "./api";
 import { auth, handleCallback, login, refreshSession, signOut, useSession } from "./auth";
 import { isDeskApiError } from "./desk/context";
 import { loadConfig, type PortalConfig } from "./config";
@@ -16,7 +16,7 @@ import { strings } from "./strings";
 
 const RECORD_TYPE_DETAIL = /^\/hop-dong\/([a-z][a-z0-9-]{0,62})$/;
 const DESK_HOME = "/lam-viec";
-const deskApi: DeskApi = { getJson, postJson, getBlob, postBytes, streamEvents };
+const deskApi: DeskApi = { getJson, postJson, getBlob, postBytes, postForm, streamEvents };
 
 /** The public page for a hash route; unknown routes show the home page. */
 export function pageFor(route: string) {

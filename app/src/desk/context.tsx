@@ -26,6 +26,8 @@ export interface DeskApi {
   getBlob(path: string): Promise<Blob>;
   /** POST raw bytes with explicit headers (e.g. Content-Type and X-File-Name for uploads). */
   postBytes<T>(path: string, file: Blob, headers: Record<string, string>): Promise<T>;
+  /** POST a multipart form (the Tier 3 case attachment shape). */
+  postForm<T>(path: string, form: FormData, headers: Record<string, string>): Promise<T>;
   /** Consume a server-sent event stream until it ends or `signal` aborts. */
   streamEvents?(path: string, handlers: { signal?: AbortSignal; onOpen?: () => void; onEvent: (event: string, data: unknown) => void }): Promise<void>;
 }

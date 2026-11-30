@@ -1,0 +1,25 @@
+{
+  "operationId": "listCaseNotes",
+  "scenario": "success",
+  "description": "Người tham gia hồ sơ đọc một trang ghi chú mới nhất trước; mỗi ghi chú gắn đúng caseId và executionId.",
+  "request": {
+    "headers": {},
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "id": "3c4d5e6f-1111-4222-8333-444455556677",
+          "caseId": "9f1d2c3a-1111-4222-8333-444455556666",
+          "executionId": "chuyentuyen:12:1",
+          "text": "Đã bổ sung giấy chuyển tuyến.",
+          "author": { "displayName": "Lê Văn A", "unit": "phong-kham-a" },
+          "createdAt": "2026-11-27T09:10:00Z"
+        }
+      ],
+      "nextCursor": null
+    }
+  }
+}

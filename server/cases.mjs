@@ -2,9 +2,18 @@
 // SPDX-License-Identifier: Apache-2.0
 // DX-OS workflows are the case records. The app credential exchanges the
 // caller's token and reads pack configuration. Case requests use the
-// delegated bearer under the same caller, tenant, and unit.
+// delegated bearer under the same caller, tenant, and unit. The app-owned
+// case timeline (ws_case_notes, ws_case_files and /v2/objects) uses the
+// enrolled backend credential after that participant lookup: DX-OS scopes
+// user-bearer data by unit, so a record written by one participant unit would
+// be invisible to the other participant unit of the same case.
+import { createHash, randomUUID } from "node:crypto";
 import { isVerifiedIdentity } from "./staff.mjs";
 import { packContentHash, readActiveSelection, readInstalledPack } from "./pack-lifecycle.mjs";
+
+/** App-owned DX-OS collections of one case: notes and attachment metadata. */
+export const WS_CASE_NOTES_COLLECTION = "ws_case_notes";
+export const WS_CASE_FILES_COLLECTION = "ws_case_files";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const ENGINE_ID = /^[A-Za-z0-9:_-]{1,128}$/;
@@ -18,6 +27,13 @@ const LIST_KEYS = new Set(["limit", "cursor", "status", "recordType"]);
 const SUBJECT = { min: 1, max: 255 };
 const URGENCY = { min: 1, max: 32 };
 const DISPLAY_NAME = { min: 1, max: 120 };
+const NOTE_TEXT = { min: 1, max: 1000 };
+const FILE_NAME = { min: 1, max: 120 };
+const FILE_MEDIA = { min: 1, max: 127 };
+const MAX_FILE_BYTES = 5 * 1024 * 1024;
+const FILE_TYPES = new Set(["application/pdf", "image/png", "image/jpeg"]);
+const FILE_STATES = new Set(["pending", "available", "rejected"]);
+const FILE_NAME_CONTROL = /[\u0000-\u001f\u007f]/u;
 const DELEGATED_TIMEOUT = 10_000;
 const DEFAULT_PAGE_LIMIT = 50;
 const MAX_PAGE_LIMIT = 100;
@@ -49,6 +65,76 @@ const isText = value => typeof value === "string" && value.length > 0;
 const matches = (pattern, value) => typeof value === "string" && pattern.test(value);
 const isDateTime = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}T/.test(value) && Number.isFinite(Date.parse(value));
 const validCursor = value => value === null || matches(CURSOR, value);
+const displayNameOf = staff => {
+  const name = [...String(staff.displayName)].slice(0, DISPLAY_NAME.max).join("");
+  return isText(name) && name.isWellFormed() ? name : null;
+};
+const controlFree = value => typeof value === "string" && value.isWellFormed() && !FILE_NAME_CONTROL.test(value);
+const uuidKey = seed => {
+  const bytes = createHash("sha256").update(seed).digest();
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  return bytes.subarray(0, 16).toString("hex").replace(/^(........)(....)(....)(....)/, "$1-$2-$3-$4-");
+};
+
+/** The documented ws_case_notes collection schema. */
+export const WS_CASE_NOTES_SCHEMA = Object.freeze({
+  schema: Object.freeze({
+    type: "object",
+    // Records written by accepted task completion may predate this schema;
+    // they stay valid, and the reader below hides the ones without the
+    // generated note shape.
+    required: [],
+    properties: {
+      caseId: { type: "string", pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+      executionId: { type: "string", minLength: 1, maxLength: 128 },
+      text: { type: "string", minLength: NOTE_TEXT.min, maxLength: NOTE_TEXT.max },
+      author: {
+        type: "object",
+        required: ["displayName", "unit"],
+        properties: {
+          displayName: { type: "string", minLength: DISPLAY_NAME.min, maxLength: DISPLAY_NAME.max },
+          unit: { type: "string", pattern: "^[a-z][a-z0-9-]{1,63}$" },
+        },
+      },
+    },
+  }),
+  indexed: ["caseId", "executionId"],
+  uniqueKey: null,
+  searchable: [],
+  sensitive: [],
+});
+
+/** The documented ws_case_files collection schema: metadata only, the bytes live in /v2/objects. */
+export const WS_CASE_FILES_SCHEMA = Object.freeze({
+  schema: Object.freeze({
+    type: "object",
+    // Same compatibility rule as ws_case_notes: older task-completion records
+    // validate, while only the generated, clean shape is ever listed.
+    required: [],
+    properties: {
+      caseId: { type: "string", pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+      executionId: { type: "string", minLength: 1, maxLength: 128 },
+      state: { type: "string", enum: [...FILE_STATES] },
+      name: { type: "string", minLength: FILE_NAME.min, maxLength: FILE_NAME.max },
+      mediaType: { type: "string", minLength: FILE_MEDIA.min, maxLength: FILE_MEDIA.max },
+      size: { type: "integer", minimum: 1, maximum: MAX_FILE_BYTES },
+      objectId: { type: "string", pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+      uploadedBy: {
+        type: "object",
+        required: ["displayName", "unit"],
+        properties: {
+          displayName: { type: "string", minLength: DISPLAY_NAME.min, maxLength: DISPLAY_NAME.max },
+          unit: { type: "string", pattern: "^[a-z][a-z0-9-]{1,63}$" },
+        },
+      },
+    },
+  }),
+  indexed: ["caseId", "executionId", "state"],
+  uniqueKey: null,
+  searchable: [],
+  sensitive: [],
+});
 
 /**
  * Maps one delegated/SDK failure to the Workspace answer, keeping the core's
@@ -66,8 +152,12 @@ function mapUpstreamError(error, what) {
     if (error.status === 403) return new CaseServiceError(403, "forbidden");
     if (error.status === 404) return new CaseServiceError(404, "not_found");
     if (error.status === 409 && error.code === "idempotency_conflict") return new CaseServiceError(409, "idempotency_conflict");
+    if (error.status === 409 && error.code === "staging_conflict") return new CaseServiceError(409, "staging_conflict");
+    if (error.status === 412) return new CaseServiceError(412, "precondition_failed");
     if (error.status === 413) return new CaseServiceError(413, "too_large");
+    if (error.status === 415) return new CaseServiceError(415, "unsupported_type");
     if (error.status === 422 && error.code === "idempotency_key_reused") return new CaseServiceError(422, "idempotency_key_reused");
+    if (error.status === 422 && error.code === "malware_detected") return new CaseServiceError(422, "malware_detected");
   }
   return unavailable(`${what}: ${error?.message ?? "upstream unreadable"}`, error);
 }
@@ -76,6 +166,74 @@ function mapUpstreamError(error, what) {
 function mapUpstreamStatus(status, code, what) {
   if (status === 200 || status === 201) return;
   throw mapUpstreamError(Object.assign(new Error(`HTTP ${status}${code ? ` ${code}` : ""}`), { name: "JuncturaError", status, code }), what);
+}
+
+/** One stored case note, or a fail-closed service error when the record is not the generated shape. */
+function noteOf(record, caseId, executionId) {
+  const data = record?.data;
+  const author = data?.author;
+  if (!matches(UUID, record?.id) || !data || data.caseId !== caseId || data.executionId !== executionId
+    || !within(data.text, NOTE_TEXT) || !data.text.isWellFormed()
+    || !author || !within(author.displayName, DISPLAY_NAME) || !author.displayName.isWellFormed()
+    || !matches(UNIT, author.unit) || !isDateTime(record.created_at)) {
+    throw unavailable("a case note is not a usable record");
+  }
+  return {
+    id: record.id,
+    caseId,
+    executionId,
+    text: data.text,
+    author: { displayName: author.displayName, unit: author.unit },
+    createdAt: record.created_at,
+  };
+}
+
+/** One stored attachment metadata record, or a fail-closed service error. */
+function fileRecordOf(record, caseId, executionId) {
+  const data = record?.data;
+  const uploadedBy = data?.uploadedBy;
+  if (!matches(UUID, record?.id) || !data || data.caseId !== caseId || data.executionId !== executionId
+    || !FILE_STATES.has(data.state) || !within(data.name, FILE_NAME) || !controlFree(data.name)
+    || !within(data.mediaType, FILE_MEDIA) || !controlFree(data.mediaType)
+    || !Number.isInteger(data.size) || data.size < 1 || data.size > MAX_FILE_BYTES
+    || !matches(UUID, data.objectId)
+    || !uploadedBy || !within(uploadedBy.displayName, DISPLAY_NAME) || !uploadedBy.displayName.isWellFormed()
+    || !matches(UNIT, uploadedBy.unit) || !isDateTime(record.created_at)) {
+    throw unavailable("a case file record is not a usable record");
+  }
+  return {
+    id: record.id,
+    caseId,
+    executionId,
+    state: data.state,
+    name: data.name,
+    mediaType: data.mediaType,
+    size: data.size,
+    objectId: data.objectId,
+    uploadedBy: { displayName: uploadedBy.displayName, unit: uploadedBy.unit },
+    uploadedAt: record.created_at,
+  };
+}
+
+const publicFileOf = ({ id, caseId, name, mediaType, size, uploadedBy, uploadedAt }) =>
+  ({ id, caseId, name, mediaType, size, uploadedBy, uploadedAt });
+
+/** The paging parameters of the case timeline lists: only the unit selector, limit and cursor. */
+function pageParams(url) {
+  for (const key of url.searchParams.keys()) {
+    if (!["unit", "limit", "cursor"].includes(key) || url.searchParams.getAll(key).length !== 1) throw invalidInput();
+  }
+  const params = new URLSearchParams();
+  const limit = url.searchParams.get("limit") ?? String(DEFAULT_PAGE_LIMIT);
+  if (!/^\d+$/.test(limit) || Number(limit) < 1 || Number(limit) > MAX_PAGE_LIMIT) throw invalidInput();
+  params.set("limit", String(Number(limit)));
+  params.set("order", "desc");
+  const cursor = url.searchParams.get("cursor");
+  if (cursor !== null) {
+    if (!matches(CURSOR, cursor)) throw invalidInput();
+    params.set("cursor", cursor);
+  }
+  return params;
 }
 
 /** The gateway base URL: validated once at startup, never from request input. */
@@ -113,8 +271,12 @@ async function exchangeBearer(junctura, subjectToken) {
   return accessToken;
 }
 
-/** One delegated case call: fetch with the delegated bearer, no redirects, a timeout, a validated URL. */
-async function delegatedJson(fetcher, base, bearer, path, { method = "GET", json, idempotencyKey } = {}) {
+/**
+ * One delegated call: fetch with the delegated bearer, no redirects, a timeout,
+ * a validated versioned URL. `json` is serialized. The raw response is returned
+ * so the caller can keep its status and headers.
+ */
+async function delegatedResponse(fetcher, base, bearer, path, { method = "GET", json, body, headers = {}, idempotencyKey } = {}) {
   let url;
   try {
     url = new URL(path, base);
@@ -129,17 +291,24 @@ async function delegatedJson(fetcher, base, bearer, path, { method = "GET", json
       headers: {
         authorization: `Bearer ${bearer}`,
         ...(json !== undefined ? { "content-type": "application/json" } : {}),
+        ...headers,
         ...(idempotencyKey ? { "idempotency-key": idempotencyKey } : {}),
       },
-      ...(json !== undefined ? { body: JSON.stringify(json) } : {}),
+      ...(json !== undefined ? { body: JSON.stringify(json) } : body !== undefined ? { body } : {}),
       redirect: "error",
       signal: AbortSignal.timeout(DELEGATED_TIMEOUT),
     });
   } catch (error) {
     throw unavailable(`the delegated call ${method} ${path} did not answer`, error);
   }
+  return response;
+}
+
+/** The JSON answer of one delegated call, with the response headers for ETag preconditions. */
+async function delegatedJson(fetcher, base, bearer, path, options) {
+  const response = await delegatedResponse(fetcher, base, bearer, path, options);
   const body = await response.json().catch(() => null);
-  return { status: response.status, body };
+  return { status: response.status, body, headers: response.headers };
 }
 
 /**
@@ -435,6 +604,146 @@ export function createCaseService({ junctura, juncturaUrl, expectedTenant, pack,
       senderAllowed(workflow, sender, caller.staff.groups) && senderAllowed(workflow, sender, groups));
   }
 
+  // The app-owned case timeline collections are registered desired-state before
+  // the first read or write, like the notice board in server/workspace-api.mjs.
+  let caseSchemasReady = null;
+  const ensureCaseSchemas = () => {
+    caseSchemasReady ??= (async () => {
+      for (const [collection, schema] of [
+        [WS_CASE_NOTES_COLLECTION, WS_CASE_NOTES_SCHEMA],
+        [WS_CASE_FILES_COLLECTION, WS_CASE_FILES_SCHEMA],
+      ]) {
+        try {
+          const response = await junctura.request(`/v2/data-schemas/${collection}`, { method: "PUT", json: schema });
+          await response.body?.cancel();
+        } catch {
+          throw unavailable(`the ${collection} schema could not be registered`);
+        }
+      }
+    })().catch(error => {
+      caseSchemasReady = null;
+      throw error;
+    });
+    return caseSchemasReady;
+  };
+
+  /**
+   * The app-owned case records and objects are read and written with the
+   * enrolled backend credential, after the delegated participant lookup. DX-OS
+   * scopes v2 records and objects by the caller's unit, so a user-bearer write
+   * from the sender unit would be invisible to the receiver unit of the same
+   * case. The backend keeps the timeline in its tenant/app scope; the
+   * participant lookup above remains the authority for every call, and the
+   * backend never leaves its own app-owned collections.
+   */
+  async function appCall(path, options, what) {
+    try {
+      return await junctura.request(path, options);
+    } catch (error) {
+      throw mapUpstreamError(error, what);
+    }
+  }
+
+  async function appJson(path, options, what) {
+    const response = await appCall(path, options, what);
+    let body;
+    try {
+      body = await response.json();
+    } catch (error) {
+      throw unavailable(`the ${what} answer is not JSON`, error);
+    }
+    return body;
+  }
+
+  /** One filtered data page of an app-owned case collection. */
+  async function dataPage(collection, params) {
+    const page = await appJson(`/v2/data/${collection}?${params}`, undefined, `listing ${collection}`);
+    if (!Array.isArray(page?.items) || !validCursor(page.nextCursor)) {
+      throw unavailable(`the ${collection} list is not a usable page`);
+    }
+    return page;
+  }
+
+  /** One app-owned record create, replay-safe with the supplied key. */
+  async function createCaseRecord(collection, data, idempotencyKey) {
+    return appJson(`/v2/data/${collection}`, {
+      method: "POST",
+      json: { data },
+      idempotencyKey,
+    }, `creating a ${collection} record`);
+  }
+
+  /** The multipart object body: one binary file part and the owned metadata-record link. */
+  const objectForm = (bytes, recordId) => {
+    const form = new FormData();
+    form.append("file", new Blob([bytes], { type: "application/octet-stream" }), "file");
+    form.append("recordRef", new Blob([JSON.stringify({ collection: WS_CASE_FILES_COLLECTION, id: recordId })], { type: "application/json" }), "recordRef");
+    return form;
+  };
+
+  /** Upload the bytes as the enrolled backend; a staging conflict is retried once with a fresh object key. */
+  async function uploadObject(objectId, recordId, bytes, idempotencyKey) {
+    const attempt = key => appJson(`/v2/objects/${objectId}`, {
+      method: "PUT",
+      body: objectForm(bytes, recordId),
+      idempotencyKey: key,
+    }, "uploading the case file");
+    try {
+      return await attempt(idempotencyKey);
+    } catch (error) {
+      if (error instanceof CaseServiceError && error.status === 409 && error.code === "staging_conflict") {
+        return attempt(uuidKey(`${idempotencyKey}:staging-conflict`));
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Move one attachment metadata record between its generated states. Reads the
+   * current ETag and replaces under If-Match; a lost race is re-read once.
+   */
+  async function markFileState(fileId, state, expected) {
+    const path = `/v2/data/${WS_CASE_FILES_COLLECTION}/${fileId}`;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const current = await appCall(path, undefined, "reading the case file record");
+      let currentBody;
+      try {
+        currentBody = await current.json();
+      } catch (error) {
+        throw unavailable("the case file record is not JSON", error);
+      }
+      const file = fileRecordOf(currentBody, expected.caseId, expected.executionId);
+      if (file.state === state) return currentBody;
+      if (file.state !== "pending") throw unavailable("a case file record changed state unexpectedly");
+      const etag = current.headers.get("etag");
+      if (!etag || !/^"[^"]+"$/u.test(etag)) throw unavailable("the case file record carries no usable ETag");
+      let patched;
+      try {
+        patched = await appCall(path, {
+          method: "PATCH",
+          json: { data: { ...currentBody.data, state } },
+          ifMatch: etag,
+        }, "updating the case file record");
+      } catch (error) {
+        if (error instanceof CaseServiceError && error.status === 412) {
+          if (attempt === 0) continue;
+          throw unavailable("the case file record kept moving while it was updated");
+        }
+        throw error;
+      }
+      let updatedBody;
+      try {
+        updatedBody = await patched.json();
+      } catch (error) {
+        throw unavailable("the updated case file record is not JSON", error);
+      }
+      const updated = fileRecordOf(updatedBody, expected.caseId, expected.executionId);
+      if (updated.state !== state) throw unavailable("the case file record did not reach the requested state");
+      return updatedBody;
+    }
+    throw unavailable("the case file record kept moving while it was updated");
+  }
+
   return {
     /** Look up case links for the already authorized task page under the same participant scope. */
     async taskCaseIds(caller, executionIds) {
@@ -644,6 +953,150 @@ export function createCaseService({ junctura, juncturaUrl, expectedTenant, pack,
         openedBy: metadata.openedBy,
         input: metadata.form,
       };
+    },
+
+    /** One page of the case's readable notes, newest first; only participants reach this route. */
+    async listNotes(caller, caseId, url) {
+      if (!matches(UUID, caseId)) throw invalidInput();
+      const params = pageParams(url);
+      params.set("where[caseId]", `eq:${JSON.stringify(caseId)}`);
+      const { bearer } = await authorize(caller);
+      const item = await caseItemOf(bearer, caseId);
+      await ensureCaseSchemas();
+      const page = await dataPage(WS_CASE_NOTES_COLLECTION, params);
+      // Records written by another accepted path (task completion) may not
+      // carry the generated note shape; they stay hidden instead of breaking
+      // the whole readable page.
+      const items = [];
+      for (const record of page.items) {
+        try {
+          items.push(noteOf(record, caseId, item.id));
+        } catch { /* not a readable case note */ }
+      }
+      return { items, nextCursor: page.nextCursor };
+    },
+
+    /** Add one note to the case as the caller's verified identity; returns the stored note. */
+    async createNote(caller, caseId, { text, idempotencyKey = null }) {
+      if (!matches(UUID, caseId) || !within(text, NOTE_TEXT) || !text.isWellFormed()) throw invalidInput();
+      if (idempotencyKey !== null && !matches(UUID, idempotencyKey)) throw invalidInput();
+      const displayName = displayNameOf(caller.staff);
+      if (!displayName) throw new CaseServiceError(403, "forbidden");
+      const { bearer } = await authorize(caller);
+      const item = await caseItemOf(bearer, caseId);
+      await ensureCaseSchemas();
+      const data = {
+        caseId,
+        executionId: item.id,
+        text,
+        author: { displayName, unit: caller.staff.facility },
+      };
+      const record = await createCaseRecord(WS_CASE_NOTES_COLLECTION, data, idempotencyKey ?? randomUUID());
+      return noteOf(record, caseId, item.id);
+    },
+
+    /** One page of the case's available attachment metadata, newest first; pending and rejected files never appear. */
+    async listFiles(caller, caseId, url) {
+      if (!matches(UUID, caseId)) throw invalidInput();
+      const params = pageParams(url);
+      params.set("where[caseId]", `eq:${JSON.stringify(caseId)}`);
+      params.set("where[state]", 'eq:"available"');
+      const { bearer } = await authorize(caller);
+      const item = await caseItemOf(bearer, caseId);
+      await ensureCaseSchemas();
+      const page = await dataPage(WS_CASE_FILES_COLLECTION, params);
+      const items = [];
+      for (const record of page.items) {
+        try {
+          const file = fileRecordOf(record, caseId, item.id);
+          if (file.state === "available") items.push(publicFileOf(file));
+        } catch { /* not a readable, clean case attachment */ }
+      }
+      return { items, nextCursor: page.nextCursor };
+    },
+
+    /**
+     * Attach one file to the case. The metadata record is created pending with
+     * its own object id and the object is uploaded with a recordRef to that
+     * record, so only a clean object whose metadata reached `available` is ever
+     * listed. Retrying with the same Idempotency-Key and bytes replays the
+     * record and the object upload; a rejected scan leaves no listed file. The
+     * records and object belong to the enrolled backend, after the participant
+     * lookup, so both participant units read the same attachment.
+     */
+    async uploadFile(caller, caseId, { name, mediaType, bytes, idempotencyKey = null }) {
+      if (!matches(UUID, caseId)) throw invalidInput();
+      if (!within(name, FILE_NAME) || !controlFree(name)) throw invalidInput();
+      if (!within(mediaType, FILE_MEDIA) || !controlFree(mediaType)) throw invalidInput();
+      if (!FILE_TYPES.has(mediaType)) throw new CaseServiceError(415, "unsupported_type");
+      if (!Buffer.isBuffer(bytes) || bytes.length < 1) throw invalidInput();
+      if (bytes.length > MAX_FILE_BYTES) throw new CaseServiceError(413, "too_large");
+      if (idempotencyKey !== null && !matches(UUID, idempotencyKey)) throw invalidInput();
+      const key = idempotencyKey ?? randomUUID();
+      const displayName = displayNameOf(caller.staff);
+      if (!displayName) throw new CaseServiceError(403, "forbidden");
+      const { bearer } = await authorize(caller);
+      const item = await caseItemOf(bearer, caseId);
+      await ensureCaseSchemas();
+      const pending = {
+        caseId,
+        executionId: item.id,
+        state: "pending",
+        name,
+        mediaType,
+        size: bytes.length,
+        objectId: uuidKey(`case-file-object:${key}`),
+        uploadedBy: { displayName, unit: caller.staff.facility },
+      };
+      const created = await createCaseRecord(WS_CASE_FILES_COLLECTION, pending, key);
+      const file = fileRecordOf(created, caseId, item.id);
+      let upload;
+      try {
+        upload = await uploadObject(file.objectId, file.id, bytes, uuidKey(`case-file-object-upload:${key}`));
+      } catch (error) {
+        if (error instanceof CaseServiceError && error.status === 422 && error.code === "malware_detected") {
+          await markFileState(file.id, "rejected", { caseId, executionId: item.id }).catch(() => {});
+        }
+        throw error;
+      }
+      if (upload?.id !== file.objectId || upload?.size !== bytes.length) {
+        throw unavailable("the object store receipt does not match the case file");
+      }
+      const updated = await markFileState(file.id, "available", { caseId, executionId: item.id });
+      return publicFileOf(fileRecordOf(updated, caseId, item.id));
+    },
+
+    /**
+     * The bytes of one listed attachment. The participant lookup under the
+     * caller's delegated bearer is the gate, so a guessed file id of a case the
+     * caller cannot see is 404; the app-owned record and object are then read
+     * with the enrolled backend credential.
+     */
+    async readFile(caller, fileId) {
+      if (!matches(UUID, fileId)) throw invalidInput();
+      const { bearer } = await authorize(caller);
+      const current = await appCall(`/v2/data/${WS_CASE_FILES_COLLECTION}/${fileId}`, undefined, "reading the case file record");
+      let currentBody;
+      try {
+        currentBody = await current.json();
+      } catch (error) {
+        throw unavailable("the case file record is not JSON", error);
+      }
+      const caseId = currentBody?.data?.caseId;
+      const executionId = currentBody?.data?.executionId;
+      if (!matches(UUID, caseId) || !matches(ENGINE_ID, executionId)) throw unavailable("the case file record has no usable case id");
+      const file = fileRecordOf(currentBody, caseId, executionId);
+      if (file.state !== "available") throw new CaseServiceError(404, "not_found");
+      const item = await caseItemOf(bearer, caseId);
+      if (item.id !== executionId) throw unavailable("the case file record points at a different execution");
+      const response = await appCall(`/v2/objects/${file.objectId}`, undefined, "reading the case file bytes");
+      let bytes;
+      try {
+        bytes = Buffer.from(await response.arrayBuffer());
+      } catch (error) {
+        throw unavailable("the case file bytes could not be read", error);
+      }
+      return { name: file.name, mediaType: file.mediaType, bytes };
     },
 
     /** The step history of one case: the exact caseId lookup first, then the standard history envelope. */

@@ -106,6 +106,13 @@ export async function postBytes<T>(path: string, file: Blob, headers: Record<str
   return response.json() as Promise<T>;
 }
 
+/** POST a multipart form (the Tier 3 attachment shape); the browser sets the boundary. */
+export async function postForm<T>(path: string, form: FormData, headers: Record<string, string> = {}): Promise<T> {
+  const response = await request(path, { method: "POST", headers, body: form });
+  await checked(response);
+  return response.json() as Promise<T>;
+}
+
 /** Calls the data callback for every complete SSE frame; malformed JSON frames are ignored. */
 function feedEvent(buffer: string, onEvent: (event: string, data: unknown) => void): string {
   let remaining = buffer;
