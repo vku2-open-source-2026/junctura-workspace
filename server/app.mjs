@@ -8,6 +8,7 @@
 // the caller's own token; an optional `?unit=` selects among verified units),
 // `packProjection` (the public presentation of the installed pack), `core`
 // (the user-bearer transport to DX-OS), `documents` (the unit document library),
+// `personal` (the caller's own `/v1/me/*` consent and access history),
 // `taskCore` (workflow task commands and events over that transport),
 // `taskReferences` and `now`.
 // In same-client mode (`sameClient`, Workspace #15) the desk's case routes are
@@ -316,7 +317,7 @@ const coreFailure = status => new ApiError(
 );
 
 /** The route returns a response, or throws. `token` is the caller's access token. */
-export function createApp({ verifyToken, junctura, fetchExecution, staffFor, redeemToken, packProjection, core = null, workspace = null, documents = null, search = null, taskCore, taskReferences, now = () => new Date(), sameClient = null, cases: caseService = null }) {
+export function createApp({ verifyToken, junctura, fetchExecution, staffFor, redeemToken, packProjection, core = null, workspace = null, documents = null, search = null, personal = null, taskCore, taskReferences, now = () => new Date(), sameClient = null, cases: caseService = null }) {
   /** One DX-OS call with the caller's own bearer, never the application identity. */
   async function coreResponse(token, path, init) {
     if (typeof core !== "function") throw new ApiError(503, "junctura_unavailable");
@@ -739,12 +740,93 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
     }
   }
 
+  /**
+   * The personal data-rights routes. Every call carries the caller's own
+   * bearer; no subject, tenant or app selector is read from the request, and
+   * the core binds the answer to the token's verified subject.
+   */
+  async function personalRoute(req, url, caller) {
+    if (!personal) return null;
+    const { method } = req;
+    const path = url.pathname;
+    const segments = path.split("/").filter(Boolean);
+    if (path === "/api/me/consents") {
+      if (method === "GET") {
+        checkQuery(url.searchParams, []);
+        return [200, await personal.listConsents(caller.token)];
+      }
+      if (method === "POST") {
+        checkQuery(url.searchParams, []);
+        const input = await readJson(req);
+        return [201, await personal.createConsent(caller.token, {
+          idempotencyKey: req.headers["idempotency-key"],
+          input,
+        })];
+      }
+      return null;
+    }
+    if (segments.length === 5 && segments[0] === "api" && segments[1] === "me" && segments[2] === "consents"
+      && segments[4] === "revoke") {
+      if (method !== "POST") return null;
+      checkQuery(url.searchParams, []);
+      const input = await readJson(req);
+      if (Object.keys(input).length !== 0) throw new ApiError(400, "invalid_input");
+      let consentId;
+      try {
+        consentId = decodeURIComponent(segments[3]);
+      } catch {
+        throw new ApiError(400, "invalid_input");
+      }
+      return [200, await personal.revokeConsent(caller.token, consentId)];
+    }
+    if (path === "/api/me/data-access") {
+      if (method !== "GET") return null;
+      checkQuery(url.searchParams, ["limit", "cursor"]);
+      return [200, await personal.listAccess(caller.token, {
+        limit: url.searchParams.get("limit"),
+        cursor: url.searchParams.get("cursor"),
+      })];
+    }
+    let accessId;
+    if (segments.length === 5 && segments[0] === "api" && segments[1] === "me" && segments[2] === "data-access"
+      && segments[4] === "flag") {
+      if (method !== "POST") return null;
+      checkQuery(url.searchParams, []);
+      try {
+        accessId = decodeURIComponent(segments[3]);
+      } catch {
+        throw new ApiError(400, "invalid_input");
+      }
+      const input = await readJson(req);
+      const result = await personal.flagAccess(caller.token, accessId, input);
+      return [result.status, result.body];
+    }
+    if (segments.length === 5 && segments[0] === "api" && segments[1] === "me" && segments[2] === "emergency-accesses"
+      && segments[4] === "feedback") {
+      if (method !== "POST") return null;
+      checkQuery(url.searchParams, []);
+      let executionId;
+      try {
+        executionId = decodeURIComponent(segments[3]);
+      } catch {
+        throw new ApiError(400, "invalid_input");
+      }
+      const input = await readJson(req);
+      const result = await personal.submitEmergencyFeedback(caller.token, executionId, input);
+      return [result.status, result.body];
+    }
+    return null;
+  }
+
   async function route(req, url, caller) {
     const { staff, token, subject } = caller;
     const { method } = req;
     const path = url.pathname;
     const segments = path.split("/").filter(Boolean);
     const stamp = () => now().toISOString();
+
+    const personalOutcome = await personalRoute(req, url, caller);
+    if (personalOutcome) return personalOutcome;
 
     // Unified full-text search: cases through the participant-scoped execution
     // list, notices and unit documents through the DX-OS search index. Every hit
