@@ -3,7 +3,7 @@
   "info": {
     "title": "Junctura Workspace API (Tier 3)",
     "version": "0.1.0-draft",
-    "description": "Contract for the Workspace API that Tier 3 apps call to work cross-unit cases, tasks, files, notices and the directory. The case operations, including case notes and scan-gated attachments, are implemented for the same-client portal, and the notice board, directory and task routes run in the portal backend. The remaining Tier 3 operations are planned per docs/PLAN.md and the Layer 1 release conditions.\n\nIdentity: every request carries the signed-in user's Junctura access token. The Workspace backend verifies it (RS256 via JWKS), exchanges it through POST /v1/token-exchange for a short-lived delegated Core bearer and calls DX-OS on the user's behalf, so group and unit authorization keep being checked in the core. Case participation is checked with that delegated bearer; app-owned case notes/files are read and written with the enrolled backend credential because DX-OS scopes v2 data by unit. Tenant or app IDs in headers or bodies never supply authority.\n\nData sources: per decision #43 (docs/decisions/043-independent-participant-discovery-and-replay.md) the participant-scoped workflow execution is the authoritative case record for same-client/Tier 3 — listing and the exact caseId lookup go through GET /v1/workflows/executions with the delegated bearer, and there is no ws_cases mirror; notes, files and notices are app-owned records and objects in DX-OS, and case notes/files are read and written with the enrolled backend credential after the participant lookup; directory entries are read from the DX-OS directory. See docs/API.md for the weighting rules, pagination, error codes, idempotency semantics and the records/outbox payload.\n\nUpstream evidence: composed from the pinned DX-OS checkout excerpt .junctura/dxos-reference (revision 3e0ce519530057f47112f1a6b4f544202deb8bd9, file docs/contracts/foundation-api.openapi.json, SDK @junctura/server-client 0.3.0-rc.1). The delegated case routes also use the upstream contract reviewed in decision #43. Each operation lists the exact upstream calls under x-workspace-upstream.\n\nAuthority notes: the pinned DX-OS directory list operations require an enrolled tenant directory administrator, so GET /api/directory serves only callers whose own delegated authority carries it; the Workspace preserves the user's scope with no admin fallback (it never substitutes the app identity to widen access). Case routes currently verify azp against the enrolled same-client portal client. The Tier 3 onboarding allowlist remains planned. Every 503 junctura_unavailable after an upstream-dependent call may leave the outcome unknown when DX-OS has possibly already accepted a mutation; the documented recovery is an exact same-key retry. Pinned taskDueAt is absolute per step activation and does not establish per-activation relative step deadlines without a verified runtime mapping. The task inbox, claims, completion, form uploads and live events use the login bearer for DX-OS."
+    "description": "Contract for the Workspace API that Tier 3 apps call to work cross-unit cases, tasks, files, the unit document library, notices and the directory. The case operations, including case notes and scan-gated attachments, are implemented for the same-client portal, and the notice board, directory and task routes run in the portal backend. The remaining Tier 3 operations are planned per docs/PLAN.md and the Layer 1 release conditions.\n\nIdentity: every request carries the signed-in user's Junctura access token. The Workspace backend verifies it (RS256 via JWKS), exchanges it through POST /v1/token-exchange for a short-lived delegated Core bearer and calls DX-OS on the user's behalf, so group and unit authorization keep being checked in the core. Case participation is checked with that delegated bearer; app-owned case notes/files are read and written with the enrolled backend credential because DX-OS scopes v2 data by unit. Tenant or app IDs in headers or bodies never supply authority.\n\nData sources: per decision #43 (docs/decisions/043-independent-participant-discovery-and-replay.md) the participant-scoped workflow execution is the authoritative case record for same-client/Tier 3 — listing and the exact caseId lookup go through GET /v1/workflows/executions with the delegated bearer, and there is no ws_cases mirror; notes, files, unit documents and notices are app-owned records and objects in DX-OS, and case notes/files and unit documents are read and written with the enrolled backend credential after the delegated identity lookup; directory entries are read from the DX-OS directory. See docs/API.md for the weighting rules, pagination, error codes, idempotency semantics and the records/outbox payload.\n\nUpstream evidence: composed from the pinned DX-OS checkout excerpt .junctura/dxos-reference (revision 3e0ce519530057f47112f1a6b4f544202deb8bd9, file docs/contracts/foundation-api.openapi.json, SDK @junctura/server-client 0.3.0-rc.1). The delegated case routes also use the upstream contract reviewed in decision #43. Each operation lists the exact upstream calls under x-workspace-upstream.\n\nAuthority notes: the pinned DX-OS directory list operations require an enrolled tenant directory administrator, so GET /api/directory serves only callers whose own delegated authority carries it; the Workspace preserves the user's scope with no admin fallback (it never substitutes the app identity to widen access). Case routes currently verify azp against the enrolled same-client portal client. The Tier 3 onboarding allowlist remains planned. Every 503 junctura_unavailable after an upstream-dependent call may leave the outcome unknown when DX-OS has possibly already accepted a mutation; the documented recovery is an exact same-key retry. Pinned taskDueAt is absolute per step activation and does not establish per-activation relative step deadlines without a verified runtime mapping. The task inbox, claims, completion, form uploads and live events use the login bearer for DX-OS."
   },
   "servers": [
     {
@@ -20,6 +20,7 @@
     { "name": "cases", "description": "Cross-unit cases: create, list, inspect." },
     { "name": "tasks", "description": "Pending step tasks of the caller's groups: list, complete with records." },
     { "name": "files", "description": "Case attachments backed by DX-OS object storage." },
+    { "name": "documents", "description": "Unit document library: scan-gated object uploads with labels and linked records." },
     { "name": "notices", "description": "Coordination notices published to and read from ws_notices, with pinned entries and recipient filters." },
     { "name": "directory", "description": "Units, unit types, groups and members from the DX-OS directory." }
   ],
@@ -338,6 +339,179 @@
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
           "422": { "$ref": "#/components/responses/IdempotencyKeyReused" },
+          "503": { "$ref": "#/components/responses/UpstreamUnavailable" }
+        }
+      }
+    },
+    "/api/documents": {
+      "get": {
+        "operationId": "listDocuments",
+        "summary": "List the unit document library",
+        "description": "Lists document metadata the caller may read, newest first. Own documents need the verified unit that owns them; shared documents need an explicit read share to that unit. Only files whose malware scan completed cleanly are listed; a pending or rejected upload never appears. The delegated user bearer verifies the caller's identity and unit; the app-owned ws_unit_documents records are read with the enrolled backend credential so an explicit share can cross units. Pass nextCursor unchanged with the same filters.",
+        "tags": ["documents"],
+        "security": [{ "userBearer": [] }],
+        "x-workspace-status": "implemented",
+        "x-workspace-upstream": [
+          "verify user token via JWKS",
+          "POST /v1/token-exchange (exchangeUserToken)",
+          "GET /v1/identity (verify the delegated subject and selected unit)",
+          "PUT /v2/data-schemas/ws_unit_documents (registerCollectionSchema, desired-state)",
+          "GET /v2/data/ws_unit_documents with the enrolled backend credential (owner unit or shared unit, state=available)"
+        ],
+        "parameters": [
+          { "$ref": "#/components/parameters/CaseUnit" },
+          { "$ref": "#/components/parameters/DocumentLabel" },
+          { "$ref": "#/components/parameters/DocumentShared" },
+          { "$ref": "#/components/parameters/PageLimit" },
+          { "$ref": "#/components/parameters/PageCursor" }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of unit documents.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UnitDocumentPage" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "503": { "$ref": "#/components/responses/UpstreamUnavailable" }
+        }
+      },
+      "post": {
+        "operationId": "uploadDocument",
+        "summary": "Upload a unit document",
+        "description": "Uploads document bytes (1 byte to 5 MiB, malware-scanned) to DX-OS object storage and records the metadata (original name, media type, labels, optional linked case, uploader, owner unit) as a ws_unit_documents record. The metadata record is created first in the pending state, then the object is uploaded with a recordRef to that metadata record; only after the object is clean and the record reaches available does the document appear in the list. A failure between the writes leaves a pending metadata record that is never listed; retry with the exact same Idempotency-Key and bytes to recover the same record and object. A rejected scan marks the record rejected and never publishes the bytes. The delegated user bearer verifies the caller's identity and unit; the app-owned metadata and object write use the enrolled backend credential so the owner unit can later share the document read-only with one installed unit.",
+        "tags": ["documents"],
+        "security": [{ "userBearer": [] }],
+        "x-workspace-status": "implemented",
+        "x-workspace-upstream": [
+          "verify user token via JWKS",
+          "POST /v1/token-exchange (exchangeUserToken)",
+          "GET /v1/identity (verify the delegated subject and selected unit)",
+          "GET /v1/workflows/executions (exact linked caseId under delegated participation, when supplied)",
+          "PUT /v2/data-schemas/ws_unit_documents (registerCollectionSchema, desired-state)",
+          "POST /v2/data/ws_unit_documents with the enrolled backend credential (pending createVersionedRecord)",
+          "PUT /v2/objects/{objectId} with the enrolled backend credential (multipart uploadObjectWithMetadata, recordRef = ws_unit_documents record)",
+          "PATCH /v2/data/ws_unit_documents/{id} with the enrolled backend credential (state=available under If-Match)"
+        ],
+        "parameters": [
+          { "$ref": "#/components/parameters/CaseUnit" },
+          { "$ref": "#/components/parameters/IdempotencyKeyOptional" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "1 byte to 5 MiB; published only after a clean malware scan."
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120,
+                    "description": "Original file name; control characters are rejected."
+                  },
+                  "labels": {
+                    "type": "string",
+                    "description": "Optional JSON array of 0 to 10 distinct labels, each matching ^[a-z][a-z0-9_-]{0,63}$ (the DX-OS object-tag vocabulary)."
+                  },
+                  "caseId": {
+                    "$ref": "#/components/schemas/Uuid",
+                    "description": "Optional case UUID the caller participates in; the linked executionId is resolved by the server."
+                  }
+                },
+                "required": ["file", "name"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Document published after a clean scan.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UnitDocument" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/StagingConflict" },
+          "413": { "$ref": "#/components/responses/FileTooLarge" },
+          "415": { "$ref": "#/components/responses/UnsupportedMedia" },
+          "422": { "$ref": "#/components/responses/MalwareDetected" },
+          "503": { "$ref": "#/components/responses/UpstreamUnavailable" }
+        }
+      }
+    },
+    "/api/documents/{documentId}": {
+      "get": {
+        "operationId": "getDocument",
+        "summary": "Read one unit document metadata record",
+        "description": "Returns one document of the owning unit or of a unit it is explicitly shared with, including its scan state. The delegated user bearer verifies the caller and unit; the app-owned record is read with the enrolled backend credential.",
+        "tags": ["documents"],
+        "security": [{ "userBearer": [] }],
+        "x-workspace-status": "implemented",
+        "x-workspace-upstream": [
+          "verify user token via JWKS",
+          "POST /v1/token-exchange (exchangeUserToken)",
+          "GET /v1/identity (verify the delegated subject and selected unit)",
+          "GET /v2/data/ws_unit_documents/{id} with the enrolled backend credential"
+        ],
+        "parameters": [
+          { "$ref": "#/components/parameters/DocumentIdPath" },
+          { "$ref": "#/components/parameters/CaseUnit" }
+        ],
+        "responses": {
+          "200": {
+            "description": "The document metadata and scan state.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UnitDocument" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "503": { "$ref": "#/components/responses/UpstreamUnavailable" }
+        }
+      },
+      "patch": {
+        "operationId": "updateDocument",
+        "summary": "Edit labels or the read share of a unit document",
+        "description": "Replaces the label set and/or the one explicit read share of a document. Only the verified owning unit may edit; a shared unit can read but receives 403 on a write. A share target must be an installed unit of the mounted pack and never the owner itself; null clears the share. The record is replaced under its current ETag with the enrolled backend credential.",
+        "tags": ["documents"],
+        "security": [{ "userBearer": [] }],
+        "x-workspace-status": "implemented",
+        "x-workspace-upstream": [
+          "verify user token via JWKS",
+          "POST /v1/token-exchange (exchangeUserToken)",
+          "GET /v1/identity (verify the delegated subject and selected unit)",
+          "GET /v2/data/ws_unit_documents/{id} with the enrolled backend credential (current ETag)",
+          "PATCH /v2/data/ws_unit_documents/{id} with the enrolled backend credential under If-Match"
+        ],
+        "parameters": [
+          { "$ref": "#/components/parameters/DocumentIdPath" },
+          { "$ref": "#/components/parameters/CaseUnit" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UnitDocumentUpdate" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated document metadata.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UnitDocument" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/DocumentConflict" },
           "503": { "$ref": "#/components/responses/UpstreamUnavailable" }
         }
       }
@@ -1283,6 +1457,62 @@
         "required": ["items", "nextCursor"],
         "additionalProperties": false
       },
+      "UnitDocumentRecord": {
+        "type": "object",
+        "properties": {
+          "caseId": { "$ref": "#/components/schemas/Uuid" },
+          "executionId": { "$ref": "#/components/schemas/ExecutionId" }
+        },
+        "required": ["caseId", "executionId"],
+        "additionalProperties": false
+      },
+      "UnitDocument": {
+        "type": "object",
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Uuid" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 120, "pattern": "^[^\\u0000-\\u001f\\u007f]+$" },
+          "mediaType": { "type": "string", "minLength": 1, "maxLength": 127 },
+          "size": { "type": "integer", "minimum": 1, "maximum": 5242880 },
+          "labels": {
+            "type": "array",
+            "maxItems": 10,
+            "uniqueItems": true,
+            "items": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" }
+          },
+          "ownerUnit": { "$ref": "#/components/schemas/UnitId" },
+          "shared": { "type": "boolean" },
+          "sharedWith": { "anyOf": [{ "$ref": "#/components/schemas/UnitId" }, { "type": "null" }] },
+          "record": { "anyOf": [{ "$ref": "#/components/schemas/UnitDocumentRecord" }, { "type": "null" }] },
+          "uploadedBy": { "$ref": "#/components/schemas/Actor" },
+          "uploadedAt": { "$ref": "#/components/schemas/DateTime" },
+          "state": { "type": "string", "enum": ["pending", "available", "rejected"] }
+        },
+        "required": ["id", "name", "mediaType", "size", "labels", "ownerUnit", "shared", "sharedWith", "record", "uploadedBy", "uploadedAt", "state"],
+        "additionalProperties": false
+      },
+      "UnitDocumentPage": {
+        "type": "object",
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/UnitDocument" }, "maxItems": 100 },
+          "nextCursor": { "anyOf": [{ "type": "string", "minLength": 1, "maxLength": 1024, "pattern": "^[A-Za-z0-9_-]+$" }, { "type": "null" }] }
+        },
+        "required": ["items", "nextCursor"],
+        "additionalProperties": false
+      },
+      "UnitDocumentUpdate": {
+        "type": "object",
+        "properties": {
+          "labels": {
+            "type": "array",
+            "maxItems": 10,
+            "uniqueItems": true,
+            "items": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" }
+          },
+          "sharedUnit": { "anyOf": [{ "$ref": "#/components/schemas/UnitId" }, { "type": "null" }] }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
       "NoticeAudience": {
         "oneOf": [
           {
@@ -1555,6 +1785,26 @@
         "required": true,
         "schema": { "$ref": "#/components/schemas/Uuid" }
       },
+      "DocumentIdPath": {
+        "name": "documentId",
+        "in": "path",
+        "required": true,
+        "schema": { "$ref": "#/components/schemas/Uuid" }
+      },
+      "DocumentLabel": {
+        "name": "label",
+        "in": "query",
+        "required": false,
+        "schema": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
+        "description": "One label of the document to include; the cursor is bound to the same filter."
+      },
+      "DocumentShared": {
+        "name": "shared",
+        "in": "query",
+        "required": false,
+        "schema": { "type": "boolean", "default": false },
+        "description": "false lists documents owned by the caller's unit; true lists documents explicitly shared with it."
+      },
       "TaskIdPath": {
         "name": "taskId",
         "in": "path",
@@ -1627,6 +1877,10 @@
       },
       "MalwareDetected": {
         "description": "The attachment did not pass the malware scan and was never published.",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      },
+      "DocumentConflict": {
+        "description": "The document left available or changed during the edit (conflict).",
         "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
       },
       "UpstreamUnavailable": {

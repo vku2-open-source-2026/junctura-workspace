@@ -4,7 +4,7 @@
 import type { ReactNode } from "react";
 import { AppShell, type NavGroup } from "@junctura/ui";
 import {
-  ArrowLeftRight, BookUser, ClipboardList, Database, FilePlus2, LayoutDashboard, Megaphone, Network, ShieldCheck, Sun,
+  ArrowLeftRight, BookUser, ClipboardList, Database, FilePlus2, FolderOpen, LayoutDashboard, Megaphone, Network, ShieldCheck, Sun,
 } from "lucide-react";
 import { labelOf, usePack } from "../pack/data";
 import { DESK_ROUTES } from "./routes";
@@ -15,6 +15,7 @@ const ICONS: Record<string, ReactNode> = {
   "/lam-viec": <Sun className="size-4" />,
   "/lam-viec/bang-tin": <Megaphone className="size-4" />,
   "/lam-viec/danh-ba": <BookUser className="size-4" />,
+  "/lam-viec/tai-lieu": <FolderOpen className="size-4" />,
   "/ho-so": <ClipboardList className="size-4" />,
   "/ho-so/mo": <FilePlus2 className="size-4" />,
   "/dieu-hanh": <LayoutDashboard className="size-4" />,

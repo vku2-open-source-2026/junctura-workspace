@@ -9,6 +9,7 @@ import { OpenCasePage } from "./open";
 import { TodayPage } from "./today";
 import { NoticesPage } from "./notices";
 import { DirectoryPage } from "./directory";
+import { DocumentsPage } from "./documents";
 import { DeskPage } from "./layout";
 import { deskStrings as s } from "./strings";
 
@@ -49,6 +50,7 @@ export function deskPageFor(route: string): ReactNode | null {
   if (route === "/lam-viec") return <TodayPage />;
   if (route === "/lam-viec/bang-tin") return <NoticesPage />;
   if (route === "/lam-viec/danh-ba") return <DirectoryPage />;
+  if (route === "/lam-viec/tai-lieu") return <DocumentsPage />;
   if (route === "/ho-so") return <ExecutionsPage />;
   if (route === "/ho-so/mo") return <OpenCasePage />;
   const detail = CASE_DETAIL.exec(route);

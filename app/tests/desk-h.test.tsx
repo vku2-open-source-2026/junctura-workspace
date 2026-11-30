@@ -42,6 +42,7 @@ const makeApi = (
         if (result instanceof Error) throw result;
         return (result ?? null) as never;
       },
+      patchJson: async () => { throw new Error("not used here"); },
       getBlob: async () => { throw new Error("not used here"); },
       postBytes: async () => { throw new Error("not used here"); },
       postForm: async () => { throw new Error("not used here"); },
@@ -316,6 +317,7 @@ function makeTaskApi({ tasks = [TASK_MINE, TASK_GROUP, TASK_HELD], fail, streamO
       }
       return null;
     },
+    patchJson: async () => { throw new Error("not used here"); },
     getBlob: async (): Promise<Blob> => { throw new Error("not used here"); },
     postBytes: async <T,>(): Promise<T> => { throw new Error("not used here"); },
     postForm: async <T,>(): Promise<T> => { throw new Error("not used here"); },

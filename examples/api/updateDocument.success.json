@@ -1,0 +1,27 @@
+{
+  "operationId": "updateDocument",
+  "scenario": "success",
+  "description": "Đơn vị sở hữu sửa nhãn của tài liệu; bản ghi được thay dưới ETag hiện tại.",
+  "request": {
+    "headers": {},
+    "query": {},
+    "body": { "labels": ["ke-hoach", "nam-2026", "da-duyet"] }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "id": "6f7a8b9c-1111-4222-8333-444455556677",
+      "name": "ke-hoach-nam.pdf",
+      "mediaType": "application/pdf",
+      "size": 184320,
+      "labels": ["ke-hoach", "nam-2026", "da-duyet"],
+      "ownerUnit": "truong-tieu-hoc-a1",
+      "shared": false,
+      "sharedWith": null,
+      "record": null,
+      "uploadedBy": { "displayName": "Nguyễn Văn A", "unit": "truong-tieu-hoc-a1" },
+      "uploadedAt": "2026-11-30T09:00:00Z",
+      "state": "available"
+    }
+  }
+}

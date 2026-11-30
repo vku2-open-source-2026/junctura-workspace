@@ -96,6 +96,17 @@ export async function postJson<T>(path: string, body?: unknown, opts?: { idempot
   return response.status === 204 ? null : (response.json() as Promise<T>);
 }
 
+/** PATCH a JSON body (a metadata edit); throws ApiError when refused. */
+export async function patchJson<T>(path: string, body: unknown): Promise<T> {
+  const response = await request(path, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  await checked(response);
+  return response.json() as Promise<T>;
+}
+
 /**
  * POST raw bytes with explicit headers (e.g. Content-Type and X-File-Name for an upload);
  * throws ApiError when refused and resolves to the parsed response body.

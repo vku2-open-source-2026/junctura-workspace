@@ -54,6 +54,7 @@ Gói gồm `pack.json`, BPMN và `units.json`. Manifest mô tả nhãn, loại �
 | Hồ sơ | Workflow execution (execution là bản ghi hồ sơ; không có `ws_cases` cho same-client/Tầng 3) |
 | Bước xử lý, quyết định, lý do | Lịch sử workflow |
 | Ghi chú và tệp | `ws_case_notes`, `/v2/objects` gắn `recordRef` |
+| Tài liệu đơn vị | `ws_unit_documents` và `/v2/objects` gắn `recordRef`; nhãn và liên kết hồ sơ trong metadata |
 | Bảng tin và tùy chọn người dùng | `ws_notices`, `ws_user_prefs` |
 
 Báo cáo Điều hành hiện có vẫn đọc aggregate `ws_cases` nếu nguồn này được triển khai; luồng hồ sơ same-client/Tầng 3 không ghi bản sao `ws_cases`. Kiểm tra lưu trữ bao phủ SQLite, ghi tệp ngoài thư mục tạm, đọc `seed/` lúc chạy và đọc `.env` của repo khác. Nạp dữ liệu demo qua API.

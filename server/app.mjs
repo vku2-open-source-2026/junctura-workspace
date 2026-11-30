@@ -7,8 +7,9 @@
 // token), `staffFor` (the caller's verified Directory identity, resolved with
 // the caller's own token; an optional `?unit=` selects among verified units),
 // `packProjection` (the public presentation of the installed pack), `core`
-// (the user-bearer transport to DX-OS), `taskCore` (workflow task commands
-// and events over that transport), `taskReferences` and `now`.
+// (the user-bearer transport to DX-OS), `documents` (the unit document library),
+// `taskCore` (workflow task commands and events over that transport),
+// `taskReferences` and `now`.
 // In same-client mode (`sameClient`, Workspace #15) the desk's case routes are
 // additionally served from server/cases.mjs under the caller's delegated
 // authority; without it they stay 404 and the public-client demo is unchanged.
@@ -21,6 +22,7 @@ import { ApiError } from "./errors.mjs";
 import { AuthError } from "./jwt.mjs";
 import { readOperationsSummary } from "./operations.mjs";
 import { CaseServiceError, createCaseService } from "./cases.mjs";
+import { DocumentServiceError } from "./documents.mjs";
 import { COLLECTIONS, createFile, createNote, createNotice, filesForExecution, latestNotices, notesForExecution, readFile } from "./store.mjs";
 import { TaskCoreError } from "./tasks.mjs";
 import { WorkspaceError } from "./workspace-api.mjs";
@@ -241,13 +243,79 @@ async function readMultipartFile(req) {
   return { name, type, bytes };
 }
 
+/**
+ * The Tier 3 unit-document multipart: one binary `file`, one textual `name`,
+ * and the optional `labels` (JSON array) and `caseId` (linked record) parts.
+ * The service validates the label vocabulary and the case link.
+ */
+async function readMultipartDocument(req) {
+  const contentType = String(req.headers["content-type"] ?? "");
+  if (contentType.split(";", 1)[0].trim().toLowerCase() !== "multipart/form-data") throw new ApiError(415, "unsupported_type");
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > MAX_FILE + 512 * 1024) throw new ApiError(413, "too_large");
+    chunks.push(chunk);
+  }
+  let form;
+  try {
+    form = await new Request("http://portal.local/upload", {
+      method: "POST",
+      headers: { "content-type": contentType },
+      body: Buffer.concat(chunks),
+    }).formData();
+  } catch {
+    throw new ApiError(400, "invalid_input");
+  }
+  const allowed = new Set(["file", "name", "labels", "caseId"]);
+  const names = [...form.keys()];
+  if (names.some(value => !allowed.has(value)) || new Set(names).size !== names.length
+    || !names.includes("file") || !names.includes("name")) throw new ApiError(400, "invalid_input");
+  const name = form.get("name");
+  if (typeof name !== "string" || !name || lengthOf(name) > 120 || /[\r\n\u0000-\u001f\u007f]/u.test(name)) {
+    throw new ApiError(400, "invalid_input");
+  }
+  const file = form.get("file");
+  if (!file || typeof file.arrayBuffer !== "function" || typeof file.type !== "string" || typeof file.size !== "number") {
+    throw new ApiError(400, "invalid_input");
+  }
+  const type = file.type.split(";", 1)[0].trim().toLowerCase();
+  if (!FILE_TYPES.has(type)) throw new ApiError(415, "unsupported_type");
+  if (file.size < 1) throw new ApiError(400, "invalid_input");
+  if (file.size > MAX_FILE) throw new ApiError(413, "too_large");
+  let bytes;
+  try {
+    bytes = Buffer.from(await file.arrayBuffer());
+  } catch {
+    throw new ApiError(400, "invalid_input");
+  }
+  if (bytes.length !== file.size) throw new ApiError(400, "invalid_input");
+  let labels = [];
+  const rawLabels = form.get("labels");
+  if (rawLabels !== null) {
+    if (typeof rawLabels !== "string") throw new ApiError(400, "invalid_input");
+    try {
+      labels = JSON.parse(rawLabels);
+    } catch {
+      throw new ApiError(400, "invalid_input");
+    }
+    if (!Array.isArray(labels) || labels.length > 10 || !labels.every(label => typeof label === "string")) {
+      throw new ApiError(400, "invalid_input");
+    }
+  }
+  const caseId = form.get("caseId");
+  if (caseId !== null && (typeof caseId !== "string" || !EXECUTION_ID.test(caseId))) throw new ApiError(400, "invalid_input");
+  return { name, type, bytes, labels, caseId };
+}
+
 const coreFailure = status => new ApiError(
   status === 400 ? 400 : status === 401 ? 401 : status === 403 ? 403 : status === 404 ? 404 : 503,
   status === 400 ? "invalid_input" : status === 401 ? "unauthorized" : status === 403 ? "forbidden" : status === 404 ? "not_found" : "junctura_unavailable",
 );
 
 /** The route returns a response, or throws. `token` is the caller's access token. */
-export function createApp({ verifyToken, junctura, fetchExecution, staffFor, redeemToken, packProjection, core = null, workspace = null, taskCore, taskReferences, now = () => new Date(), sameClient = null }) {
+export function createApp({ verifyToken, junctura, fetchExecution, staffFor, redeemToken, packProjection, core = null, workspace = null, documents = null, taskCore, taskReferences, now = () => new Date(), sameClient = null }) {
   /** One DX-OS call with the caller's own bearer, never the application identity. */
   async function coreResponse(token, path, init) {
     if (typeof core !== "function") throw new ApiError(503, "junctura_unavailable");
@@ -367,6 +435,61 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
         throw new ApiError(400, "invalid_input");
       }
       const file = await cases.readFile(caller, segments[2]);
+      const disposition = `attachment; filename*=UTF-8''${encodeURIComponent(file.name)}`;
+      return [200, file.bytes, {
+        "content-type": FILE_TYPES.has(file.mediaType) ? file.mediaType : "application/octet-stream",
+        "content-disposition": disposition,
+        "content-length": String(file.bytes.length),
+      }];
+    }
+    return null;
+  }
+
+  /** The unit document library routes: `/api/documents` and its portal download path. */
+  async function documentRoute(req, url, caller) {
+    if (!documents) return null;
+    const { method } = req;
+    const path = url.pathname;
+    if ((path === "/api/documents" || path.startsWith("/api/documents/")) && url.searchParams.getAll("unit").length > 1) {
+      throw new ApiError(400, "invalid_input");
+    }
+    if (path === "/api/documents") {
+      if (method === "GET") {
+        checkQuery(url.searchParams, ["unit", "limit", "cursor", "label", "shared"]);
+        return [200, await documents.list(caller, url)];
+      }
+      if (method === "POST") {
+        checkQuery(url.searchParams, ["unit"]);
+        const { name, type, bytes, labels, caseId } = await readMultipartDocument(req);
+        return [201, await documents.upload(caller, {
+          name,
+          mediaType: type,
+          bytes,
+          labels,
+          caseId,
+          idempotencyKey: req.headers["idempotency-key"] ?? null,
+        })];
+      }
+      return null;
+    }
+    const segments = path.split("/").filter(Boolean);
+    if (segments.length === 3 && segments[0] === "api" && segments[1] === "documents" && method === "GET") {
+      checkQuery(url.searchParams, ["unit"]);
+      return [200, await documents.detail(caller, segments[2])];
+    }
+    if (segments.length === 3 && segments[0] === "api" && segments[1] === "documents" && method === "PATCH") {
+      checkQuery(url.searchParams, ["unit"]);
+      const input = await readJson(req);
+      return [200, await documents.update(caller, segments[2], input)];
+    }
+    // The portal download path of one available document; the same verified
+    // unit or share check gates the bytes, and the app-owned object is read
+    // with the enrolled backend credential.
+    if (segments.length === 4 && segments[0] === "api" && segments[1] === "tai-lieu" && segments[3] === "tep" && method === "GET") {
+      if ([...url.searchParams.keys()].some(key => key !== "unit") || url.searchParams.getAll("unit").length > 1) {
+        throw new ApiError(400, "invalid_input");
+      }
+      const file = await documents.readFile(caller, segments[2]);
       const disposition = `attachment; filename*=UTF-8''${encodeURIComponent(file.name)}`;
       return [200, file.bytes, {
         "content-type": FILE_TYPES.has(file.mediaType) ? file.mediaType : "application/octet-stream",
@@ -844,7 +967,7 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
         checkQuery(url.searchParams, ["unit"]);
         return await streamTasks(res, caller.token);
       }
-      const outcome = await caseRoute(req, url, caller) ?? await route(req, url, caller);
+      const outcome = await documentRoute(req, url, caller) ?? await caseRoute(req, url, caller) ?? await route(req, url, caller);
       if (!outcome) return send(res, 404, { error: "not_found" });
       const [status, body, headers] = outcome;
       if (Buffer.isBuffer(body)) {
@@ -860,6 +983,7 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
         ...(error.requestId ? { requestId: error.requestId } : {}),
       });
       if (error instanceof CaseServiceError) return send(res, error.status, { error: error.code });
+      if (error instanceof DocumentServiceError) return send(res, error.status, { error: error.code });
       if (error instanceof AuthError) return send(res, 401, { error: "unauthorized" });
       const upstream = error?.name === "JuncturaError";
       if (upstream && error.status === 404) return send(res, 404, { error: "not_found" });
