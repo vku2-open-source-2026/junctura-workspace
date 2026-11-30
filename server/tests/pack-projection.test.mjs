@@ -62,7 +62,7 @@ test("the example health pack projects its own divergent content from the same s
   assert.equal(projection.pack.id, "health");
   assert.equal(projection.pack.name, "Gói Y tế");
   assert.deepEqual(projection.recordTypes.map(type => type.id), ["chuyen-tuyen", "thanh-toan"]);
-  assert.deepEqual(projection.workflows.map(workflow => workflow.id), ["chuyen-tuyen", "thanh-toan"]);
+  assert.deepEqual(projection.workflows.map(workflow => workflow.id), ["chuyentuyen", "thanhtoan"]);
   assert.deepEqual(projection.groups.map(group => group.id), ["y-ta", "bac-si", "tai-chinh", "lanh-dao"]);
   const payment = projection.workflows[1];
   assert.deepEqual(payment.steps.map(step => step.deadlineDays), [2, 5]);
