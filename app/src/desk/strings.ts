@@ -198,6 +198,12 @@ export const deskStrings = {
     history: "Lịch sử bước",
     historyEmpty: "Chưa có bước nào được ghi vào lịch sử.",
     historyLoadMore: "Tải thêm lịch sử",
+    timeline: {
+      title: "Dòng thời gian",
+      lead: "Các bước đã xong, ghi chú và tệp đính kèm mà bạn được đọc trong hồ sơ này.",
+      label: "Dòng thời gian của hồ sơ",
+      empty: "Chưa có mục nào trong dòng thời gian.",
+    },
     form: {
       title: "Dữ liệu mở hồ sơ",
       none: "—",
@@ -210,6 +216,7 @@ export const deskStrings = {
       submit: "Gửi ghi chú",
       submitting: "Đang gửi…",
       empty: "Chưa có ghi chú nào.",
+      entryTitle: "Ghi chú",
       failed: "Không gửi được ghi chú. Hãy thử lại.",
     },
     files: {

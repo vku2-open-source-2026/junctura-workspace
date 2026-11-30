@@ -3,7 +3,7 @@
   "info": {
     "title": "Junctura Workspace API (Tier 3)",
     "version": "0.1.0-draft",
-    "description": "Contract for the Workspace API that Tier 3 apps call to work cross-unit cases, tasks, files, notices and the directory. The five case operations are implemented for the same-client portal, and the notice board and directory routes run in the portal backend. The remaining Tier 3 operations are planned per docs/PLAN.md and the Layer 1 release conditions.\n\nIdentity: every request carries the signed-in user's Junctura access token. The Workspace backend verifies it (RS256 via JWKS), exchanges it through POST /v1/token-exchange for a short-lived delegated Core bearer and calls DX-OS on the user's behalf, so group and unit authorization keep being checked in the core. Tenant or app IDs in headers or bodies never supply authority.\n\nData sources: per decision #43 (docs/decisions/043-independent-participant-discovery-and-replay.md) the participant-scoped workflow execution is the authoritative case record for same-client/Tier 3 — listing and the exact caseId lookup go through GET /v1/workflows/executions with the delegated bearer, and there is no ws_cases mirror; notes, files and notices are app-owned records and objects in DX-OS; directory entries are read from the DX-OS directory. See docs/API.md for the weighting rules, pagination, error codes, idempotency semantics and the records/outbox payload.\n\nUpstream evidence: composed from the pinned DX-OS checkout excerpt .junctura/dxos-reference (revision 3e0ce519530057f47112f1a6b4f544202deb8bd9, file docs/contracts/foundation-api.openapi.json, SDK @junctura/server-client 0.3.0-rc.1). The delegated case routes also use the upstream contract reviewed in decision #43. Each operation lists the exact upstream calls under x-workspace-upstream.\n\nAuthority notes: the pinned DX-OS directory list operations require an enrolled tenant directory administrator, so GET /api/directory serves only callers whose own delegated authority carries it; the Workspace preserves the user's scope with no admin fallback (it never substitutes the app identity to widen access). Case routes currently verify azp against the enrolled same-client portal client. The Tier 3 onboarding allowlist remains planned. Every 503 junctura_unavailable after an upstream-dependent call may leave the outcome unknown when DX-OS has possibly already accepted a mutation; the documented recovery is an exact same-key retry. Pinned taskDueAt is absolute per step activation and does not establish per-activation relative step deadlines without a verified runtime mapping. The task inbox, claims, completion, form uploads and live events use the login bearer for DX-OS."
+    "description": "Contract for the Workspace API that Tier 3 apps call to work cross-unit cases, tasks, files, notices and the directory. The case operations, including case notes and scan-gated attachments, are implemented for the same-client portal, and the notice board, directory and task routes run in the portal backend. The remaining Tier 3 operations are planned per docs/PLAN.md and the Layer 1 release conditions.\n\nIdentity: every request carries the signed-in user's Junctura access token. The Workspace backend verifies it (RS256 via JWKS), exchanges it through POST /v1/token-exchange for a short-lived delegated Core bearer and calls DX-OS on the user's behalf, so group and unit authorization keep being checked in the core. Case participation is checked with that delegated bearer; app-owned case notes/files are read and written with the enrolled backend credential because DX-OS scopes v2 data by unit. Tenant or app IDs in headers or bodies never supply authority.\n\nData sources: per decision #43 (docs/decisions/043-independent-participant-discovery-and-replay.md) the participant-scoped workflow execution is the authoritative case record for same-client/Tier 3 — listing and the exact caseId lookup go through GET /v1/workflows/executions with the delegated bearer, and there is no ws_cases mirror; notes, files and notices are app-owned records and objects in DX-OS, and case notes/files are read and written with the enrolled backend credential after the participant lookup; directory entries are read from the DX-OS directory. See docs/API.md for the weighting rules, pagination, error codes, idempotency semantics and the records/outbox payload.\n\nUpstream evidence: composed from the pinned DX-OS checkout excerpt .junctura/dxos-reference (revision 3e0ce519530057f47112f1a6b4f544202deb8bd9, file docs/contracts/foundation-api.openapi.json, SDK @junctura/server-client 0.3.0-rc.1). The delegated case routes also use the upstream contract reviewed in decision #43. Each operation lists the exact upstream calls under x-workspace-upstream.\n\nAuthority notes: the pinned DX-OS directory list operations require an enrolled tenant directory administrator, so GET /api/directory serves only callers whose own delegated authority carries it; the Workspace preserves the user's scope with no admin fallback (it never substitutes the app identity to widen access). Case routes currently verify azp against the enrolled same-client portal client. The Tier 3 onboarding allowlist remains planned. Every 503 junctura_unavailable after an upstream-dependent call may leave the outcome unknown when DX-OS has possibly already accepted a mutation; the documented recovery is an exact same-key retry. Pinned taskDueAt is absolute per step activation and does not establish per-activation relative step deadlines without a verified runtime mapping. The task inbox, claims, completion, form uploads and live events use the login bearer for DX-OS."
   },
   "servers": [
     {
@@ -191,18 +191,50 @@
       }
     },
     "/api/cases/{caseId}/files": {
-      "post": {
-        "operationId": "attachCaseFile",
-        "summary": "Attach a file to a case",
-        "description": "Uploads attachment bytes (1 byte to 5 MiB, malware-scanned) to DX-OS object storage linked to the case record, then records the metadata (original name, media type, uploader) as a ws_case_files record. The object upload and the metadata record are two upstream writes; a failure between them leaves at most an unlisted object that quota reconciliation accounts for. Supply Idempotency-Key to make the metadata record create replay-safe.",
+      "get": {
+        "operationId": "listCaseFiles",
+        "summary": "List the readable attachments of a case",
+        "description": "Lists attachment metadata the caller may read for this case, newest first. Only files whose malware scan completed cleanly are listed; a pending or rejected upload never appears. The participant lookup uses the delegated user bearer and the app-owned records are read with the enrolled backend credential, so both participant units see the same clean attachments. Pass nextCursor unchanged with the same filters. Bytes download from the portal's authorized attachment route by the returned id.",
         "tags": ["files"],
         "security": [{ "userBearer": [] }],
-        "x-workspace-status": "planned",
+        "x-workspace-status": "implemented",
         "x-workspace-upstream": [
           "verify user token via JWKS",
           "POST /v1/token-exchange (exchangeUserToken)",
-          "POST /v2/objects (uploadObjectWithMetadata, recordRef = case record)",
-          "POST /v2/data/ws_case_files (createVersionedRecord)"
+          "GET /v1/workflows/executions (exact caseId under delegated participation)",
+          "GET /v2/data/ws_case_files with the enrolled backend credential (filtered by caseId and state=available)"
+        ],
+        "parameters": [
+          { "$ref": "#/components/parameters/CaseIdPath" },
+          { "$ref": "#/components/parameters/PageLimit" },
+          { "$ref": "#/components/parameters/PageCursor" }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of the case attachments.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/FileMetadataPage" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "503": { "$ref": "#/components/responses/UpstreamUnavailable" }
+        }
+      },
+      "post": {
+        "operationId": "attachCaseFile",
+        "summary": "Attach a file to a case",
+        "description": "Uploads attachment bytes (1 byte to 5 MiB, malware-scanned) to DX-OS object storage and records the metadata (original name, media type, uploader, case) as a ws_case_files record. The metadata record is created first in the pending state, then the object is uploaded with a recordRef to that metadata record; only after the object is clean and the record reaches available does the attachment appear in the list. A failure between the writes leaves a pending metadata record that is never listed; retry with the exact same Idempotency-Key and bytes to recover the same record and object. A rejected scan marks the record rejected and never publishes the bytes. The participant lookup uses the delegated user bearer; the app-owned metadata record and object write use the enrolled backend credential so the attachment stays readable from both participant units.",
+        "tags": ["files"],
+        "security": [{ "userBearer": [] }],
+        "x-workspace-status": "implemented",
+        "x-workspace-upstream": [
+          "verify user token via JWKS",
+          "POST /v1/token-exchange (exchangeUserToken)",
+          "GET /v1/workflows/executions (exact caseId under delegated participation)",
+          "POST /v2/data/ws_case_files with the enrolled backend credential (pending createVersionedRecord)",
+          "PUT /v2/objects/{objectId} with the enrolled backend credential (multipart uploadObjectWithMetadata, recordRef = ws_case_files record)",
+          "PATCH /v2/data/ws_case_files/{id} with the enrolled backend credential (state=available under If-Match)"
         ],
         "parameters": [
           { "$ref": "#/components/parameters/CaseIdPath" },
@@ -232,9 +264,80 @@
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/StagingConflict" },
           "413": { "$ref": "#/components/responses/FileTooLarge" },
           "415": { "$ref": "#/components/responses/UnsupportedMedia" },
           "422": { "$ref": "#/components/responses/MalwareDetected" },
+          "503": { "$ref": "#/components/responses/UpstreamUnavailable" }
+        }
+      }
+    },
+    "/api/cases/{caseId}/notes": {
+      "get": {
+        "operationId": "listCaseNotes",
+        "summary": "List the readable notes of a case",
+        "description": "Lists the case notes the caller may read, newest first, as app-owned ws_case_notes records linked to the exact case. The participant lookup uses the delegated user bearer and the app-owned records are read with the enrolled backend credential, so both participant units see the same notes. Pass nextCursor unchanged with the same filters.",
+        "tags": ["cases"],
+        "security": [{ "userBearer": [] }],
+        "x-workspace-status": "implemented",
+        "x-workspace-upstream": [
+          "verify user token via JWKS",
+          "POST /v1/token-exchange (exchangeUserToken)",
+          "GET /v1/workflows/executions (exact caseId under delegated participation)",
+          "GET /v2/data/ws_case_notes with the enrolled backend credential (filtered by caseId)"
+        ],
+        "parameters": [
+          { "$ref": "#/components/parameters/CaseIdPath" },
+          { "$ref": "#/components/parameters/PageLimit" },
+          { "$ref": "#/components/parameters/PageCursor" }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of the case notes.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CaseNotePage" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "503": { "$ref": "#/components/responses/UpstreamUnavailable" }
+        }
+      },
+      "post": {
+        "operationId": "createCaseNote",
+        "summary": "Add a note to a case",
+        "description": "Adds one note to the case as the caller's verified display name and unit. The record is app-owned in ws_case_notes and linked by caseId and executionId; a retry with the same Idempotency-Key and text replays the first stored note. The participant lookup uses the delegated user bearer; the note is written with the enrolled backend credential so it stays readable from both participant units.",
+        "tags": ["cases"],
+        "security": [{ "userBearer": [] }],
+        "x-workspace-status": "implemented",
+        "x-workspace-upstream": [
+          "verify user token via JWKS",
+          "POST /v1/token-exchange (exchangeUserToken)",
+          "GET /v1/workflows/executions (exact caseId under delegated participation)",
+          "POST /v2/data/ws_case_notes with the enrolled backend credential (createVersionedRecord)"
+        ],
+        "parameters": [
+          { "$ref": "#/components/parameters/CaseIdPath" },
+          { "$ref": "#/components/parameters/IdempotencyKeyOptional" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CaseNoteCreate" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Note stored.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CaseNote" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/IdempotencyKeyReused" },
           "503": { "$ref": "#/components/responses/UpstreamUnavailable" }
         }
       }
@@ -1127,6 +1230,36 @@
         "required": ["taskId", "caseId", "completionStatus"],
         "additionalProperties": false
       },
+      "CaseNote": {
+        "type": "object",
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Uuid" },
+          "caseId": { "$ref": "#/components/schemas/Uuid" },
+          "executionId": { "$ref": "#/components/schemas/ExecutionId" },
+          "text": { "type": "string", "minLength": 1, "maxLength": 1000 },
+          "author": { "$ref": "#/components/schemas/Actor" },
+          "createdAt": { "$ref": "#/components/schemas/DateTime" }
+        },
+        "required": ["id", "caseId", "executionId", "text", "author", "createdAt"],
+        "additionalProperties": false
+      },
+      "CaseNoteCreate": {
+        "type": "object",
+        "properties": {
+          "text": { "type": "string", "minLength": 1, "maxLength": 1000 }
+        },
+        "required": ["text"],
+        "additionalProperties": false
+      },
+      "CaseNotePage": {
+        "type": "object",
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/CaseNote" }, "maxItems": 100 },
+          "nextCursor": { "anyOf": [{ "type": "string", "minLength": 1, "maxLength": 1024, "pattern": "^[A-Za-z0-9_-]+$" }, { "type": "null" }] }
+        },
+        "required": ["items", "nextCursor"],
+        "additionalProperties": false
+      },
       "FileMetadata": {
         "type": "object",
         "properties": {
@@ -1139,6 +1272,15 @@
           "uploadedAt": { "$ref": "#/components/schemas/DateTime" }
         },
         "required": ["id", "caseId", "name", "mediaType", "size", "uploadedBy", "uploadedAt"],
+        "additionalProperties": false
+      },
+      "FileMetadataPage": {
+        "type": "object",
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/FileMetadata" }, "maxItems": 100 },
+          "nextCursor": { "anyOf": [{ "type": "string", "minLength": 1, "maxLength": 1024, "pattern": "^[A-Za-z0-9_-]+$" }, { "type": "null" }] }
+        },
+        "required": ["items", "nextCursor"],
         "additionalProperties": false
       },
       "NoticeAudience": {
@@ -1453,6 +1595,10 @@
       },
       "IdempotencyConflict": {
         "description": "The Idempotency-Key is bound to a different logical request in the same scope.",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      },
+      "StagingConflict": {
+        "description": "A concurrent upload attempt for the same object was invalidated; retry the attachment with a fresh upload attempt.",
         "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
       },
       "IdempotencyKeyReused": {

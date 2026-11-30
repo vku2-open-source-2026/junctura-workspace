@@ -84,6 +84,7 @@ const makeApi = (options: {
         if (result instanceof Error) throw result;
         return result as never;
       },
+      postForm: async () => { throw new Error("not used here"); },
     },
   };
 };

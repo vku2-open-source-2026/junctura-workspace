@@ -54,6 +54,7 @@ function makeApi(handlers: Handlers = {}) {
       return result as Blob;
     },
     postBytes: async () => { throw new Error("not used here"); },
+    postForm: async () => { throw new Error("not used here"); },
   };
   return { api, gets, posts, blobs };
 }

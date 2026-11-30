@@ -195,6 +195,37 @@ export interface CaseHistoryPage {
   nextCursor: string | null;
 }
 
+/** One readable note of a case, newest first in the list response. */
+export interface CaseNoteEntry {
+  id: string;
+  caseId: string;
+  executionId: string;
+  text: string;
+  author: NoticeAuthor;
+  createdAt: string;
+}
+
+export interface CaseNotePage {
+  items: readonly CaseNoteEntry[];
+  nextCursor: string | null;
+}
+
+/** One readable attachment metadata record of a case; bytes download separately. */
+export interface CaseAttachment {
+  id: string;
+  caseId: string;
+  name: string;
+  mediaType: string;
+  size: number;
+  uploadedBy: NoticeAuthor;
+  uploadedAt: string;
+}
+
+export interface CaseAttachmentPage {
+  items: readonly CaseAttachment[];
+  nextCursor: string | null;
+}
+
 export interface CaseOptionsWorkflow {
   id: string;
   name: string;
