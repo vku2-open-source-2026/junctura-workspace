@@ -1,0 +1,11 @@
+{
+  "tenant": "production",
+  "baseUrl": "http://127.0.0.1:18080",
+  "issuer": "http://127.0.0.1:18080/identity/realms/junctura",
+  "clientId": "app-wsacc-20261130t181036z",
+  "appId": "55d23ef4-d836-48d2-a89c-c888aa511246",
+  "redirectUri": "http://127.0.0.1:9876/callback",
+  "providerOrigin": "https://workspace-acceptance.invalid",
+  "operator": "acc-admin-5d32e85d77db",
+  "approver": "acc-admin-b1f6899b8fec"
+}

@@ -1,0 +1,123 @@
+ Image junctura-core:local Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 503B done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 817B done
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20
+#3 DONE 0.1s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 521B done
+#4 DONE 0.1s
+
+#5 [internal] load build context
+#5 transferring context: 24.24kB 0.0s done
+#5 DONE 0.0s
+
+#6 [1/7] FROM docker.io/library/node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20
+#6 resolve docker.io/library/node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20 0.1s done
+#6 DONE 0.1s
+
+#7 [2/7] WORKDIR /app
+#7 CACHED
+
+#8 [3/7] COPY --chown=node:node src/ ./src/
+#8 CACHED
+
+#9 [4/7] COPY --chown=node:node infra/flowable/capability-single.bpmn20.xml ./infra/flowable/capability-single.bpmn20.xml
+#9 CACHED
+
+#10 [5/7] COPY --chown=node:node scripts/check-health.mjs ./scripts/check-health.mjs
+#10 CACHED
+
+#11 [6/7] COPY --chown=node:node scripts/init-workflows.mjs ./scripts/init-workflows.mjs
+#11 CACHED
+
+#12 [7/7] COPY --chown=node:node LICENSE NOTICE THIRD-PARTY.md ./
+#12 CACHED
+
+#13 exporting to image
+#13 exporting layers done
+#13 exporting manifest sha256:4ac66273723f8c19d510548d55b1e390c76d8b06b64711c79cbba981c09ddd2f done
+#13 exporting config sha256:e44b17cdb6ea941a20447590a4628c6ab88c090433e15f997791de5713cbe483 done
+#13 exporting attestation manifest sha256:5ff19503df3217fe0e80bd7ecee8eed80ff13b10e01e2249a875b418b7521bfa 0.0s done
+#13 exporting manifest list sha256:70c57b11a35b351d7941491f2db6d1952a42d47e42ade40cf583740beb0bcadb 0.0s done
+#13 naming to docker.io/library/junctura-core:local done
+#13 unpacking to docker.io/library/junctura-core:local done
+#13 DONE 0.1s
+
+#14 resolving provenance for metadata file
+#14 DONE 0.0s
+ Image junctura-core:local Built 
+ Container jx-acc-dxos-database-1 Running 
+ Container jx-acc-dxos-clamav-1 Running 
+ Container jx-acc-dxos-objects-1 Running 
+ Container jx-acc-dxos-database-1 Waiting 
+ Container jx-acc-dxos-clamav-1 Waiting 
+ Container jx-acc-dxos-search-1 Starting 
+ Container jx-acc-dxos-secrets-1 Starting 
+ Container jx-acc-dxos-database-1 Healthy 
+ Container jx-acc-dxos-workflow-1 Starting 
+ Container jx-acc-dxos-identity-1 Starting 
+ Container jx-acc-dxos-data-migrate-1 Starting 
+ Container jx-acc-dxos-search-1 Started 
+ Container jx-acc-dxos-secrets-1 Started 
+ Container jx-acc-dxos-secrets-1 Waiting 
+ Container jx-acc-dxos-workflow-1 Started 
+ Container jx-acc-dxos-workflow-1 Waiting 
+ Container jx-acc-dxos-identity-1 Started 
+ Container jx-acc-dxos-identity-1 Waiting 
+ Container jx-acc-dxos-data-migrate-1 Started 
+ Container jx-acc-dxos-data-migrate-1 Waiting 
+ Container jx-acc-dxos-secrets-1 Healthy 
+ Container jx-acc-dxos-secrets-init-1 Starting 
+ Container jx-acc-dxos-clamav-1 Healthy 
+ Container jx-acc-dxos-secrets-init-1 Started 
+ Container jx-acc-dxos-secrets-init-1 Waiting 
+ Container jx-acc-dxos-secrets-init-1 Exited 
+ Container jx-acc-dxos-data-migrate-1 Exited 
+ Container jx-acc-dxos-data-1 Starting 
+ Container jx-acc-dxos-data-1 Started 
+ Container jx-acc-dxos-workflow-1 Healthy 
+ Container jx-acc-dxos-workflow-init-1 Starting 
+ Container jx-acc-dxos-workflow-init-1 Started 
+ Container jx-acc-dxos-workflow-init-1 Waiting 
+ Container jx-acc-dxos-workflow-init-1 Exited 
+ Container jx-acc-dxos-identity-1 Healthy 
+ Container jx-acc-dxos-core-1 Starting 
+ Container jx-acc-dxos-core-1 Started 
+ Container jx-acc-dxos-core-1 Waiting 
+ Container jx-acc-dxos-core-1 Healthy 
+ Container jx-acc-dxos-gateway-1 Starting 
+ Container jx-acc-dxos-gateway-1 Started 
+ Container jx-acc-dxos-gateway-1 Waiting 
+ Container jx-acc-dxos-workflow-1 Waiting 
+ Container jx-acc-dxos-core-1 Waiting 
+ Container jx-acc-dxos-secrets-init-1 Waiting 
+ Container jx-acc-dxos-search-1 Waiting 
+ Container jx-acc-dxos-clamav-1 Waiting 
+ Container jx-acc-dxos-data-migrate-1 Waiting 
+ Container jx-acc-dxos-objects-1 Waiting 
+ Container jx-acc-dxos-secrets-1 Waiting 
+ Container jx-acc-dxos-data-1 Waiting 
+ Container jx-acc-dxos-database-1 Waiting 
+ Container jx-acc-dxos-identity-1 Waiting 
+ Container jx-acc-dxos-workflow-init-1 Waiting 
+ Container jx-acc-dxos-secrets-init-1 Exited 
+ Container jx-acc-dxos-workflow-init-1 Exited 
+ Container jx-acc-dxos-data-migrate-1 Exited 
+ Container jx-acc-dxos-objects-1 Healthy 
+ Container jx-acc-dxos-core-1 Healthy 
+ Container jx-acc-dxos-workflow-1 Healthy 
+ Container jx-acc-dxos-data-1 Healthy 
+ Container jx-acc-dxos-secrets-1 Healthy 
+ Container jx-acc-dxos-identity-1 Healthy 
+ Container jx-acc-dxos-search-1 Healthy 
+ Container jx-acc-dxos-clamav-1 Healthy 
+ Container jx-acc-dxos-database-1 Healthy 
+ Container jx-acc-dxos-gateway-1 Healthy 
+Gateway liveness and configured Foundation readiness passed

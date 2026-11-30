@@ -1,8 +1,0 @@
-PASS  GET /api/pack công khai — Gói Giáo dục 0.2.0
-PASS  GET /api/me xác minh đơn vị/nhóm người gửi — truong-tieu-hoc-a1/hoc-vu
-PASS  GET /api/cases/options theo gói — Chuyển trường → 1 đơn vị nhận
-FAIL  Điều hành: ghi nhận số nền trước khi mở hồ sơ — GET /api/operations/summary: HTTP 403 forbidden
-PASS  Mở hồ sơ liên đơn vị + phát lại cùng khóa — caseId 5e7a5eee-9e6a-41b9-ab0b-33526060d438
-PASS  Bên nhận thấy hồ sơ dưới token của mình — chuyen-truong / running
-FAIL  Việc hôm nay: bước đầu trong hộp việc bên nhận — task tiep-nhan-ho-so at phong-giao-duc-huyen-a/van-thu: timed out (GET /api/tasks: HTTP 403 forbidden)
-acceptance run: task tiep-nhan-ho-so at phong-giao-duc-huyen-a/van-thu: timed out (GET /api/tasks: HTTP 403 forbidden)
