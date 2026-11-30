@@ -17,7 +17,7 @@ import { join } from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { appToken, call, consoleToken, readJsonFile, totp, waitFor, writePrivateJson, writePublicJson } from "./acceptance-lib.mjs";
+import { appToken, freshTotp, call, consoleToken, mergeDeploymentUnits, readJsonFile, totp, waitFor, writePrivateJson, writePublicJson } from "./acceptance-lib.mjs";
 import { planPackInstall } from "./pack-install.mjs";
 import {
   buildExecutablePlan,
@@ -111,28 +111,103 @@ async function findUser(admin, username) {
   return users.find(user => user.username === username) ?? null;
 }
 
-async function ensureAdmin(admin, username) {
-  const user = await findUser(admin, username);
-  if (!user) fail(`${username} is missing: run npm run env:provision -- --tenants production in the DX-OS worktree`);
+/**
+ * The Admin REST API has no operation to enroll an OTP credential on an
+ * existing user, so acceptance never touches the provisioned admin accounts.
+ * It copies the source admin's roles, groups and management permissions onto a
+ * disposable account created together with its password and authenticator.
+ */
+async function createAcceptanceAdmin(stack, { tenant, args, source = "admin1" }) {
+  const origin = await findUser(stack.admin, source);
+  if (!origin) fail(`${source} is missing: run npm run env:provision -- --tenants production in the DX-OS worktree`);
+  const groups = await adminJson(stack.admin, `users/${origin.id}/groups`);
+  const mappings = await adminJson(stack.admin, `users/${origin.id}/role-mappings`);
+
+  const username = `acc-admin-${randomBytes(6).toString("hex")}`;
   const value = password();
-  const updated = await admin(`users/${user.id}/reset-password`, { type: "password", value, temporary: false }, "PUT");
-  if (updated.status !== 204) fail(`could not reset the ${username} password`);
-  const current = await adminJson(admin, `users/${user.id}`);
-  if (current.enabled === false) await adminJson(admin, `users/${user.id}`, { method: "PUT", body: { ...current, enabled: true } });
-  const credentials = await adminJson(admin, `users/${user.id}/credentials`);
-  for (const credential of credentials.filter(item => item.type === "otp")) {
-    const deleted = await admin(`users/${user.id}/credentials/${credential.id}`, undefined, "DELETE");
-    if (deleted.status !== 204) fail(`could not replace the ${username} authenticator`);
-  }
   const otpSecret = randomBytes(20).toString("base64url");
-  const created = await admin(`users/${user.id}/credentials`, {
-    type: "otp",
-    userLabel: "Acceptance authenticator",
-    secretData: JSON.stringify({ value: otpSecret }),
-    credentialData: JSON.stringify({ subType: "totp", digits: 6, period: 30, algorithm: "HmacSHA1", counter: 0 }),
+  const created = await stack.admin("users", {
+    username,
+    enabled: true,
+    firstName: "Acceptance",
+    lastName: "Admin",
+    email: `${username}@example.invalid`,
+    emailVerified: true,
+    attributes: { tenant_id: [tenant] },
+    credentials: [
+      { type: "password", value, temporary: false },
+      {
+        type: "otp",
+        userLabel: "Acceptance authenticator",
+        secretData: JSON.stringify({ value: otpSecret }),
+        credentialData: JSON.stringify({ subType: "totp", digits: 6, period: 30, algorithm: "HmacSHA1", counter: 0 }),
+      },
+    ],
   }, "POST");
-  if (![201, 204].includes(created.status)) fail(`could not enroll the ${username} authenticator (${created.status})`);
-  return { id: user.id, username, password: value, otpSecret };
+  if (created.status !== 201) fail(`could not create the acceptance admin (${created.status})`);
+  const id = created.headers.get("location").split("/").at(-1);
+  await rememberCreatedAdmin(args, { id, username });
+
+  for (const group of groups) await addUserToGroup(stack.admin, id, group.id);
+  if (mappings.realmMappings?.length) {
+    const mapped = await stack.admin(`users/${id}/role-mappings/realm`, mappings.realmMappings, "POST");
+    if (mapped.status !== 204) fail(`could not copy the ${source} realm roles (${mapped.status})`);
+  }
+  for (const entry of Object.values(mappings.clientMappings ?? {})) {
+    if (!entry?.mappings?.length) continue;
+    const mapped = await stack.admin(`users/${id}/role-mappings/clients/${entry.id}`, entry.mappings, "POST");
+    if (mapped.status !== 204) fail(`could not copy the ${source} ${entry.client} roles (${mapped.status})`);
+  }
+  const copied = await stack.sql(`INSERT INTO app_private.principals
+    (tenant_id,issuer,subject,management_client,permissions,enabled)
+    SELECT tenant_id,issuer,${stack.q(id)},management_client,permissions,enabled
+    FROM app_private.principals
+    WHERE tenant_id=${stack.q(tenant)} AND issuer=${stack.q(stack.issuer)} AND subject=${stack.q(origin.id)}
+    ON CONFLICT (tenant_id,issuer,subject,management_client) DO UPDATE
+      SET permissions=EXCLUDED.permissions,enabled=EXCLUDED.enabled
+    RETURNING subject;`);
+  if (!copied.split(/\r?\n/).includes(id)) fail(`could not copy the ${source} management permissions`);
+  return { id, username, password: value, otpSecret };
+}
+
+async function rememberCreatedAdmin(args, user) {
+  const path = join(args["secret-dir"], "created-users.json");
+  let created = [];
+  try {
+    created = await readJsonFile(path);
+  } catch { /* the first account of the run */ }
+  created.push({ username: user.username, subject: user.id });
+  await writePrivateJson(path, created);
+}
+
+async function cleanupAdmins({ stack, args }) {
+  let created = [];
+  try {
+    created = await readJsonFile(join(args["secret-dir"], "created-users.json"));
+  } catch {
+    console.log("cleanup: no acceptance admins were created");
+    return;
+  }
+  for (const entry of Array.isArray(created) ? created : []) {
+    if (typeof entry?.username === "string") {
+      const user = await findUser(stack.admin, entry.username);
+      if (user) {
+        const deleted = await stack.admin(`users/${user.id}`, undefined, "DELETE");
+        if (deleted.status !== 204) fail(`could not delete ${entry.username} (${deleted.status})`);
+        console.log(`cleanup: removed ${entry.username}`);
+      } else {
+        console.log(`cleanup: ${entry.username} is already gone`);
+      }
+    }
+    if (typeof entry?.subject === "string") {
+      try {
+        await stack.sql(`DELETE FROM app_private.principals
+          WHERE tenant_id=${stack.q(args.tenant)} AND issuer=${stack.q(stack.issuer)} AND subject=${stack.q(entry.subject)};`);
+      } catch (error) {
+        console.log(`cleanup: could not remove the ${entry.subject} management permissions (${error.message})`);
+      }
+    }
+  }
 }
 
 async function templateMappers(admin, tenant) {
@@ -194,9 +269,9 @@ async function enrollApplication(stack, { clientId, tenant, owner, approver }) {
     ON CONFLICT (tenant_id,issuer,oauth_client_id) DO UPDATE SET
       owner_subject=EXCLUDED.owner_subject,provider_origin=EXCLUDED.provider_origin,resource_subject=EXCLUDED.resource_subject,enabled=true
     RETURNING oauth_client_id;`);
-  if (enrollment !== clientId) fail("the application enrollment row was not written");
-  const ownerToken = await consoleToken(stack.issuer, owner.username, owner.password, totp(owner.otpSecret));
-  const approverToken = await consoleToken(stack.issuer, approver.username, approver.password, totp(approver.otpSecret));
+  if (enrollment.split("\n")[0] !== clientId) fail("the application enrollment row was not written");
+  const ownerToken = await consoleToken(stack.issuer, owner.username, owner.password, await freshTotp(owner.otpSecret));
+  const approverToken = await consoleToken(stack.issuer, approver.username, approver.password, await freshTotp(approver.otpSecret));
   const created = await call(stack.base, "/v1/applications", {
     method: "POST",
     token: ownerToken,
@@ -239,18 +314,28 @@ async function readApp(stack, appId, token) {
 }
 
 async function patchDeploymentUnits(stack, appId, token, { ownerUnit, units }) {
-  const { etag } = await readApp(stack, appId, token);
+  const { app, etag } = await readApp(stack, appId, token);
+  // Keep units of earlier packs: DX-OS refuses to remove a unit that still has
+  // assignments, and a deployment unit alone grants no user any access.
+  const deploymentUnits = mergeDeploymentUnits(app.deploymentUnits, units);
   await call(stack.base, `/v1/applications/${encodeURIComponent(appId)}`, {
     method: "PATCH",
     token,
     expected: [200],
     headers: { "If-Match": etag },
-    body: { displayName: "Workspace acceptance", ownerUnit, deploymentUnits: units },
+    body: { displayName: "Workspace acceptance", ownerUnit, deploymentUnits },
   });
 }
 
 async function directoryPut(stack, token, path, body, expected = [200, 201]) {
-  await call(stack.base, `/v1/directory/${path}`, { method: "PUT", token, expected, body });
+  // The Directory answers 409 while an earlier write still reconciles with the
+  // identity provider; the same PUT is idempotent, so it is retried briefly.
+  for (let attempt = 1; ; attempt += 1) {
+    const { response } = await call(stack.base, `/v1/directory/${path}`, { method: "PUT", token, expected: [...expected, 409], body });
+    if (response.status !== 409) return;
+    if (attempt >= 15) fail(`PUT /v1/directory/${path} stayed in conflict`);
+    await new Promise(resolve => setTimeout(resolve, 2000));
+  }
 }
 
 async function ensureUser(stack, { username, tenant, roles, realmRoleNames }) {
@@ -279,8 +364,8 @@ async function ensureUser(stack, { username, tenant, roles, realmRoleNames }) {
     });
   }
   await addUserToGroup(stack.admin, user.id, stack.group.id);
-  const realmRoles = await realmRoles(stack.admin, realmRoleNames);
-  const assigned = await stack.admin(`users/${user.id}/role-mappings/realm`, realmRoles, "POST");
+  const userRealmRoles = await realmRoles(stack.admin, realmRoleNames);
+  const assigned = await stack.admin(`users/${user.id}/role-mappings/realm`, userRealmRoles, "POST");
   if (assigned.status !== 204) fail(`could not assign realm roles to ${username} (${assigned.status})`);
   return { id: user.id, username, password: value, roles };
 }
@@ -319,7 +404,7 @@ async function putAuditPrincipal(stack, { tenant, subject, clientId }) {
     ON CONFLICT (tenant_id,issuer,subject,management_client) DO UPDATE
       SET permissions=EXCLUDED.permissions,enabled=true
     RETURNING subject;`);
-  if (inserted !== subject) fail("the audit principal row was not written");
+  if (inserted.split("\n")[0] !== subject) fail("the audit principal row was not written");
 }
 
 function valueForField(field, runId) {
@@ -468,8 +553,9 @@ async function installAndSelect({ stack, tenant, packDir, config }) {
 
 async function createAppAndEnrollment({ stack, tenant, args }) {
   const clientId = `${APP_CLIENT_PREFIX}${args["run-id"].toLowerCase()}`;
-  const owner = await ensureAdmin(stack.admin, "admin1");
-  const approver = await ensureAdmin(stack.admin, "admin2");
+  const owner = await createAcceptanceAdmin(stack, { tenant, args });
+  // The approval command refuses the owner as approver, so keep a second disposable subject.
+  const approver = await createAcceptanceAdmin(stack, { tenant, args });
   const client = await ensureClient(stack, {
     clientId,
     tenant,
@@ -534,8 +620,8 @@ async function setupPack({ stack, tenant, args }) {
   const bootstrap = await readJsonFile(join(args["state-dir"], "bootstrap.json"));
   const secret = await readJsonFile(join(args["secret-dir"], "bootstrap.secret.json"));
   const operator = secret.operators[bootstrap.operator];
-  let operatorToken = await consoleToken(stack.issuer, bootstrap.operator, operator.password, totp(operator.otpSecret));
-  const refreshOperator = () => consoleToken(stack.issuer, bootstrap.operator, operator.password, totp(operator.otpSecret));
+  let operatorToken = await consoleToken(stack.issuer, bootstrap.operator, operator.password, await freshTotp(operator.otpSecret));
+  const refreshOperator = async () => consoleToken(stack.issuer, bootstrap.operator, operator.password, await freshTotp(operator.otpSecret));
   const config = readLifecycleConfig({
     JUNCTURA_URL: stack.base,
     JUNCTURA_TENANT: tenant,
@@ -663,7 +749,7 @@ async function bumpPack({ stack, tenant, args }) {
   const secret = await readJsonFile(join(args["secret-dir"], "bootstrap.secret.json"));
   const previous = await readJsonFile(join(args["state-dir"], `state-${args["pack-name"]}.json`));
   const operator = secret.operators[bootstrap.operator];
-  const operatorToken = await consoleToken(stack.issuer, bootstrap.operator, operator.password, totp(operator.otpSecret));
+  const operatorToken = await consoleToken(stack.issuer, bootstrap.operator, operator.password, await freshTotp(operator.otpSecret));
   const [major, minor, patch] = previous.pack.version.split("-", 1)[0].split(".").map(Number);
   const nextVersion = `${major}.${minor}.${patch + 1}`;
   const target = join(args["state-dir"], "packs", `${previous.pack.id}-${nextVersion}`);
@@ -681,7 +767,7 @@ async function bumpPack({ stack, tenant, args }) {
     JUNCTURA_OPERATOR_TOKEN: operatorToken,
   });
   const { pack, contentHash } = await installAndSelect({ stack, tenant, packDir: target, config });
-  const refreshedOperator = await consoleToken(stack.issuer, bootstrap.operator, operator.password, totp(operator.otpSecret));
+  const refreshedOperator = await consoleToken(stack.issuer, bootstrap.operator, operator.password, await freshTotp(operator.otpSecret));
   const definitions = await call(stack.base, "/v1/workflows/definitions", { token: refreshedOperator, expected: [200] });
   const definition = definitions.value.items.find(item => item.key === previous.pack.workflowId);
   if (!definition) fail(`the installed definitions do not carry ${previous.pack.workflowId}`);
@@ -757,7 +843,7 @@ async function seedNotice(stack, { serviceToken, app, user, pack, runId, authorU
 export async function main(argv = process.argv.slice(2), { env = process.env } = {}) {
   const { values } = parseArgs({ args: argv, options: OPTIONS });
   if (values.help) {
-    console.log("Usage: node --env-file=.env scripts/acceptance-setup.mjs --mode bootstrap|pack|bump ...");
+    console.log("Usage: node --env-file=.env scripts/acceptance-setup.mjs --mode bootstrap|pack|bump|cleanup ...");
     return 0;
   }
   for (const required of ["mode", "run-id", "state-dir", "secret-dir", "pack-dir", "portal-env", "portal-origin", "dxos-dir"]) {
@@ -767,7 +853,7 @@ export async function main(argv = process.argv.slice(2), { env = process.env } =
     fail("--tenant must be production or demo for the provisioned demo accounts");
   }
   if (!/^[A-Za-z0-9-]{1,32}$/.test(values["run-id"] ?? "")) fail("--run-id must be 1-32 letters, digits or hyphens");
-  if (values.mode !== "bootstrap" && !values["pack-name"]) fail("--pack-name is required for pack and bump modes");
+  if (["pack", "bump"].includes(values.mode) && !values["pack-name"]) fail("--pack-name is required for pack and bump modes");
   const dxos = values["dxos-dir"];
   const helpers = await import(pathToFileURL(join(dxos, "scripts", "lib", "demo-stack.mjs")).href);
   const base = values["base-url"] ?? env.PUBLIC_URL ?? `http://127.0.0.1:8080`;
@@ -779,6 +865,8 @@ export async function main(argv = process.argv.slice(2), { env = process.env } =
     await setupPack({ stack, tenant: values.tenant, args: values });
   } else if (values.mode === "bump") {
     await bumpPack({ stack, tenant: values.tenant, args: values });
+  } else if (values.mode === "cleanup") {
+    await cleanupAdmins({ stack, args: values });
   } else {
     fail(`unknown mode ${values.mode}`);
   }

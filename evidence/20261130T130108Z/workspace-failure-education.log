@@ -1,0 +1,13 @@
+portal-1  | {"level":"info","ts":1796043984.134594,"msg":"maxprocs: Leaving GOMAXPROCS=2: CPU quota undefined"}
+portal-1  | {"level":"info","ts":1796043984.1351173,"msg":"GOMEMLIMIT is updated","GOMEMLIMIT":15096954470,"previous":9223372036854775807}
+portal-1  | {"level":"info","ts":1796043984.1354387,"msg":"using config from file","file":"/etc/caddy/Caddyfile"}
+portal-1  | {"level":"info","ts":1796043984.135444,"msg":"adapted config to JSON","adapter":"caddyfile"}
+portal-1  | {"level":"warn","ts":1796043984.135447,"msg":"Caddyfile input is not formatted; run 'caddy fmt --overwrite' to fix inconsistencies","adapter":"caddyfile","file":"/etc/caddy/Caddyfile","line":5}
+portal-1  | {"level":"warn","ts":1796043984.135492,"logger":"admin","msg":"admin endpoint disabled"}
+portal-1  | {"level":"info","ts":1796043984.1616113,"logger":"tls.cache.maintenance","msg":"started background certificate maintenance","cache":"0x153798adec80"}
+portal-1  | {"level":"info","ts":1796043984.1681147,"logger":"http.auto_https","msg":"enabling automatic HTTP->HTTPS redirects","server_name":"srv0"}
+portal-1  | {"level":"info","ts":1796043984.3062654,"logger":"http","msg":"servers shutting down with eternal grace period"}
+portal-1  | {"level":"info","ts":1796043984.3067846,"logger":"tls.cache.maintenance","msg":"stopped background certificate maintenance","cache":"0x153798adec80"}
+portal-1  | {"level":"error","ts":1796043984.3071082,"msg":"loading initial config: loading new config: http app module: start: listening on :5180: listen tcp :5180: bind: address already in use"}
+api-1     | Serving the pack projection of "Gói Giáo dục" (education 0.2.0) from /packs/current
+api-1     | Junctura Workspace portal API listening on http://127.0.0.1:5190

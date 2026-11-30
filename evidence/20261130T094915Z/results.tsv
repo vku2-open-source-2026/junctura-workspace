@@ -1,0 +1,2 @@
+1	DX-OS	PASS	healthcheck /health và /ready
+1	DX-OS	FAIL	npm run test:integration (smoke có sẵn)

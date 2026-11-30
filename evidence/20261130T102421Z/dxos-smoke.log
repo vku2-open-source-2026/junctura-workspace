@@ -1,0 +1,19 @@
+✔ public process and OIDC boundary methods conform without changing their wire representations (3413.551804ms)
+✔ gateway preserves health and exposes real OIDC discovery/readiness (179.188652ms)
+✔ gateway rejects missing/invalid credentials and trusts only verified tenant membership (594.913308ms)
+✔ SSO completes a real authorization-code + PKCE flow and revokes the session (1808.892962ms)
+✔ structured data CRUD enforces roles, input limits and tenant isolation in API and SQL (2039.894047ms)
+✔ structured data pages three records with limit two in ascending and descending order (737.243418ms)
+✔ object storage round trips opaque bytes and rejects cross-tenant access and unsafe uploads (1094.843724ms)
+✔ workflow engine enforces tenant ownership, durable idempotency, completion and cancellation (4244.075941ms)
+✔ all five Cores preserve a technical fixture through dependency failure and container recreation (37492.12437ms)
+✔ identity outage fails closed while process health remains accurate, then recovers (22901.808964ms)
+Foundation conformance: 146 responses, 26 successful operations (core)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 75153.159348

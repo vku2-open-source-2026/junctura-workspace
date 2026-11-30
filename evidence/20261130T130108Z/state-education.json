@@ -1,0 +1,230 @@
+{
+  "runId": "20261130T130108Z",
+  "tenant": "production",
+  "baseUrl": "http://127.0.0.1:18080",
+  "issuer": "http://127.0.0.1:18080/identity/realms/junctura",
+  "portalOrigin": "http://127.0.0.1:5180",
+  "app": {
+    "appId": "7c9914d0-e1fa-4cd1-b81d-485e495e4b2a",
+    "clientId": "app-wsacc-20261130t130108z",
+    "redirectUri": "http://127.0.0.1:9876/callback"
+  },
+  "pack": {
+    "id": "education",
+    "version": "0.2.0",
+    "contentHash": "0b37550fe676ad6a3bc90637838fa1ed29e7a815262fbc55f389a14fd3535315",
+    "dir": "/home/nguyen/jx-ws-27/examples/packs/education",
+    "definitionId": "chuyentruong:1:ab7e2b99-ecbe-11f1-9a68-0e1fd475fbc2",
+    "workflowId": "chuyentruong"
+  },
+  "scenario": {
+    "workflow": {
+      "id": "chuyentruong",
+      "name": "Chuyển trường",
+      "recordType": "chuyen-truong",
+      "openRole": "hoc-vu",
+      "steps": [
+        {
+          "id": "tiep-nhan-ho-so",
+          "role": "van-thu",
+          "unitTypes": [
+            "phong-giao-duc"
+          ]
+        },
+        {
+          "id": "xet-duyet",
+          "role": "lanh-dao",
+          "unitTypes": [
+            "phong-giao-duc"
+          ]
+        },
+        {
+          "id": "thong-bao-ket-qua",
+          "role": "hoc-vu",
+          "unitTypes": [
+            "truong"
+          ]
+        }
+      ]
+    },
+    "sender": {
+      "unit": "truong-tieu-hoc-a1",
+      "group": "hoc-vu",
+      "username": "truong-tieu-hoc-a1/hoc-vu"
+    },
+    "receiver": {
+      "unit": "phong-giao-duc-huyen-a",
+      "group": "van-thu",
+      "username": "phong-giao-duc-huyen-a/van-thu"
+    },
+    "steps": [
+      {
+        "stepKey": "tiep-nhan-ho-so",
+        "username": "phong-giao-duc-huyen-a/van-thu",
+        "unit": "phong-giao-duc-huyen-a",
+        "group": "van-thu",
+        "decision": "tiep-nhan",
+        "form": {
+          "ghi-chu-tiep-nhan": "Nghiệm thu ghi-chu-tiep-nhan 20261130T130108Z"
+        }
+      },
+      {
+        "stepKey": "xet-duyet",
+        "username": "phong-giao-duc-huyen-a/lanh-dao",
+        "unit": "phong-giao-duc-huyen-a",
+        "group": "lanh-dao",
+        "decision": "chap-nhan",
+        "form": {
+          "so-cong-van": "Nghiệm thu so-cong-van 20261130T130108Z",
+          "ngay-cong-van": "2026-11-30"
+        }
+      },
+      {
+        "stepKey": "thong-bao-ket-qua",
+        "username": "truong-tieu-hoc-a1/hoc-vu",
+        "unit": "truong-tieu-hoc-a1",
+        "group": "hoc-vu",
+        "decision": "hoan-tat",
+        "form": {
+          "lop-nhan-hoc-sinh": "Nghiệm thu lop-nhan-hoc-sinh 20261130T130108Z"
+        }
+      }
+    ],
+    "open": {
+      "recordType": "chuyen-truong",
+      "receiverUnit": "phong-giao-duc-huyen-a",
+      "subject": "Hồ sơ nghiệm thu education 20261130T130108Z",
+      "input": {
+        "ho-ten-hoc-sinh": "Nghiệm thu ho-ten-hoc-sinh 20261130T130108Z",
+        "lop-hien-tai": "Nghiệm thu lop-hien-tai 20261130T130108Z",
+        "truong-chuyen-den": "Nghiệm thu truong-chuyen-den 20261130T130108Z"
+      }
+    },
+    "reasoned": {
+      "stepKey": "tiep-nhan-ho-so",
+      "username": "phong-giao-duc-huyen-a/van-thu",
+      "decision": "tu-choi-tiep-nhan",
+      "reason": "Lý do nghiệm thu tiep-nhan-ho-so 20261130T130108Z",
+      "form": {
+        "ghi-chu-tiep-nhan": "Nghiệm thu ghi-chu-tiep-nhan 20261130T130108Z"
+      }
+    },
+    "publisher": null,
+    "users": [
+      {
+        "key": "truong-tieu-hoc-a1/hoc-vu",
+        "kind": "editor",
+        "unit": "truong-tieu-hoc-a1",
+        "group": "hoc-vu",
+        "role": "sender",
+        "username": "wsacc-education-20261130T130108Z-1",
+        "roles": [
+          "sender"
+        ]
+      },
+      {
+        "key": "phong-giao-duc-huyen-a/van-thu",
+        "kind": "editor",
+        "unit": "phong-giao-duc-huyen-a",
+        "group": "van-thu",
+        "role": "step:tiep-nhan-ho-so",
+        "username": "wsacc-education-20261130T130108Z-2",
+        "roles": [
+          "step:tiep-nhan-ho-so"
+        ]
+      },
+      {
+        "key": "phong-giao-duc-huyen-a/lanh-dao",
+        "kind": "editor",
+        "unit": "phong-giao-duc-huyen-a",
+        "group": "lanh-dao",
+        "role": "step:xet-duyet",
+        "username": "wsacc-education-20261130T130108Z-3",
+        "roles": [
+          "step:xet-duyet"
+        ]
+      }
+    ]
+  },
+  "seededNoticeId": "f2a1ed01-25bf-4b6a-acca-d1e7161413ef",
+  "users": {
+    "truong-tieu-hoc-a1/hoc-vu": {
+      "username": "wsacc-education-20261130T130108Z-1",
+      "subject": "4efe4ee9-0fa9-4acb-b2df-4a0a496a42e6",
+      "unit": "truong-tieu-hoc-a1",
+      "group": "hoc-vu",
+      "roles": [
+        "sender"
+      ]
+    },
+    "phong-giao-duc-huyen-a/van-thu": {
+      "username": "wsacc-education-20261130T130108Z-2",
+      "subject": "8f1d0070-511e-4bfc-bcba-c6c5f6ecdab4",
+      "unit": "phong-giao-duc-huyen-a",
+      "group": "van-thu",
+      "roles": [
+        "step:tiep-nhan-ho-so"
+      ]
+    },
+    "phong-giao-duc-huyen-a/lanh-dao": {
+      "username": "wsacc-education-20261130T130108Z-3",
+      "subject": "623ffd97-7331-43e8-bf40-912ebbdd544d",
+      "unit": "phong-giao-duc-huyen-a",
+      "group": "lanh-dao",
+      "roles": [
+        "step:xet-duyet"
+      ]
+    }
+  },
+  "steps": [
+    {
+      "stepKey": "tiep-nhan-ho-so",
+      "username": "phong-giao-duc-huyen-a/van-thu",
+      "unit": "phong-giao-duc-huyen-a",
+      "group": "van-thu",
+      "decision": "tiep-nhan",
+      "form": {
+        "ghi-chu-tiep-nhan": "Nghiệm thu ghi-chu-tiep-nhan 20261130T130108Z"
+      },
+      "usernameOf": "phong-giao-duc-huyen-a/van-thu",
+      "subject": "8f1d0070-511e-4bfc-bcba-c6c5f6ecdab4"
+    },
+    {
+      "stepKey": "xet-duyet",
+      "username": "phong-giao-duc-huyen-a/lanh-dao",
+      "unit": "phong-giao-duc-huyen-a",
+      "group": "lanh-dao",
+      "decision": "chap-nhan",
+      "form": {
+        "so-cong-van": "Nghiệm thu so-cong-van 20261130T130108Z",
+        "ngay-cong-van": "2026-11-30"
+      },
+      "usernameOf": "phong-giao-duc-huyen-a/lanh-dao",
+      "subject": "623ffd97-7331-43e8-bf40-912ebbdd544d"
+    },
+    {
+      "stepKey": "thong-bao-ket-qua",
+      "username": "truong-tieu-hoc-a1/hoc-vu",
+      "unit": "truong-tieu-hoc-a1",
+      "group": "hoc-vu",
+      "decision": "hoan-tat",
+      "form": {
+        "lop-nhan-hoc-sinh": "Nghiệm thu lop-nhan-hoc-sinh 20261130T130108Z"
+      },
+      "usernameOf": "truong-tieu-hoc-a1/hoc-vu",
+      "subject": "4efe4ee9-0fa9-4acb-b2df-4a0a496a42e6"
+    }
+  ],
+  "reasoned": {
+    "stepKey": "tiep-nhan-ho-so",
+    "username": "phong-giao-duc-huyen-a/van-thu",
+    "decision": "tu-choi-tiep-nhan",
+    "reason": "Lý do nghiệm thu tiep-nhan-ho-so 20261130T130108Z",
+    "form": {
+      "ghi-chu-tiep-nhan": "Nghiệm thu ghi-chu-tiep-nhan 20261130T130108Z"
+    },
+    "subject": "8f1d0070-511e-4bfc-bcba-c6c5f6ecdab4"
+  },
+  "publisher": null,
+  "generatedAt": "2026-11-30T13:05:35.346Z"
+}

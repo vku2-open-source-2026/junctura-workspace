@@ -1,0 +1,26 @@
+  pack: identities verified (direct tenant console-admin and enrolled backend)
+  pack: the operator is enrolled as a Directory manager (directory.write preflight passed)
+  pack: ws_packs schema registered
+  pack: reservation education-0_2_0 created (HTTP 201) before any Directory or workflow effect
+  pack: directory /v1/directory/unit-types/phong-giao-duc: HTTP 201
+  pack: directory /v1/directory/unit-types/truong: HTTP 201
+  pack: directory /v1/directory/units/phong-giao-duc-huyen-a: HTTP 201
+  pack: directory /v1/directory/units/truong-tieu-hoc-a1: HTTP 201
+  pack: directory /v1/directory/units/truong-thcs-a2: HTTP 201
+  pack: directory /v1/directory/units/phong-giao-duc-huyen-a/groups/van-thu: HTTP 201
+  pack: directory /v1/directory/units/phong-giao-duc-huyen-a/groups/lanh-dao: HTTP 201
+  pack: directory /v1/directory/units/truong-tieu-hoc-a1/groups/hoc-vu: HTTP 201
+  pack: directory /v1/directory/units/truong-tieu-hoc-a1/groups/lanh-dao: HTTP 201
+  pack: directory /v1/directory/units/truong-thcs-a2/groups/hoc-vu: HTTP 201
+  pack: directory /v1/directory/units/truong-thcs-a2/groups/lanh-dao: HTTP 201
+  pack: publishing "chuyentruong" (attempt 1, key c5e5e6b2-9441-cc49-0f28-04a4bb209f92)
+  pack: definition "chuyentruong" deployed as chuyentruong:1:eebad6b9-ecaf-11f1-a79b-de61d8cfdf9e (version 1)
+  pack: publishing "capbansaohocba" (attempt 1, key e71e1a9f-e845-3340-c118-eaf980692b25)
+  pack: definition "capbansaohocba" deployed as capbansaohocba:1:eeebaabc-ecaf-11f1-a79b-de61d8cfdf9e (version 1)
+  pack: pack record education-0_2_0 finalized to "available"
+  select: identities verified (direct tenant console-admin and enrolled backend)
+  select: ws_pack_selections schema registered
+  select: selection record "active" bootstrapped with an empty pointer
+  select: selecting education 0.2.0 (attempt 1, one atomic batch of 2 operations)
+  select: pack education 0.2.0 is now the active selection
+acceptance setup: Console password grant: HTTP 400 invalid_grant

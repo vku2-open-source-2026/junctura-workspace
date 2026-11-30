@@ -1,0 +1,28 @@
+  pack: identities verified (direct tenant console-admin and enrolled backend)
+  pack: the operator is enrolled as a Directory manager (directory.write preflight passed)
+  pack: ws_packs schema registered
+  pack: reservation health-0_1_0 created (HTTP 201) before any Directory or workflow effect
+  pack: directory /v1/directory/unit-types/so-y-te: HTTP 201
+  pack: directory /v1/directory/unit-types/benh-vien: HTTP 201
+  pack: directory /v1/directory/unit-types/phong-kham: HTTP 201
+  pack: directory /v1/directory/units/so-y-te-huyen-a: HTTP 201
+  pack: directory /v1/directory/units/benh-vien-huyen-a: HTTP 201
+  pack: directory /v1/directory/units/phong-kham-xa-b: HTTP 201
+  pack: directory /v1/directory/units/so-y-te-huyen-a/groups/lanh-dao: HTTP 201
+  pack: directory /v1/directory/units/benh-vien-huyen-a/groups/y-ta: HTTP 201
+  pack: directory /v1/directory/units/benh-vien-huyen-a/groups/bac-si: HTTP 201
+  pack: directory /v1/directory/units/benh-vien-huyen-a/groups/tai-chinh: HTTP 201
+  pack: directory /v1/directory/units/phong-kham-xa-b/groups/bac-si: HTTP 201
+  pack: publishing "chuyentuyen" (attempt 1, key 68f18f6b-3049-9045-f119-9bb8b8220146)
+  pack: definition "chuyentuyen" deployed as chuyentuyen:1:386564e8-ecc4-11f1-b3de-a6eed11659c4 (version 1)
+  pack: publishing "thanhtoan" (attempt 1, key 985d8436-7807-e64e-4858-07fe5102afa8)
+  pack: definition "thanhtoan" deployed as thanhtoan:1:39a3d85b-ecc4-11f1-b3de-a6eed11659c4 (version 1)
+  pack: pack record health-0_1_0 finalized to "available"
+  select: identities verified (direct tenant console-admin and enrolled backend)
+  select: ws_pack_selections schema registered
+  select: selecting health 0.1.0 (attempt 1, one atomic batch of 2 operations)
+  select: pack health 0.1.0 is now the active selection
+  user wsacc-health-20261130T133630Z-1 ready in phong-kham-xa-b/bac-si
+  user wsacc-health-20261130T133630Z-2 ready in benh-vien-huyen-a/y-ta
+  user wsacc-health-20261130T133630Z-3 ready in benh-vien-huyen-a/bac-si
+pack health 0.1.0: ready (definition chuyentuyen:1:386564e8-ecc4-11f1-b3de-a6eed11659c4)

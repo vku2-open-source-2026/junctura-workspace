@@ -1,0 +1,11 @@
+run_id=20261130T110030Z
+date_utc=2026-11-30T11:00:30Z
+workspace_commit=d628d2601a250788a175c97241c9a459d876e460
+dxos_commit=4db6fd86c5604e5c68ba0e6720520efbc96da937
+node=v24.22.2
+docker=Docker version 29.9.3, build 5457199
+compose=5.7.0
+tenant=production
+portal_origin=http://127.0.0.1:5180
+dxos_public_url=http://127.0.0.1:18080
+compose_project=jx-ws27-acc

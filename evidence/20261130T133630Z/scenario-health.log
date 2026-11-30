@@ -1,0 +1,8 @@
+PASS  GET /api/pack công khai — Gói Y tế 0.1.0
+PASS  GET /api/me xác minh đơn vị/nhóm người gửi — phong-kham-xa-b/bac-si
+PASS  GET /api/cases/options theo gói — Chuyển tuyến → 1 đơn vị nhận
+FAIL  Điều hành: ghi nhận số nền trước khi mở hồ sơ — GET /api/operations/summary: HTTP 403 forbidden
+PASS  Mở hồ sơ liên đơn vị + phát lại cùng khóa — caseId 977574ca-01e2-4a7e-bbb6-3dab7e6a4526
+PASS  Bên nhận thấy hồ sơ dưới token của mình — chuyen-tuyen / running
+FAIL  Việc hôm nay: bước đầu trong hộp việc bên nhận — task tiep-nhan-benh-nhan at benh-vien-huyen-a/y-ta: timed out (GET /api/tasks: HTTP 403 forbidden)
+acceptance run: task tiep-nhan-benh-nhan at benh-vien-huyen-a/y-ta: timed out (GET /api/tasks: HTTP 403 forbidden)

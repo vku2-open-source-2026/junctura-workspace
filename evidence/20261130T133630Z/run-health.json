@@ -1,0 +1,49 @@
+{
+  "label": "Mức 2 — gói health 0.1.0",
+  "startedAt": "2026-11-30T13:45:31.822Z",
+  "finishedAt": "2026-11-30T13:47:04.477Z",
+  "checks": [
+    {
+      "check": "GET /api/pack công khai",
+      "outcome": "PASS",
+      "detail": "Gói Y tế 0.1.0",
+      "ms": 243
+    },
+    {
+      "check": "GET /api/me xác minh đơn vị/nhóm người gửi",
+      "outcome": "PASS",
+      "detail": "phong-kham-xa-b/bac-si",
+      "ms": 142
+    },
+    {
+      "check": "GET /api/cases/options theo gói",
+      "outcome": "PASS",
+      "detail": "Chuyển tuyến → 1 đơn vị nhận",
+      "ms": 219
+    },
+    {
+      "check": "Điều hành: ghi nhận số nền trước khi mở hồ sơ",
+      "outcome": "FAIL",
+      "detail": "GET /api/operations/summary: HTTP 403 forbidden",
+      "ms": 269
+    },
+    {
+      "check": "Mở hồ sơ liên đơn vị + phát lại cùng khóa",
+      "outcome": "PASS",
+      "detail": "caseId 977574ca-01e2-4a7e-bbb6-3dab7e6a4526",
+      "ms": 1135
+    },
+    {
+      "check": "Bên nhận thấy hồ sơ dưới token của mình",
+      "outcome": "PASS",
+      "detail": "chuyen-tuyen / running",
+      "ms": 271
+    },
+    {
+      "check": "Việc hôm nay: bước đầu trong hộp việc bên nhận",
+      "outcome": "FAIL",
+      "detail": "task tiep-nhan-benh-nhan at benh-vien-huyen-a/y-ta: timed out (GET /api/tasks: HTTP 403 forbidden)",
+      "ms": 90370
+    }
+  ]
+}

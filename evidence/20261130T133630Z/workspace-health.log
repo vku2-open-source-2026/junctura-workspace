@@ -1,0 +1,17 @@
+portal-1  | {"level":"info","ts":1796046328.1203718,"msg":"maxprocs: Leaving GOMAXPROCS=2: CPU quota undefined"}
+portal-1  | {"level":"info","ts":1796046328.120401,"msg":"GOMEMLIMIT is updated","GOMEMLIMIT":15096954470,"previous":9223372036854775807}
+portal-1  | {"level":"info","ts":1796046328.1204119,"msg":"using config from file","file":"/etc/caddy/Caddyfile"}
+portal-1  | {"level":"info","ts":1796046328.1204157,"msg":"adapted config to JSON","adapter":"caddyfile"}
+portal-1  | {"level":"warn","ts":1796046328.1204185,"msg":"Caddyfile input is not formatted; run 'caddy fmt --overwrite' to fix inconsistencies","adapter":"caddyfile","file":"/etc/caddy/Caddyfile","line":5}
+portal-1  | {"level":"warn","ts":1796046328.1204298,"logger":"admin","msg":"admin endpoint disabled"}
+portal-1  | {"level":"info","ts":1796046328.121797,"logger":"tls.cache.maintenance","msg":"started background certificate maintenance","cache":"0x75ec685d980"}
+portal-1  | {"level":"warn","ts":1796046328.1238513,"logger":"http","msg":"HTTP/2 skipped because it requires TLS","network":"tcp","addr":":5280"}
+portal-1  | {"level":"warn","ts":1796046328.123907,"logger":"http","msg":"HTTP/3 skipped because it requires TLS","network":"tcp","addr":":5280"}
+portal-1  | {"level":"info","ts":1796046328.1239405,"logger":"http.log","msg":"server running","name":"srv0","protocols":["h1","h2","h3"]}
+portal-1  | {"level":"info","ts":1796046328.1244574,"msg":"autosaved config (load with --resume flag)","file":"/config/caddy/autosave.json"}
+portal-1  | {"level":"info","ts":1796046328.124471,"msg":"serving initial configuration"}
+portal-1  | {"level":"info","ts":1796046328.1312447,"logger":"tls","msg":"cleaning storage unit","storage":"FileStorage:/data/caddy"}
+portal-1  | {"level":"info","ts":1796046328.1760495,"logger":"tls","msg":"finished cleaning storage units"}
+portal-1  | {"level":"error","ts":1796046329.2440789,"logger":"http.log.error","msg":"dial tcp 127.0.0.1:5190: connect: connection refused","request":{"remote_ip":"127.0.0.1","remote_port":"45930","client_ip":"127.0.0.1","proto":"HTTP/1.1","method":"GET","host":"127.0.0.1:5280","uri":"/api/pack","headers":{"Connection":["keep-alive"],"Accept":["*/*"],"Accept-Language":["*"],"Sec-Fetch-Mode":["cors"],"User-Agent":["node"],"Accept-Encoding":["gzip, deflate"]}},"duration":0.00171236,"status":502,"err_id":"bhqyrkdip","err_trace":"reverseproxy.statusError (reverseproxy.go:1776)"}
+api-1     | Serving the pack projection of "Gói Y tế" (health 0.1.0) from /packs/current
+api-1     | Junctura Workspace portal API listening on http://127.0.0.1:5190

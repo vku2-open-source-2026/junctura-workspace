@@ -1,0 +1,220 @@
+ Image junctura-core:local Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 503B done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 817B done
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20
+#3 DONE 1.3s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 521B done
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 transferring context: 5.18kB 0.0s done
+#5 DONE 0.0s
+
+#6 [1/7] FROM docker.io/library/node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20
+#6 resolve docker.io/library/node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20 0.0s done
+#6 DONE 0.0s
+
+#7 [6/7] COPY --chown=node:node scripts/init-workflows.mjs ./scripts/init-workflows.mjs
+#7 CACHED
+
+#8 [3/7] COPY --chown=node:node src/ ./src/
+#8 CACHED
+
+#9 [4/7] COPY --chown=node:node infra/flowable/capability-single.bpmn20.xml ./infra/flowable/capability-single.bpmn20.xml
+#9 CACHED
+
+#10 [2/7] WORKDIR /app
+#10 CACHED
+
+#11 [5/7] COPY --chown=node:node scripts/check-health.mjs ./scripts/check-health.mjs
+#11 CACHED
+
+#12 [7/7] COPY --chown=node:node LICENSE NOTICE THIRD-PARTY.md ./
+#12 CACHED
+
+#13 exporting to image
+#13 exporting layers done
+#13 exporting manifest sha256:2bb06121d84bb70246d388889bd1c1a5e13d8668e25cf0c0e37c7c40a583e96a done
+#13 exporting config sha256:3a1c689ee3957fe1ebb5043dd0e3338b313a4eefa9814c28e46d49fbb46c5357 done
+#13 exporting attestation manifest sha256:71605984f53d5c21ad3f3e9e1bde14a97f4b40f543c0a6e79d8e7ad9374aeb0d 0.0s done
+#13 exporting manifest list sha256:1aaf1bfb24381e979e6f33c08520962647a33a2b2594a0cdcf3efcfab5394764 0.0s done
+#13 naming to docker.io/library/junctura-core:local done
+#13 unpacking to docker.io/library/junctura-core:local 0.0s done
+#13 DONE 0.1s
+
+#14 resolving provenance for metadata file
+#14 DONE 0.0s
+ Image junctura-core:local Built 
+ Network jx-acc-dxos_monitoring Creating 
+ Network jx-acc-dxos_monitoring Creating 
+ Network jx-acc-dxos_objects Creating 
+ Network jx-acc-dxos_objects Creating 
+ Network jx-acc-dxos_scanner Creating 
+ Network jx-acc-dxos_scanner Creating 
+ Network jx-acc-dxos_searchnet Creating 
+ Network jx-acc-dxos_searchnet Creating 
+ Network jx-acc-dxos_secrets Creating 
+ Network jx-acc-dxos_secrets Creating 
+ Network jx-acc-dxos_workflow Creating 
+ Network jx-acc-dxos_workflow Creating 
+ Volume jx-acc-dxos_clamav-signatures Creating 
+ Volume jx-acc-dxos_clamav-signatures Creating 
+ Network jx-acc-dxos_bootstrap Creating 
+ Volume jx-acc-dxos_meili-data Creating 
+ Volume jx-acc-dxos_meili-data Creating 
+ Network jx-acc-dxos_data Creating 
+ Network jx-acc-dxos_data Creating 
+ Volume jx-acc-dxos_object-data Creating 
+ Volume jx-acc-dxos_object-data Creating 
+ Volume jx-acc-dxos_openbao-data Creating 
+ Volume jx-acc-dxos_openbao-data Creating 
+ Volume jx-acc-dxos_openbao-init Creating 
+ Volume jx-acc-dxos_openbao-init Creating 
+ Volume jx-acc-dxos_openbao-operator Creating 
+ Volume jx-acc-dxos_openbao-operator Creating 
+ Volume jx-acc-dxos_postgres-data Creating 
+ Volume jx-acc-dxos_postgres-data Creating 
+ Network jx-acc-dxos_bootstrap Creating 
+ Network jx-acc-dxos_identity Creating 
+ Network jx-acc-dxos_identity Creating 
+ Network jx-acc-dxos_edge Creating 
+ Network jx-acc-dxos_edge Creating 
+ Volume jx-acc-dxos_clamav-signatures Created 
+ Volume jx-acc-dxos_clamav-signatures Created 
+ Volume jx-acc-dxos_meili-data Created 
+ Volume jx-acc-dxos_meili-data Created 
+ Volume jx-acc-dxos_openbao-data Created 
+ Volume jx-acc-dxos_openbao-data Created 
+ Volume jx-acc-dxos_object-data Created 
+ Volume jx-acc-dxos_object-data Created 
+ Volume jx-acc-dxos_openbao-init Created 
+ Volume jx-acc-dxos_openbao-init Created 
+ Volume jx-acc-dxos_postgres-data Created 
+ Volume jx-acc-dxos_postgres-data Created 
+ Volume jx-acc-dxos_openbao-operator Created 
+ Volume jx-acc-dxos_openbao-operator Created 
+ Network jx-acc-dxos_monitoring Created 
+ Network jx-acc-dxos_monitoring Created 
+ Network jx-acc-dxos_bootstrap Created 
+ Network jx-acc-dxos_bootstrap Created 
+ Network jx-acc-dxos_identity Created 
+ Network jx-acc-dxos_identity Created 
+ Network jx-acc-dxos_workflow Created 
+ Network jx-acc-dxos_workflow Created 
+ Network jx-acc-dxos_edge Created 
+ Network jx-acc-dxos_edge Created 
+ Network jx-acc-dxos_data Created 
+ Network jx-acc-dxos_data Created 
+ Container jx-acc-dxos-database-1 Creating 
+ Network jx-acc-dxos_objects Created 
+ Network jx-acc-dxos_objects Created 
+ Container jx-acc-dxos-objects-1 Creating 
+ Network jx-acc-dxos_scanner Created 
+ Network jx-acc-dxos_scanner Created 
+ Container jx-acc-dxos-clamav-1 Creating 
+ Network jx-acc-dxos_searchnet Created 
+ Network jx-acc-dxos_searchnet Created 
+ Container jx-acc-dxos-search-1 Creating 
+ Container jx-acc-dxos-database-1 Created 
+ Container jx-acc-dxos-identity-1 Creating 
+ Container jx-acc-dxos-data-migrate-1 Creating 
+ Container jx-acc-dxos-workflow-1 Creating 
+ Container jx-acc-dxos-objects-1 Created 
+ Network jx-acc-dxos_secrets Created 
+ Network jx-acc-dxos_secrets Created 
+ Container jx-acc-dxos-secrets-1 Creating 
+ Container jx-acc-dxos-search-1 Created 
+ Container jx-acc-dxos-identity-1 Created 
+ Container jx-acc-dxos-workflow-1 Created 
+ Container jx-acc-dxos-workflow-init-1 Creating 
+ Container jx-acc-dxos-secrets-1 Created 
+ Container jx-acc-dxos-secrets-init-1 Creating 
+ Container jx-acc-dxos-data-migrate-1 Created 
+ Container jx-acc-dxos-data-1 Creating 
+ Container jx-acc-dxos-clamav-1 Created 
+ Container jx-acc-dxos-workflow-init-1 Created 
+ Container jx-acc-dxos-secrets-init-1 Created 
+ Container jx-acc-dxos-data-1 Created 
+ Container jx-acc-dxos-core-1 Creating 
+ Container jx-acc-dxos-core-1 Created 
+ Container jx-acc-dxos-gateway-1 Creating 
+ Container jx-acc-dxos-gateway-1 Created 
+ Container jx-acc-dxos-clamav-1 Starting 
+ Container jx-acc-dxos-database-1 Starting 
+ Container jx-acc-dxos-objects-1 Starting 
+ Container jx-acc-dxos-search-1 Starting 
+ Container jx-acc-dxos-secrets-1 Starting 
+ Container jx-acc-dxos-clamav-1 Started 
+ Container jx-acc-dxos-clamav-1 Waiting 
+ Container jx-acc-dxos-database-1 Started 
+ Container jx-acc-dxos-database-1 Waiting 
+ Container jx-acc-dxos-objects-1 Started 
+ Container jx-acc-dxos-search-1 Started 
+ Container jx-acc-dxos-secrets-1 Started 
+ Container jx-acc-dxos-secrets-1 Waiting 
+ Container jx-acc-dxos-database-1 Healthy 
+ Container jx-acc-dxos-data-migrate-1 Starting 
+ Container jx-acc-dxos-workflow-1 Starting 
+ Container jx-acc-dxos-identity-1 Starting 
+ Container jx-acc-dxos-data-migrate-1 Started 
+ Container jx-acc-dxos-data-migrate-1 Waiting 
+ Container jx-acc-dxos-workflow-1 Started 
+ Container jx-acc-dxos-workflow-1 Waiting 
+ Container jx-acc-dxos-identity-1 Started 
+ Container jx-acc-dxos-identity-1 Waiting 
+ Container jx-acc-dxos-secrets-1 Healthy 
+ Container jx-acc-dxos-secrets-init-1 Starting 
+ Container jx-acc-dxos-secrets-init-1 Started 
+ Container jx-acc-dxos-secrets-init-1 Waiting 
+ Container jx-acc-dxos-secrets-init-1 Exited 
+ Container jx-acc-dxos-clamav-1 Healthy 
+ Container jx-acc-dxos-data-migrate-1 Exited 
+ Container jx-acc-dxos-data-1 Starting 
+ Container jx-acc-dxos-data-1 Started 
+ Container jx-acc-dxos-workflow-1 Healthy 
+ Container jx-acc-dxos-workflow-init-1 Starting 
+ Container jx-acc-dxos-workflow-init-1 Started 
+ Container jx-acc-dxos-workflow-init-1 Waiting 
+ Container jx-acc-dxos-workflow-init-1 Exited 
+ Container jx-acc-dxos-identity-1 Healthy 
+ Container jx-acc-dxos-core-1 Starting 
+ Container jx-acc-dxos-core-1 Started 
+ Container jx-acc-dxos-core-1 Waiting 
+ Container jx-acc-dxos-core-1 Healthy 
+ Container jx-acc-dxos-gateway-1 Starting 
+ Container jx-acc-dxos-gateway-1 Started 
+ Container jx-acc-dxos-workflow-1 Waiting 
+ Container jx-acc-dxos-identity-1 Waiting 
+ Container jx-acc-dxos-secrets-init-1 Waiting 
+ Container jx-acc-dxos-core-1 Waiting 
+ Container jx-acc-dxos-workflow-init-1 Waiting 
+ Container jx-acc-dxos-gateway-1 Waiting 
+ Container jx-acc-dxos-data-1 Waiting 
+ Container jx-acc-dxos-database-1 Waiting 
+ Container jx-acc-dxos-objects-1 Waiting 
+ Container jx-acc-dxos-clamav-1 Waiting 
+ Container jx-acc-dxos-search-1 Waiting 
+ Container jx-acc-dxos-data-migrate-1 Waiting 
+ Container jx-acc-dxos-secrets-1 Waiting 
+ Container jx-acc-dxos-secrets-init-1 Exited 
+ Container jx-acc-dxos-workflow-init-1 Exited 
+ Container jx-acc-dxos-data-migrate-1 Exited 
+ Container jx-acc-dxos-identity-1 Healthy 
+ Container jx-acc-dxos-workflow-1 Healthy 
+ Container jx-acc-dxos-search-1 Healthy 
+ Container jx-acc-dxos-objects-1 Healthy 
+ Container jx-acc-dxos-clamav-1 Healthy 
+ Container jx-acc-dxos-core-1 Healthy 
+ Container jx-acc-dxos-data-1 Healthy 
+ Container jx-acc-dxos-database-1 Healthy 
+ Container jx-acc-dxos-secrets-1 Healthy 
+ Container jx-acc-dxos-gateway-1 Healthy 
+Gateway liveness and configured Foundation readiness passed
