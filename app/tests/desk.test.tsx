@@ -323,11 +323,11 @@ describe("open case page", () => {
   });
 
   it("renders the health pack's open form with its own fields from the same component", async () => {
-    const api = makeApi({ get: () => ({ items: [{ id: "def-ct", key: "chuyen-tuyen", version: 1, name: "Chuyển tuyến" }] }), post: () => ({ id: "y" }) });
+    const api = makeApi({ get: () => ({ items: [{ id: "def-ct", key: "chuyentuyen", version: 1, name: "Chuyển tuyến" }] }), post: () => ({ id: "y" }) });
     renderDeskPack(HEALTH_PACK, staffOf("phong-kham", ["/phong-kham/bac-si"]), <OpenCasePage />, api.api);
     await screen.findByText(s.openCase.submit);
     const select = screen.getByLabelText(s.openCase.workflow) as HTMLSelectElement;
-    expect([...select.options].map(option => option.value)).toEqual(["chuyen-tuyen"]);
+    expect([...select.options].map(option => option.value)).toEqual(["chuyentuyen"]);
     expect(screen.getByLabelText(fieldLabel("Lý do chuyển tuyến"))).toBeTruthy();
     const urgency = screen.getByLabelText(fieldLabel("Mức ưu tiên")) as HTMLSelectElement;
     expect([...urgency.options].map(option => option.textContent)).toEqual(["—", "Cấp cứu", "Khẩn", "Thường"]);
@@ -580,14 +580,14 @@ describe("a staff member of two units acts only through the selected unit", () =
   const TWO_UNIT = staffOf("benh-vien", ["/benh-vien/y-ta", "/phong-kham/bac-si"]);
 
   it("does not open the workflows whose open role the other unit's group carries", async () => {
-    const api = makeApi({ get: () => ({ items: [{ id: "def-ct", key: "chuyen-tuyen", version: 1, name: "Chuyển tuyến" }] }) });
+    const api = makeApi({ get: () => ({ items: [{ id: "def-ct", key: "chuyentuyen", version: 1, name: "Chuyển tuyến" }] }) });
     renderDeskPack(HEALTH_PACK, TWO_UNIT, <OpenCasePage />, api.api);
     await screen.findByText(s.openCase.noWorkflow);
     expect(screen.queryByRole("button", { name: s.openCase.submit })).toBeNull();
   });
 
   it("does not count a case waiting at the other unit's group as its own", async () => {
-    const waiting = buildExecution({ key: "chuyen-tuyen", name: "Chuyển tuyến", title: "CT-100001", stepName: "Khám và chỉ định", groups: ["bac-si"] });
+    const waiting = buildExecution({ key: "chuyentuyen", name: "Chuyển tuyến", title: "CT-100001", stepName: "Khám và chỉ định", groups: ["bac-si"] });
     const api = makeApi({ get: () => ({ items: [waiting] }) });
     renderDeskPack(HEALTH_PACK, TWO_UNIT, <ExecutionsPage />, api.api);
     await screen.findByText("CT-100001");
@@ -598,12 +598,12 @@ describe("a staff member of two units acts only through the selected unit", () =
   });
 
   it("keeps the rights of the selected unit's own group", async () => {
-    const api = makeApi({ get: () => ({ items: [{ id: "def-ct", key: "thanh-toan", version: 1, name: "Thanh toán" }] }) });
-    // thanh-toan is opened by `tai-chinh`; a two-unit member without it still sees nothing.
+    const api = makeApi({ get: () => ({ items: [{ id: "def-ct", key: "thanhtoan", version: 1, name: "Thanh toán" }] }) });
+    // thanhtoan is opened by `tai-chinh`; a two-unit member without it still sees nothing.
     renderDeskPack(HEALTH_PACK, TWO_UNIT, <OpenCasePage />, api.api);
     await screen.findByText(s.openCase.noWorkflow);
     const finance = staffOf("benh-vien", ["/benh-vien/tai-chinh"]);
-    const api2 = makeApi({ get: () => ({ items: [{ id: "def-tt", key: "thanh-toan", version: 1, name: "Thanh toán" }] }) });
+    const api2 = makeApi({ get: () => ({ items: [{ id: "def-tt", key: "thanhtoan", version: 1, name: "Thanh toán" }] }) });
     const second = renderDeskPack(HEALTH_PACK, finance, <OpenCasePage />, api2.api);
     await screen.findByText(s.openCase.submit);
     expect(screen.getByRole("button", { name: s.openCase.submit })).toBeTruthy();

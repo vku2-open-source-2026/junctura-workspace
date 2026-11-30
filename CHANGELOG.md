@@ -3,6 +3,11 @@
 
 # Changelog
 
+## [Unreleased]
+
+- Add the real-stack acceptance harness for issue #27 (`scripts/acceptance.sh`, `scripts/acceptance-setup.mjs`, `scripts/acceptance-run.mjs`, `scripts/acceptance-report.mjs`): it starts an isolated DX-OS worktree, installs and selects the Education and Health sample packs, runs the cross-unit case, tasks, decision-with-reason, notes/files, notice read, unit-document share, search, operations and audit flow against the running portal, recreates the Workspace containers, re-reads the data after a pack version bump, writes sanitized evidence under `evidence/` and updates `docs/ACCEPTANCE.md`.
+- Rekey the sample Health pack workflows to installable DX-OS definition keys (`chuyentuyen`, `thanhtoan`), keeping its record types and labels.
+
 ## [0.1.0] - 2026-12-05
 
 - Add the opt-in question answering assistant (`POST /api/assistant/ask` and `#/lam-viec/tro-ly`), disabled by default: when `JUNCTURA_ASSISTANT_ENABLED=true` it answers from the caller’s permitted notices and unit documents through the unified search and an operator-configured OpenAI-compatible endpoint, always returns the exact source links, and answers `chưa đủ dữ liệu` without calling the model when nothing matches; the route answers 404 `feature_disabled`, `GET /api/me` reports the feature off and the portal hides the menu item unless enabled, with mocked-fetch backend and UI tests.

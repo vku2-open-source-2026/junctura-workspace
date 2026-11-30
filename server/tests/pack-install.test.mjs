@@ -91,6 +91,18 @@ test("the merged education pack dry-runs into the documented ordered plan", asyn
   });
 });
 
+test("the sample health pack dry-runs with installable definition keys", () => {
+  const { status, stdout, stderr } = run([path.join(ROOT, "examples", "packs", "health"), "--dry-run"]);
+  assert.equal(status, 0, `expected exit 0, got ${status} with stderr ${stderr}`);
+  assert.equal(stderr, "");
+  const plan = JSON.parse(stdout);
+  assert.equal(plan.pack.id, "health");
+  assert.deepEqual(
+    plan.steps.filter(step => step.kind === "bpmn.definition.load").map(step => [step.workflow, step.definitionKey]),
+    [["chuyentuyen", "chuyentuyen"], ["thanhtoan", "thanhtoan"]],
+  );
+});
+
 test("repeated dry runs print a byte-identical plan", async () => {
   const first = run([EDUCATION, "--dry-run"]);
   const second = run([EDUCATION, "--dry-run"]);
@@ -218,22 +230,29 @@ test("ids too short for the pinned Directory path parameters are rejected before
 });
 
 test("definition keys outside the pinned Core pattern are rejected before any planning", async () => {
-  // The old health draft stays schema-valid (the stableId pattern allows hyphens),
-  // but a real validateDefinition would reject its hyphenated workflow ids as
-  // definition keys, so the planner must refuse the pack instead of planning.
-  const { status, stdout, stderr } = run([path.join(ROOT, "examples", "packs", "health"), "--dry-run"]);
-  assert.equal(status, 1);
-  assert.equal(stdout, "");
-  const errors = JSON.parse(stderr).errors;
-  assert.deepEqual(
-    errors.map(({ code, file, path }) => [code, file, path]),
-    [
-      [PlanErrorCode.PLAN_DEFINITION_KEY_INVALID, "pack.json", "/workflows/0/id"],
-      [PlanErrorCode.PLAN_DEFINITION_KEY_INVALID, "pack.json", "/workflows/1/id"],
-    ],
-  );
-  assert.match(errors[0].message, /chuyen-tuyen/);
-  assert.match(errors[0].message, /\[a-z\]\[a-z0-9_\]\{2,63\}/);
+  // A hyphenated workflow id stays schema-valid (the stableId pattern allows
+  // hyphens), but a real validateDefinition would reject it as a definition
+  // key, so the planner must refuse the pack instead of planning.
+  await withPackCopy(async pack => {
+    const manifest = await readManifest(pack);
+    manifest.workflows[0].id = "chuyen-truong";
+    await writeFile(path.join(pack, "pack.json"), JSON.stringify(manifest, null, 2));
+    const bpmnPath = path.join(pack, manifest.workflows[0].bpmn);
+    const bpmn = await readFile(bpmnPath, "utf8");
+    await writeFile(bpmnPath, bpmn.replace('<process id="chuyentruong"', '<process id="chuyen-truong"'));
+    const { status, stdout, stderr } = run([pack, "--dry-run"]);
+    assert.equal(status, 1);
+    assert.equal(stdout, "");
+    const errors = JSON.parse(stderr).errors;
+    assert.deepEqual(
+      errors.map(({ code, file, path }) => [code, file, path]),
+      [
+        [PlanErrorCode.PLAN_DEFINITION_KEY_INVALID, "pack.json", "/workflows/0/id"],
+      ],
+    );
+    assert.match(errors[0].message, /chuyen-truong/);
+    assert.match(errors[0].message, /\[a-z\]\[a-z0-9_\]\{2,63\}/);
+  });
 });
 
 test("real execution without lifecycle configuration is refused without effect, exit 3", async () => {

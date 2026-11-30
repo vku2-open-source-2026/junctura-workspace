@@ -107,7 +107,7 @@ export function projectPack(manifest: JsonManifest, xmlOf: (workflowId: string) 
 
 export const HEALTH_PACK = projectPack(
   healthManifest as unknown as JsonManifest,
-  id => (id === "chuyen-tuyen" ? healthChuyenTuyen : healthThanhToan) as string,
+  id => (id === "chuyentuyen" ? healthChuyenTuyen : healthThanhToan) as string,
 );
 
 export const EDUCATION_PACK = projectPack(
