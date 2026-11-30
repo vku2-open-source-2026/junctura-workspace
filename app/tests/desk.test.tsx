@@ -147,7 +147,7 @@ describe("space navigation", () => {
       ["/dieu-hanh", s.nav.operate],
     ]);
     for (const space of DESK_ROUTES) expect(space.label).not.toMatch(/^[HPD] ·/);
-    expect(DESK_ROUTES[0].children.map(child => child.label)).toEqual([s.nav.today, s.nav.notices, s.nav.directory, s.nav.documents]);
+    expect(DESK_ROUTES[0].children.map(child => child.label)).toEqual([s.nav.today, s.nav.notices, s.nav.directory, s.nav.documents, s.nav.search]);
     expect(DESK_ROUTES[1].children.map(child => child.label)).toEqual([s.nav.caseList, s.nav.openCase]);
   });
 

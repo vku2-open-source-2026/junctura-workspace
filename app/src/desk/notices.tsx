@@ -21,14 +21,24 @@ const AUDIENCE_OPTIONS = [
  * H · Bảng tin: notices addressed to the caller's unit and groups. Only accounts
  * with the verified publication right see the publish form and the pin control.
  */
-export function NoticesPage() {
+export function NoticesPage({ focusId = null }: { focusId?: string | null }) {
   const { api, staff } = useDesk();
   const label = labelOf(usePack());
   const [notices, setNotices] = useState<readonly Notice[] | null>(null);
+  const [focused, setFocused] = useState<Notice | null>(null);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const request = useRef(0);
+
+  useEffect(() => {
+    if (!focusId) { setFocused(null); return; }
+    let live = true;
+    api.getJson<Notice>(`/api/notices/${focusId}`)
+      .then(notice => { if (live) setFocused(notice); })
+      .catch(() => { if (live) setFocused(null); });
+    return () => { live = false; };
+  }, [api, focusId]);
 
   const load = useCallback((cursor?: string) => {
     const id = ++request.current;
@@ -67,13 +77,30 @@ export function NoticesPage() {
         <div className="mt-8"><DeskError error={error} onRetry={() => void load()} /></div>
       ) : notices === null ? (
         <div className="mt-8"><DeskLoading lines={4} /></div>
-      ) : notices.length === 0 ? (
+      ) : notices.length === 0 && !focused ? (
         <div className="mt-8"><DeskEmpty title={s.notices.empty} /></div>
       ) : (
         <>
+          {focused && (
+            <ul className="mt-8 divide-y divide-line rounded-lg border border-brand bg-surface shadow-card">
+              <li id={`notice-${focused.id}`} className="px-5 py-4">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                  <h2 className="flex flex-wrap items-center gap-2 text-base font-semibold">
+                    {focused.title}
+                    {focused.pinned && <Badge tone="brand">{s.notices.pinned}</Badge>}
+                  </h2>
+                  <p className="text-xs text-muted">{formatDateTime(focused.createdAt)}</p>
+                </div>
+                <p className="mt-1 whitespace-pre-line text-sm text-ink-2">{focused.body}</p>
+                <p className="mt-2 text-xs text-muted">
+                  {focused.author.displayName} · {label(focused.author.unit)} · {audienceText(focused.audience)}
+                </p>
+              </li>
+            </ul>
+          )}
           <ul className="mt-8 divide-y divide-line rounded-lg border border-line bg-surface shadow-card">
-            {notices.map(notice => (
-              <li key={notice.id} className="px-5 py-4">
+            {notices.filter(notice => notice.id !== focused?.id).map(notice => (
+              <li key={notice.id} id={`notice-${notice.id}`} className="px-5 py-4">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                   <h2 className="flex flex-wrap items-center gap-2 text-base font-semibold">
                     {notice.title}

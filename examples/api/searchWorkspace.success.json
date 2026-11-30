@@ -1,0 +1,49 @@
+{
+  "operationId": "searchWorkspace",
+  "scenario": "success",
+  "description": "Nhân viên tìm cụm từ tiếng Việt và nhận một trang hợp nhất: hồ sơ tham gia, tin bảng tin đúng người nhận và tài liệu đơn vị đã quét sạch. Mỗi kết quả mang mã bản ghi nguồn để mở đúng hồ sơ, tin hoặc tài liệu.",
+  "request": {
+    "headers": {},
+    "query": { "q": "chuyển trường", "type": "all", "limit": "20" },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "type": "case",
+          "id": "9f1d2c3a-1111-4222-8333-444455556666",
+          "title": "Chuyển trường cho em Nguyễn Văn An",
+          "subtitle": "Chuyển trường",
+          "target": {
+            "kind": "case",
+            "caseId": "9f1d2c3a-1111-4222-8333-444455556666",
+            "executionId": "chuyentruong:12:1"
+          }
+        },
+        {
+          "type": "notice",
+          "id": "aa0b1c2d-3333-4444-8555-666677778899",
+          "title": "Hướng dẫn chuyển trường",
+          "subtitle": "Các trường gửi hồ sơ trước ngày 30/11.",
+          "target": {
+            "kind": "notice",
+            "noticeId": "aa0b1c2d-3333-4444-8555-666677778899"
+          }
+        },
+        {
+          "type": "document",
+          "id": "6f7a8b9c-1111-4222-8333-444455556677",
+          "title": "quy-trinh-chuyen-truong.pdf",
+          "subtitle": "chuyen-truong, nam-2026",
+          "target": {
+            "kind": "document",
+            "documentId": "6f7a8b9c-1111-4222-8333-444455556677"
+          }
+        }
+      ],
+      "nextCursor": null
+    }
+  }
+}

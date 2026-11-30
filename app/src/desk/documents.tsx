@@ -93,7 +93,7 @@ function DocumentItem({ document, onChanged }: { document: UnitDocument; onChang
   };
 
   return (
-    <li className="px-5 py-4">
+    <li id={`document-${document.id}`} className="px-5 py-4">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 className="min-w-0 break-all text-base font-semibold">{document.name}</h2>
         <span className="text-xs text-muted">{formatNumber(document.size)} {s.documents.bytes}</span>
@@ -272,8 +272,9 @@ function DocumentForm({ onUploaded }: { onUploaded: () => void }) {
  * with the owner's scan-gated uploads, label edits and read shares, and the
  * documents another unit has explicitly shared read-only.
  */
-export function DocumentsPage() {
+export function DocumentsPage({ focusId = null }: { focusId?: string | null }) {
   const { api } = useDesk();
+  const [focused, setFocused] = useState<UnitDocument | null>(null);
   const [tab, setTab] = useState<"owned" | "shared">("owned");
   const [filter, setFilter] = useState("");
   const [applied, setApplied] = useState("");
@@ -309,6 +310,15 @@ export function DocumentsPage() {
     void load();
     return () => { request.current += 1; };
   }, [load]);
+
+  useEffect(() => {
+    if (!focusId) { setFocused(null); return; }
+    let live = true;
+    api.getJson<UnitDocument>(`/api/documents/${focusId}`)
+      .then(document => { if (live) setFocused(document); })
+      .catch(() => { if (live) setFocused(null); });
+    return () => { live = false; };
+  }, [api, focusId]);
 
   const applyFilter = (event: FormEvent) => {
     event.preventDefault();
@@ -359,12 +369,20 @@ export function DocumentsPage() {
         <DeskError error={error} onRetry={() => void load()} />
       ) : documents === null ? (
         <DeskLoading lines={4} />
-      ) : documents.length === 0 ? (
+      ) : documents.length === 0 && !focused ? (
         <DeskEmpty title={tab === "shared" ? s.documents.emptyShared : s.documents.empty} />
       ) : (
-        <ul className="divide-y divide-line rounded-lg border border-line bg-surface shadow-card">
-          {documents.map(document => <DocumentItem key={document.id} document={document} onChanged={update} />)}
-        </ul>
+        <>
+          {focused && (
+            <ul className="mb-4 divide-y divide-line rounded-lg border border-brand bg-surface shadow-card">
+              <DocumentItem key={focused.id} document={focused} onChanged={next => setFocused(next)} />
+            </ul>
+          )}
+          <ul className="divide-y divide-line rounded-lg border border-line bg-surface shadow-card">
+            {documents.filter(document => document.id !== focused?.id)
+              .map(document => <DocumentItem key={document.id} document={document} onChanged={update} />)}
+          </ul>
+        </>
       )}
       {!error && nextCursor && (
         <p className="mt-4">
