@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 import { createJuncturaClient } from "@junctura/server-client";
 import { createApp } from "./app.mjs";
 import { createUserCore } from "./core-user.mjs";
+import { createDocumentService } from "./documents.mjs";
 import { createVerifier } from "./jwt.mjs";
 import { projectPack } from "./pack-projection.mjs";
 import { readPack } from "./packs.mjs";
@@ -152,6 +153,11 @@ const fetchExecution = async (executionId, token) => {
 // desired-state before the first notice read or write.
 const workspace = createWorkspace({ junctura, baseUrl: juncturaUrl });
 
+// The unit document library verifies the caller's delegated identity and then
+// keeps app-owned metadata and object bytes under the enrolled backend so a
+// document can be shared read-only with one installed unit.
+const documents = createDocumentService({ junctura, juncturaUrl, expectedTenant, pack });
+
 
 // Same-client mode (Workspace #15): the desk's case routes run under the
 // caller's delegated authority through server/cases.mjs, with the mounted
@@ -166,7 +172,7 @@ const sameClient = portalMode === "same-client"
 const taskCore = createTaskCore(core);
 const taskReferences = createTaskReferences(backendClientSecret);
 const server = createServer(createApp({
-  verifyToken: verifier, junctura, fetchExecution, staffFor, packProjection, redeemToken, core, workspace, sameClient, taskCore, taskReferences,
+  verifyToken: verifier, junctura, fetchExecution, staffFor, packProjection, redeemToken, core, workspace, documents, sameClient, taskCore, taskReferences,
 }));
 server.listen(port, host, () => {
   console.log(`Junctura Workspace portal API listening on http://${host}:${server.address().port}`);

@@ -1,0 +1,13 @@
+{
+  "operationId": "updateDocument",
+  "scenario": "invalid-input",
+  "description": "Nhãn không đúng mẫu hoặc thân rỗng bị từ chối 400 invalid_input.",
+  "request": {
+    "headers": {},
+    "body": { "labels": ["Hoa Đơn"] }
+  },
+  "response": {
+    "status": 400,
+    "body": { "error": "invalid_input" }
+  }
+}

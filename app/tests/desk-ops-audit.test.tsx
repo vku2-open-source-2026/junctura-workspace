@@ -47,6 +47,7 @@ function makeApi(handlers: Handlers = {}) {
       if (result instanceof Error) throw result;
       return result as never;
     },
+    patchJson: async () => { throw new Error("not used here"); },
     getBlob: async path => {
       blobs.push(path);
       const result = handlers.blob ? handlers.blob(path) : new Blob();

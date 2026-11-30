@@ -26,6 +26,7 @@ export const DESK_ROUTES: readonly DeskSpaceRoute[] = [
       { path: "/lam-viec", label: s.nav.today },
       { path: "/lam-viec/bang-tin", label: s.nav.notices },
       { path: "/lam-viec/danh-ba", label: s.nav.directory },
+      { path: "/lam-viec/tai-lieu", label: s.nav.documents },
     ],
   },
   {
