@@ -4,13 +4,18 @@
 // the DX-OS workflow execution aggregate API, never from a local roll-up or a
 // separate case mirror. The aggregate response carries its `source` (resource,
 // scope, tenant, application, grouping and filters), so the screen can show a
-// query the reader can replay against the same access. DX-OS applies the
-// caller's application, unit and group participation before counting; this
-// module never widens it and never queries with the application identity.
+// query the reader can replay against the same access. The caller's token is
+// exchanged for a short-lived delegated bearer by the case service before this
+// module runs; DX-OS applies that caller's unit and group participation before
+// counting, and this module never widens it and never queries with the
+// application identity.
 import { ApiError } from "./errors.mjs";
 
 /** The DX-OS aggregate resource every figure comes from. */
 export const EXECUTION_RESOURCE = "workflow_executions";
+
+/** The delegated participant scope the aggregate must report. */
+const DELEGATED_SCOPE = "delegated-participant";
 
 /** The public dimensions of the report. A dimension with no groupBy is the overall count. */
 export const OPERATIONS_DIMENSIONS = Object.freeze([
@@ -21,7 +26,6 @@ export const OPERATIONS_DIMENSIONS = Object.freeze([
   Object.freeze({ id: "day", groupBy: "startDay", field: "startDay" }),
 ]);
 
-const SCOPES = new Set(["delegated-participant", "tenant-management"]);
 const STATUSES = new Set(["running", "completed", "cancelled"]);
 const TENANT_ID = /^[a-z][a-z0-9-]{0,62}$/;
 const APP_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
@@ -60,7 +64,7 @@ function isSource(source, groupBy) {
   const expected = groupBy === null ? [] : [groupBy];
   return source !== null && typeof source === "object" && !Array.isArray(source)
     && source.resource === EXECUTION_RESOURCE
-    && SCOPES.has(source.scope)
+    && source.scope === DELEGATED_SCOPE
     && typeof source.tenantId === "string" && TENANT_ID.test(source.tenantId)
     && (source.appId === null || (typeof source.appId === "string" && APP_ID.test(source.appId)))
     && Array.isArray(source.groupBy) && source.groupBy.length === expected.length
@@ -106,9 +110,10 @@ const sameScope = (left, right) => left.scope === right.scope
   && left.tenantId === right.tenantId && left.appId === right.appId;
 
 /**
- * Reads the overall count and every dimension with the caller's bearer.
- * `readJson(path)` is the authenticated Core read supplied by app.mjs; it
- * throws ApiError for authorization, input and availability failures.
+ * Reads the overall count and every dimension with the delegated bearer.
+ * `readJson(path)` is the authenticated delegated Core read supplied by the
+ * case service; it throws ApiError for authorization, input and availability
+ * failures.
  */
 export async function readOperationsSummary({ readJson }) {
   const totalPath = aggregatePath(null);
