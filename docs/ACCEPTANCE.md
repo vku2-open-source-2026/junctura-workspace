@@ -171,6 +171,63 @@ nghiệm thu này không dựng các ứng dụng đó, nên không ghi kết qu
 
 <!-- acceptance:results:end -->
 
+## Cài từ gói nguồn (30/11/2026)
+
+Kiểm tra gói nguồn 0.1.0 như máy sạch: đóng gói bằng script có sẵn, giải nén
+vào thư mục tạm mới, rồi làm đúng các bước trong
+[PORTAL.md](PORTAL.md#chạy-dev) và mục kiểm tra nhanh không cần stack. Không
+chạy Docker và không dùng DX-OS.
+
+### Môi trường đo
+
+| Mục | Giá trị |
+| --- | --- |
+| Máy | Debian GNU/Linux 13 (trixie), Linux 6.12.118+deb13-cloud-amd64 x86_64, 2 vCPU |
+| Node | v24.22.2 (`engines`: `>=24 <25`; `.node-version`: 24.21.0) |
+| npm | 11.19.1 |
+| tar | GNU tar 1.35 |
+| Cache npm | có; các lần `npm ci` dùng `--prefer-offline`, nên máy không cache hoặc đường truyền chậm sẽ lâu hơn |
+| Ngày chạy | 2026-11-30 |
+
+### Gói đã kiểm
+
+| Tệp | SHA-256 | Kích thước |
+| --- | --- | --- |
+| `junctura-workspace-0.1.0.tar.gz` | `a2cbffba19fc352fc483b4cac93279ec900794e2f4e0561df3355e0a51e43761` | 598823 byte |
+| `SBOM.cdx.json` | `5d8c3d04b79cd1319cb583ce9c1148730b11ef4f1cfb29b8c516013135e0d04e` | 226816 byte |
+
+Gói có 301 tệp. `npm run release:package` mất 6297 ms và
+`npm run release:verify` mất 2954 ms; cả hai đạt. Gói được đóng trước khi thêm
+mục nghiệm thu này, nên lần đóng gói lại từ cây sau khi cập nhật tài liệu sẽ có
+SHA-256 khác; khi phát hành phải chạy lại hai lệnh và đối chiếu `release/`.
+
+### Các bước trên thư mục tạm
+
+| Bước | Lệnh | Kết quả | Thời gian |
+| --- | --- | --- | --- |
+| Giải nén | `tar -xzf junctura-workspace-0.1.0.tar.gz` | Đạt | 60 ms |
+| Cài UI | `npm --prefix packages/ui ci --prefer-offline --no-audit --no-fund` | Đạt | 7621 ms |
+| Typecheck UI | `npm --prefix packages/ui run typecheck` | Đạt | 6587 ms |
+| Test UI | `npm --prefix packages/ui test` | 69/69 đạt | 9674 ms |
+| Build UI | `npm --prefix packages/ui run build` | Đạt | 5105 ms |
+| Cài backend | `npm --prefix server ci --prefer-offline --no-audit --no-fund` | Đạt | 911 ms |
+| Test backend | `npm --prefix server test` | 258 đạt, 1 bỏ qua | 29671 ms |
+| Cài frontend | `npm --prefix app ci --prefer-offline --no-audit --no-fund` | Đạt | 7712 ms |
+| Typecheck frontend | `npm --prefix app run typecheck` | Đạt | 11368 ms |
+| Test frontend | `npm --prefix app test` | 222/222 đạt | 99637 ms |
+| Build frontend | `npm --prefix app run build` | Đạt | 9249 ms |
+| Chạy dev server | `npm --prefix app run dev -- --host 127.0.0.1 --port 5392 --strictPort` rồi `curl /` | Trả HTML, tiêu đề `Cổng Junctura Workspace` | 954 ms |
+| Server không cần stack | biến giả như mục kiểm tra nhanh trong PORTAL.md, `GET /api/pack` | Trả `health 0.1.0` | 623 ms |
+
+Tổng các bước trên là 189172 ms (3 phút 9 giây), chưa kể đóng gói và verify.
+Test backend bỏ qua đúng thiết kế là `health referral (pinned checkout)` vì gói
+nguồn không kèm checkout Junctura Health ghim; test gói mẫu vẫn chạy.
+
+Các bước cài, build và test trong README/PORTAL.md đều đúng, không phải sửa.
+Mục kiểm tra nhanh không cần stack được bổ sung vào PORTAL.md để máy sạch kiểm
+được server chỉ với route công khai `/api/pack`, dùng cấu hình giả và không gọi
+DX-OS; cấu hình đó không dùng để triển khai.
+
 ## Lỗi và giới hạn phát hiện
 
 Các mục dưới đây là phát hiện thật khi rà mã/kịch bản; mục nào chưa sửa thì ghi
