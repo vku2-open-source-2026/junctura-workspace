@@ -475,6 +475,15 @@ describe("notices page", () => {
     expect(view.container.textContent).toContain("Trường học · Học vụ");
   });
 
+  it("opens the exact notice a search result points at, even when it is not on the first board page", async () => {
+    const focused = { ...NOTICES.items[0], id: "n-focus", title: "Tin đích" };
+    const api = makeApi(path => path === `/api/notices/${focused.id}` ? focused : ({ items: [], nextCursor: null }));
+    renderDesk(<NoticesPage focusId={focused.id} />, EDUCATION_OFFICER, api.api);
+    await screen.findByText("Tin đích");
+    expect(api.gets).toContain(`/api/notices/${focused.id}`);
+    expect(screen.getByText("Nội dung tin một.")).toBeTruthy();
+  });
+
   it("shows the publish form and pin controls only to the accounts with the verified publication right", async () => {
     for (const staff of [EDUCATION_OFFICER, COORDINATOR]) {
       const api = makeApi(() => NOTICES);

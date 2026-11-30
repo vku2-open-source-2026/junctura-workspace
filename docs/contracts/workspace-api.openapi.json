@@ -3,7 +3,7 @@
   "info": {
     "title": "Junctura Workspace API (Tier 3)",
     "version": "0.1.0-draft",
-    "description": "Contract for the Workspace API that Tier 3 apps call to work cross-unit cases, tasks, files, the unit document library, notices and the directory. The case operations, including case notes and scan-gated attachments, are implemented for the same-client portal, and the notice board, directory and task routes run in the portal backend. The remaining Tier 3 operations are planned per docs/PLAN.md and the Layer 1 release conditions.\n\nIdentity: every request carries the signed-in user's Junctura access token. The Workspace backend verifies it (RS256 via JWKS), exchanges it through POST /v1/token-exchange for a short-lived delegated Core bearer and calls DX-OS on the user's behalf, so group and unit authorization keep being checked in the core. Case participation is checked with that delegated bearer; app-owned case notes/files are read and written with the enrolled backend credential because DX-OS scopes v2 data by unit. Tenant or app IDs in headers or bodies never supply authority.\n\nData sources: per decision #43 (docs/decisions/043-independent-participant-discovery-and-replay.md) the participant-scoped workflow execution is the authoritative case record for same-client/Tier 3 — listing and the exact caseId lookup go through GET /v1/workflows/executions with the delegated bearer, and there is no ws_cases mirror; notes, files, unit documents and notices are app-owned records and objects in DX-OS, and case notes/files and unit documents are read and written with the enrolled backend credential after the delegated identity lookup; directory entries are read from the DX-OS directory. See docs/API.md for the weighting rules, pagination, error codes, idempotency semantics and the records/outbox payload.\n\nUpstream evidence: composed from the pinned DX-OS checkout excerpt .junctura/dxos-reference (revision 3e0ce519530057f47112f1a6b4f544202deb8bd9, file docs/contracts/foundation-api.openapi.json, SDK @junctura/server-client 0.3.0-rc.1). The delegated case routes also use the upstream contract reviewed in decision #43. Each operation lists the exact upstream calls under x-workspace-upstream.\n\nAuthority notes: the pinned DX-OS directory list operations require an enrolled tenant directory administrator, so GET /api/directory serves only callers whose own delegated authority carries it; the Workspace preserves the user's scope with no admin fallback (it never substitutes the app identity to widen access). Case routes currently verify azp against the enrolled same-client portal client. The Tier 3 onboarding allowlist remains planned. Every 503 junctura_unavailable after an upstream-dependent call may leave the outcome unknown when DX-OS has possibly already accepted a mutation; the documented recovery is an exact same-key retry. Pinned taskDueAt is absolute per step activation and does not establish per-activation relative step deadlines without a verified runtime mapping. The task inbox, claims, completion, form uploads and live events use the login bearer for DX-OS."
+    "description": "Contract for the Workspace API that Tier 3 apps call to work cross-unit cases, tasks, files, the unit document library, notices and the directory. The case operations, including case notes and scan-gated attachments, are implemented for the same-client portal, and the notice board, directory, task and unified search routes run in the portal backend. The remaining Tier 3 operations are planned per docs/PLAN.md and the Layer 1 release conditions.\n\nIdentity: every request carries the signed-in user's Junctura access token. The Workspace backend verifies it (RS256 via JWKS), exchanges it through POST /v1/token-exchange for a short-lived delegated Core bearer and calls DX-OS on the user's behalf, so group and unit authorization keep being checked in the core. Case participation is checked with that delegated bearer; app-owned case notes/files are read and written with the enrolled backend credential because DX-OS scopes v2 data by unit. Tenant or app IDs in headers or bodies never supply authority.\n\nData sources: per decision #43 (docs/decisions/043-independent-participant-discovery-and-replay.md) the participant-scoped workflow execution is the authoritative case record for same-client/Tier 3 — listing and the exact caseId lookup go through GET /v1/workflows/executions with the delegated bearer, and there is no ws_cases mirror; notes, files, unit documents and notices are app-owned records and objects in DX-OS, and case notes/files and unit documents are read and written with the enrolled backend credential after the delegated identity lookup; directory entries are read from the DX-OS directory. See docs/API.md for the weighting rules, pagination, error codes, idempotency semantics and the records/outbox payload.\n\nUpstream evidence: composed from the pinned DX-OS checkout excerpt .junctura/dxos-reference (revision 3e0ce519530057f47112f1a6b4f544202deb8bd9, file docs/contracts/foundation-api.openapi.json, SDK @junctura/server-client 0.3.0-rc.1). The delegated case routes also use the upstream contract reviewed in decision #43. Each operation lists the exact upstream calls under x-workspace-upstream.\n\nAuthority notes: the pinned DX-OS directory list operations require an enrolled tenant directory administrator, so GET /api/directory serves only callers whose own delegated authority carries it; the Workspace preserves the user's scope with no admin fallback (it never substitutes the app identity to widen access). Case routes currently verify azp against the enrolled same-client portal client. The Tier 3 onboarding allowlist remains planned. Every 503 junctura_unavailable after an upstream-dependent call may leave the outcome unknown when DX-OS has possibly already accepted a mutation; the documented recovery is an exact same-key retry. Pinned taskDueAt is absolute per step activation and does not establish per-activation relative step deadlines without a verified runtime mapping. The task inbox, claims, completion, form uploads and live events use the login bearer for DX-OS."
   },
   "servers": [
     {
@@ -22,7 +22,8 @@
     { "name": "files", "description": "Case attachments backed by DX-OS object storage." },
     { "name": "documents", "description": "Unit document library: scan-gated object uploads with labels and linked records." },
     { "name": "notices", "description": "Coordination notices published to and read from ws_notices, with pinned entries and recipient filters." },
-    { "name": "directory", "description": "Units, unit types, groups and members from the DX-OS directory." }
+    { "name": "directory", "description": "Units, unit types, groups and members from the DX-OS directory." },
+    { "name": "search", "description": "Permission-scoped full-text search over cases, notices and unit documents." }
   ],
   "paths": {
     "/api/cases/options": {
@@ -626,6 +627,44 @@
         }
       }
     },
+    "/api/search": {
+      "get": {
+        "operationId": "searchWorkspace",
+        "summary": "Search cases, notices and unit documents",
+        "description": "Returns one permission-scoped page over the cases the caller participates in, the coordination notices addressed to the caller and the unit documents owned by or shared with the caller's unit. DX-OS indexes the searchable notice/document fields and clean object text; workflow executions are not indexed, so case metadata is matched case- and diacritic-insensitively over the participant-scoped execution list. Every indexed hit is rechecked before it is returned: a notice is read again with the caller's delegated bearer so the Core unit and audience checks still apply, a document must be available to the caller's owning or shared unit, and a case must stay on the participant-scoped execution list. Search index reads use the enrolled application identity because the app owns the ws_* collections, after the caller's delegated identity is verified; the cursor binds the query, the caller, the unit and the type family, and reusing it with another filter is 400.",
+        "tags": ["search"],
+        "security": [{ "userBearer": [] }],
+        "x-workspace-status": "implemented",
+        "x-workspace-upstream": [
+          "verify user token via JWKS",
+          "POST /v1/token-exchange (exchangeUserToken)",
+          "GET /v1/identity (verify the delegated subject, unit and groups)",
+          "PUT /v2/data-schemas/ws_notices and ws_unit_documents (desired-state searchable fields)",
+          "GET /v1/search (record references and clean object text)",
+          "GET /v2/data/ws_notices/{id} (delegated bearer: live unit and audience recheck)",
+          "GET /v2/data/ws_unit_documents/{id} (app identity after the verified unit/share recheck)",
+          "GET /v2/data/ws_unit_documents?where[objectId]= (object hit to its metadata record)",
+          "GET /v1/workflows/executions (participant-scoped case metadata search)"
+        ],
+        "parameters": [
+          { "$ref": "#/components/parameters/SearchQuery" },
+          { "$ref": "#/components/parameters/SearchType" },
+          { "$ref": "#/components/parameters/PageLimit" },
+          { "$ref": "#/components/parameters/PageCursor" },
+          { "$ref": "#/components/parameters/CaseUnit" }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of visible search results; every item carries the id of its source record.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SearchListPage" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "503": { "$ref": "#/components/responses/UpstreamUnavailable" }
+        }
+      }
+    },
     "/api/notices": {
       "get": {
         "operationId": "listNotices",
@@ -700,6 +739,38 @@
           "413": { "$ref": "#/components/responses/JsonTooLarge" },
           "415": { "$ref": "#/components/responses/UnsupportedMedia" },
           "422": { "$ref": "#/components/responses/IdempotencyKeyReused" },
+          "503": { "$ref": "#/components/responses/UpstreamUnavailable" }
+        }
+      }
+    },
+    "/api/notices/{noticeId}": {
+      "get": {
+        "operationId": "getNotice",
+        "summary": "Read one coordination notice",
+        "description": "Returns one notice when the caller's verified unit and groups match its recipient audience; a notice outside that audience is 404, never a permission leak. Search results use this route to open the exact source record.",
+        "tags": ["notices"],
+        "security": [{ "userBearer": [] }],
+        "x-workspace-status": "implemented",
+        "x-workspace-upstream": [
+          "verify user token via JWKS",
+          "POST /v1/token-exchange (exchangeUserToken)",
+          "GET /v1/identity (verify the delegated subject, unit and groups)",
+          "PUT /v2/data-schemas/ws_notices (registerCollectionSchema, desired-state)",
+          "GET /v2/data/ws_notices/{id} (getVersionedRecord)"
+        ],
+        "parameters": [
+          { "$ref": "#/components/parameters/NoticeIdPath" },
+          { "$ref": "#/components/parameters/NoticeCallerUnit" }
+        ],
+        "responses": {
+          "200": {
+            "description": "The readable notice.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Notice" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
           "503": { "$ref": "#/components/responses/UpstreamUnavailable" }
         }
       }
@@ -1584,6 +1655,59 @@
         "required": ["items", "nextCursor"],
         "additionalProperties": false
       },
+      "SearchTarget": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": { "const": "case" },
+              "caseId": { "$ref": "#/components/schemas/Uuid" },
+              "executionId": { "type": "string", "minLength": 1, "maxLength": 128 }
+            },
+            "required": ["kind", "caseId", "executionId"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": { "const": "notice" },
+              "noticeId": { "$ref": "#/components/schemas/Uuid" }
+            },
+            "required": ["kind", "noticeId"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": { "const": "document" },
+              "documentId": { "$ref": "#/components/schemas/Uuid" }
+            },
+            "required": ["kind", "documentId"],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "SearchItem": {
+        "type": "object",
+        "properties": {
+          "type": { "enum": ["case", "notice", "document"] },
+          "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "title": { "type": "string", "minLength": 1, "maxLength": 2000 },
+          "subtitle": { "type": "string", "minLength": 1, "maxLength": 2000 },
+          "target": { "$ref": "#/components/schemas/SearchTarget" }
+        },
+        "required": ["type", "id", "title", "target"],
+        "additionalProperties": false
+      },
+      "SearchListPage": {
+        "type": "object",
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/SearchItem" }, "maxItems": 100 },
+          "nextCursor": { "anyOf": [{ "type": "string", "minLength": 1, "maxLength": 1024, "pattern": "^[A-Za-z0-9_-]+$" }, { "type": "null" }] }
+        },
+        "required": ["items", "nextCursor"],
+        "additionalProperties": false
+      },
       "UnitTypeEntry": {
         "type": "object",
         "properties": {
@@ -1816,6 +1940,20 @@
         "in": "path",
         "required": true,
         "schema": { "$ref": "#/components/schemas/Uuid" }
+      },
+      "SearchQuery": {
+        "name": "q",
+        "in": "query",
+        "required": true,
+        "schema": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "description": "The query, trimmed. Vietnamese text is preserved; case matching is case- and diacritic-insensitive."
+      },
+      "SearchType": {
+        "name": "type",
+        "in": "query",
+        "required": false,
+        "schema": { "enum": ["all", "case", "notice", "document"], "default": "all" },
+        "description": "Restricts the page to one source family; the cursor is bound to the same value."
       }
     },
     "responses": {

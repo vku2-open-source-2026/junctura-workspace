@@ -1,0 +1,21 @@
+{
+  "operationId": "getNotice",
+  "scenario": "success",
+  "description": "Mở đúng một tin bảng tin từ kết quả tìm kiếm; tin nằm trong phạm vi người nhận đã xác minh của người gọi.",
+  "request": {
+    "headers": {},
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "id": "aa0b1c2d-3333-4444-8555-666677778899",
+      "title": "Hướng dẫn chuyển trường",
+      "body": "Các trường gửi hồ sơ trước ngày 30/11.",
+      "author": { "displayName": "Phòng Điều phối", "unit": "so-y-te" },
+      "pinned": false,
+      "audience": { "kind": "all" },
+      "createdAt": "2026-11-25T08:00:00Z"
+    }
+  }
+}
