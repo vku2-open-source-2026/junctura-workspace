@@ -90,12 +90,16 @@ const SUMMARY: WorkflowSummary = {
 };
 
 const OPERATIONS = {
-  collection: "ws_cases",
+  resource: "workflow_executions",
   generatedAt: "2026-11-19T09:00:00Z",
-  total: { count: 3, source: { collection: "ws_cases", measure: "count", filters: [], groupBy: [] }, query: "/v2/data/ws_cases/aggregate?count" },
+  total: {
+    count: 3,
+    source: { resource: "workflow_executions", scope: "delegated-participant", tenantId: "junctura", appId: null, groupBy: [], from: null, to: null, status: null, definitionKey: null },
+    query: "/v1/workflows/executions:aggregate",
+  },
   dimensions: [{
-    id: "status", groupBy: "status", query: "/v2/data/ws_cases/aggregate?count&groupBy=status",
-    source: { collection: "ws_cases", measure: "count", filters: [], groupBy: [{ field: "status" }] },
+    id: "status", groupBy: "status", query: "/v1/workflows/executions:aggregate?groupBy=status",
+    source: { resource: "workflow_executions", scope: "delegated-participant", tenantId: "junctura", appId: null, groupBy: ["status"], from: null, to: null, status: null, definitionKey: null },
     items: [{ key: ["running"], count: 3 }],
   }],
 };

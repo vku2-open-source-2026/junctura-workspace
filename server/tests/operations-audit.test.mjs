@@ -61,59 +61,100 @@ async function withServer(core, run) {
 
 const get = (base, path, headers = AUTH) => fetch(new URL(path, base), { headers });
 
-const COUNTS = {
-  "": { count: 9, groups: [] },
-  status: { count: 9, groups: [{ key: ["running"], count: 5 }, { key: ["completed"], count: 4 }] },
-  recordType: { count: 9, groups: [{ key: ["chuyen-truong"], count: 6 }, { key: ["cap-ban-sao-hoc-ba"], count: 3 }] },
-  senderUnit: { count: 9, groups: [{ key: ["truong-a"], count: 5 }, { key: ["truong-b"], count: 4 }] },
-  receiverUnit: { count: 9, groups: [{ key: ["phong-dieu-hanh"], count: 9 }] },
-  "day(createdAt)": { count: 9, groups: [{ key: ["2026-11-19"], count: 4 }, { key: ["2026-11-20"], count: 5 }] },
+const GENERATED = "2026-11-20T10:00:00.000Z";
+const APP_ID = "22222222-2222-4222-8222-222222222222";
+
+const ROWS = {
+  "": [{ count: 9 }],
+  status: [{ status: "running", count: 5 }, { status: "completed", count: 4 }],
+  definitionKey: [{ definitionKey: "chuyentruong", count: 6 }, { definitionKey: "capbansaohocba", count: 3 }],
+  senderUnit: [{ senderUnit: "truong-a", count: 5 }, { senderUnit: "truong-b", count: 4 }],
+  receiverUnit: [{ receiverUnit: "phong-dieu-hanh", count: 9 }],
+  startDay: [{ startDay: "2026-11-19", count: 4 }, { startDay: "2026-11-20", count: 5 }],
 };
 
 function aggregateAnswer(path) {
   const url = new URL(path, "http://core");
-  assert.match(url.pathname, /^\/v2\/data\/ws_cases\/aggregate$/);
-  assert.equal(url.searchParams.get("count"), "");
-  const groupBy = url.searchParams.get("groupBy") ?? "";
-  const answer = COUNTS[groupBy];
-  assert.ok(answer, `unexpected groupBy ${groupBy}`);
+  assert.equal(url.pathname, "/v1/workflows/executions:aggregate");
+  const groupBy = url.searchParams.getAll("groupBy");
+  assert.ok(groupBy.length <= 1);
+  const key = groupBy[0] ?? "";
+  const rows = ROWS[key];
+  assert.ok(rows, `unexpected groupBy ${key}`);
   return Response.json({
-    ...answer,
+    rows,
+    total: rows.reduce((sum, row) => sum + row.count, 0),
     source: {
-      collection: "ws_cases",
-      ownerAppId: "22222222-2222-4222-8222-222222222222",
-      measure: "count",
-      field: null,
-      filters: [],
-      groupBy: groupBy ? [{ field: groupBy.startsWith("day(") ? "createdAt" : groupBy, day: groupBy.startsWith("day(") }] : [],
-      createdFrom: null,
-      createdTo: null,
+      resource: "workflow_executions",
+      scope: "delegated-participant",
+      tenantId: TENANT,
+      appId: APP_ID,
+      groupBy,
+      from: null,
+      to: null,
+      status: null,
+      definitionKey: null,
     },
+    generatedAt: GENERATED,
   });
 }
 
-test("the operations report asks DX-OS for the overall count and each stated dimension with the user bearer", async () => {
+test("the operations report asks DX-OS for the overall execution count and each stated dimension with the user bearer", async () => {
   await withServer(aggregateAnswer, async (base, calls) => {
     const response = await get(base, "/api/operations/summary");
     assert.equal(response.status, 200);
     const body = await response.json();
-    assert.equal(body.collection, "ws_cases");
-    assert.equal(body.generatedAt, NOW().toISOString());
+    assert.equal(body.resource, "workflow_executions");
+    assert.equal(body.generatedAt, GENERATED);
     assert.equal(body.total.count, 9);
+    assert.deepEqual(body.total.source, {
+      resource: "workflow_executions", scope: "delegated-participant", tenantId: TENANT, appId: APP_ID,
+      groupBy: [], from: null, to: null, status: null, definitionKey: null,
+    });
     assert.deepEqual(body.dimensions.map(item => item.id), ["status", "recordType", "senderUnit", "receiverUnit", "day"]);
     assert.deepEqual(body.dimensions[0].items, [{ key: ["running"], count: 5 }, { key: ["completed"], count: 4 }]);
+    assert.deepEqual(body.dimensions[1].items, [{ key: ["chuyentruong"], count: 6 }, { key: ["capbansaohocba"], count: 3 }]);
     assert.deepEqual(body.dimensions[4].items, [{ key: ["2026-11-19"], count: 4 }, { key: ["2026-11-20"], count: 5 }]);
-    assert.equal(body.dimensions[0].query, "/v2/data/ws_cases/aggregate?count&groupBy=status");
-    assert.deepEqual(body.dimensions[4].source.groupBy, [{ field: "createdAt", day: true }]);
+    assert.equal(body.dimensions[0].query, "/v1/workflows/executions:aggregate?groupBy=status");
+    assert.equal(body.dimensions[1].groupBy, "definitionKey");
+    assert.equal(body.dimensions[1].query, "/v1/workflows/executions:aggregate?groupBy=definitionKey");
+    assert.deepEqual(body.dimensions[4].source.groupBy, ["startDay"]);
     assert.ok(calls.every(call => call.token === "good"), "every read uses the caller's own bearer");
     assert.deepEqual(calls.map(call => call.path), [
-      "/v2/data/ws_cases/aggregate?count",
-      "/v2/data/ws_cases/aggregate?count&groupBy=status",
-      "/v2/data/ws_cases/aggregate?count&groupBy=recordType",
-      "/v2/data/ws_cases/aggregate?count&groupBy=senderUnit",
-      "/v2/data/ws_cases/aggregate?count&groupBy=receiverUnit",
-      "/v2/data/ws_cases/aggregate?count&groupBy=day(createdAt)",
+      "/v1/workflows/executions:aggregate",
+      "/v1/workflows/executions:aggregate?groupBy=status",
+      "/v1/workflows/executions:aggregate?groupBy=definitionKey",
+      "/v1/workflows/executions:aggregate?groupBy=senderUnit",
+      "/v1/workflows/executions:aggregate?groupBy=receiverUnit",
+      "/v1/workflows/executions:aggregate?groupBy=startDay",
     ]);
+  });
+});
+
+test("the operations report renders an empty execution set instead of failing", async () => {
+  await withServer(async path => {
+    const body = await aggregateAnswer(path).json();
+    return Response.json({ ...body, rows: [], total: 0 });
+  }, async base => {
+    const response = await get(base, "/api/operations/summary");
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.total.count, 0);
+    assert.deepEqual(body.dimensions.map(item => item.items), [[], [], [], [], []]);
+  });
+});
+
+test("the operations report accepts the tenant-management scope without an application", async () => {
+  await withServer(async path => {
+    const body = await aggregateAnswer(path).json();
+    return Response.json({ ...body, source: { ...body.source, scope: "tenant-management", appId: null } });
+  }, async base => {
+    const response = await get(base, "/api/operations/summary");
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.total.source.scope, "tenant-management");
+    assert.equal(body.total.source.appId, null);
+    assert.ok(body.dimensions.every(item => item.source.scope === "tenant-management" && item.source.appId === null));
   });
 });
 
@@ -132,6 +173,39 @@ test("the operations report keeps a 403, an outage and a malformed aggregate ans
     const response = await get(base, "/api/operations/summary");
     assert.equal(response.status, 503, "an aggregate without its source is unusable");
   });
+});
+
+test("the operations report refuses a mixed, incomplete or inconsistent aggregate", async () => {
+  const answer = path => {
+    const body = aggregateAnswer(path);
+    return body;
+  };
+  const variants = [
+    async path => Response.json({ ...(await answer(path).json()), total: 10 }),
+    async path => Response.json({ ...(await answer(path).json()), rows: [{ status: "running", count: 5 }, { status: "running", count: 4 }] }),
+    async path => {
+      const body = await answer(path).json();
+      return Response.json({ ...body, source: { ...body.source, groupBy: ["status"] } });
+    },
+    async path => {
+      const body = await answer(path).json();
+      return Response.json({ ...body, rows: [{ status: "running", senderUnit: "truong-a", count: 9 }] });
+    },
+    async path => {
+      const body = await answer(path).json();
+      return Response.json({ ...body, generatedAt: "yesterday" });
+    },
+    async path => {
+      const body = await answer(path).json();
+      if (path.endsWith("groupBy=status")) return Response.json({ ...body, source: { ...body.source, tenantId: "other" } });
+      return Response.json(body);
+    },
+  ];
+  for (const core of variants) {
+    await withServer(core, async base => {
+      assert.equal((await get(base, "/api/operations/summary")).status, 503);
+    });
+  }
 });
 
 test("the operations report accepts only the portal's unit selector and nothing else", async () => {

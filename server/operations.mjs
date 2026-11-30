@@ -1,93 +1,130 @@
 // SPDX-FileCopyrightText: 2026 Junctura Contributors
 // SPDX-License-Identifier: Apache-2.0
 // Operations case counts for the coordinating space. Every figure comes from
-// the DX-OS aggregate API over the Workspace-owned `ws_cases` mirror, never
-// from a local roll-up. The aggregate response carries its `source` (owner,
-// collection, measure, group dimension, filters and UTC creation bounds), so
-// the screen can show a query the reader can replay against the same access.
-// DX-OS applies the caller's unit and group scope; this module never widens it
-// and never queries with the application identity.
+// the DX-OS workflow execution aggregate API, never from a local roll-up or a
+// separate case mirror. The aggregate response carries its `source` (resource,
+// scope, tenant, application, grouping and filters), so the screen can show a
+// query the reader can replay against the same access. DX-OS applies the
+// caller's application, unit and group participation before counting; this
+// module never widens it and never queries with the application identity.
 import { ApiError } from "./errors.mjs";
 
-/** The Workspace-owned case mirror documented in docs/API.md. */
-export const CASE_COLLECTION = "ws_cases";
+/** The DX-OS aggregate resource every figure comes from. */
+export const EXECUTION_RESOURCE = "workflow_executions";
 
-/** The resolved owner DX-OS reports in every aggregate `source`: an app UUID. */
-const OWNER_APP_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
-
-/**
- * The public dimensions of the report. A dimension with no groupBy is the
- * overall count. Day buckets are UTC days of the mirror creation time.
- */
+/** The public dimensions of the report. A dimension with no groupBy is the overall count. */
 export const OPERATIONS_DIMENSIONS = Object.freeze([
-  Object.freeze({ id: "status", groupBy: "status" }),
-  Object.freeze({ id: "recordType", groupBy: "recordType" }),
-  Object.freeze({ id: "senderUnit", groupBy: "senderUnit" }),
-  Object.freeze({ id: "receiverUnit", groupBy: "receiverUnit" }),
-  Object.freeze({ id: "day", groupBy: "day(createdAt)" }),
+  Object.freeze({ id: "status", groupBy: "status", field: "status" }),
+  Object.freeze({ id: "recordType", groupBy: "definitionKey", field: "definitionKey" }),
+  Object.freeze({ id: "senderUnit", groupBy: "senderUnit", field: "senderUnit" }),
+  Object.freeze({ id: "receiverUnit", groupBy: "receiverUnit", field: "receiverUnit" }),
+  Object.freeze({ id: "day", groupBy: "startDay", field: "startDay" }),
 ]);
 
-/**
- * The exact aggregate request path for one dimension; `null` is the overall
- * count. `ownerAppId` is deliberately absent: it defaults to the calling app,
- * which is the Workspace application the caller's verified client belongs to,
- * so DX-OS resolves the owner of `ws_cases` itself and reports it in `source`.
- */
-const aggregatePath = (groupBy = null) =>
-  `/v2/data/${CASE_COLLECTION}/aggregate?count${groupBy === null ? "" : `&groupBy=${encodeURIComponent(groupBy)}`}`;
+const SCOPES = new Set(["delegated-participant", "tenant-management"]);
+const STATUSES = new Set(["running", "completed", "cancelled"]);
+const TENANT_ID = /^[a-z][a-z0-9-]{0,62}$/;
+const APP_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const UNIT = /^[a-z][a-z0-9-]{1,63}$/;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** The exact aggregate request path for one dimension; `null` is the overall count. */
+const aggregatePath = dimension =>
+  `/v1/workflows/executions:aggregate${dimension === null ? "" : `?groupBy=${encodeURIComponent(dimension.groupBy)}`}`;
 
 const isCount = value => Number.isSafeInteger(value) && value >= 0;
 
+const isDateTime = value => typeof value === "string"
+  && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(value)
+  && Number.isFinite(Date.parse(value));
+
+const isDay = value => {
+  if (typeof value !== "string" || !DAY.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+};
+
+/** One group value of a requested dimension, accepting the contract's null key. */
+function isGroupValue(field, value) {
+  if (value === null) return true;
+  if (typeof value !== "string" || !value.isWellFormed()) return false;
+  if (field === "status") return STATUSES.has(value);
+  if (field === "definitionKey") return value.length >= 1 && value.length <= 128;
+  if (field === "senderUnit" || field === "receiverUnit") return UNIT.test(value);
+  if (field === "startDay") return isDay(value);
+  return false;
+}
+
+/** The reported scope must be exactly the query this module sent, with no hidden filter. */
+function isSource(source, groupBy) {
+  const expected = groupBy === null ? [] : [groupBy];
+  return source !== null && typeof source === "object" && !Array.isArray(source)
+    && source.resource === EXECUTION_RESOURCE
+    && SCOPES.has(source.scope)
+    && typeof source.tenantId === "string" && TENANT_ID.test(source.tenantId)
+    && (source.appId === null || (typeof source.appId === "string" && APP_ID.test(source.appId)))
+    && Array.isArray(source.groupBy) && source.groupBy.length === expected.length
+    && source.groupBy.every((field, index) => field === expected[index])
+    && source.from === null && source.to === null
+    && source.status === null && source.definitionKey === null;
+}
+
 /** One aggregate answer, reduced to the count groups and the replayable source. */
-function aggregateOf(path, value, ownerAppId, groupBy = null) {
-  const { source } = value ?? {};
-  const field = groupBy === "day(createdAt)" ? "createdAt" : groupBy;
-  const day = groupBy === "day(createdAt)";
-  const group = source?.groupBy?.[0];
-  if (!isCount(value?.count) || !Array.isArray(value.groups)
-    || source?.collection !== CASE_COLLECTION
-    || typeof source.ownerAppId !== "string" || !OWNER_APP_ID.test(source.ownerAppId)
-    || (ownerAppId !== null && source.ownerAppId !== ownerAppId) || source.measure !== "count"
-    || source.field !== null || source.createdFrom !== null || source.createdTo !== null
-    || !Array.isArray(source.filters) || source.filters.length !== 0
-    || !Array.isArray(source.groupBy) || source.groupBy.length !== (field === null ? 0 : 1)
-    || (field !== null && (group?.field !== field || group.day !== day))
-    || (field === null && value.groups.length !== 0)) {
+function aggregateOf(path, value, dimension) {
+  const { rows, total, source, generatedAt } = value ?? {};
+  const field = dimension?.field ?? null;
+  if (!Array.isArray(rows) || !isCount(total) || !isSource(source, dimension?.groupBy ?? null)
+    || !isDateTime(generatedAt)) {
     throw new ApiError(503, "junctura_unavailable");
   }
-  const items = value.groups.map(group => {
-    if (!Array.isArray(group?.key) || group.key.length !== 1
-      || (typeof group.key[0] !== "string" && group.key[0] !== null) || !isCount(group.count)) {
+  const seen = new Set();
+  const items = rows.map(row => {
+    const keys = row !== null && typeof row === "object" && !Array.isArray(row) ? Object.keys(row) : [];
+    if (keys.length !== (field === null ? 1 : 2) || !keys.includes("count")
+      || (field !== null && !keys.includes(field)) || !isCount(row.count)
+      || (field !== null && !isGroupValue(field, row[field]))) {
       throw new ApiError(503, "junctura_unavailable");
     }
-    return { key: group.key, count: group.count };
+    const key = field === null ? [] : [row[field]];
+    const identity = JSON.stringify(key);
+    if (seen.has(identity)) throw new ApiError(503, "junctura_unavailable");
+    seen.add(identity);
+    return { key, count: row.count };
   });
-  if (field !== null && items.reduce((sum, item) => sum + item.count, 0) !== value.count) {
+  if (field === null) {
+    if (rows.length !== (total === 0 ? 0 : 1) || (rows.length === 1 && rows[0].count !== total)) {
+      throw new ApiError(503, "junctura_unavailable");
+    }
+  } else if (items.reduce((sum, item) => sum + item.count, 0) !== total) {
     throw new ApiError(503, "junctura_unavailable");
   }
-  return { count: value.count, items, source, query: path };
+  return { total, items, source, generatedAt, query: path };
 }
+
+/** Both answers must describe the same caller scope; a mixed report is unusable. */
+const sameScope = (left, right) => left.scope === right.scope
+  && left.tenantId === right.tenantId && left.appId === right.appId;
 
 /**
  * Reads the overall count and every dimension with the caller's bearer.
  * `readJson(path)` is the authenticated Core read supplied by app.mjs; it
  * throws ApiError for authorization, input and availability failures.
  */
-export async function readOperationsSummary({ readJson, now = () => new Date() }) {
-  const totalPath = aggregatePath();
-  const paths = OPERATIONS_DIMENSIONS.map(dimension => aggregatePath(dimension.groupBy));
-  const [total, ...dimensions] = await Promise.all([
+export async function readOperationsSummary({ readJson }) {
+  const totalPath = aggregatePath(null);
+  const paths = OPERATIONS_DIMENSIONS.map(aggregatePath);
+  const [totalAnswer, ...dimensionAnswers] = await Promise.all([
     readJson(totalPath),
     ...paths.map(readJson),
   ]);
-  const overall = aggregateOf(totalPath, total, null);
-  const ownerAppId = overall.source.ownerAppId;
+  const overall = aggregateOf(totalPath, totalAnswer, null);
   return {
-    collection: CASE_COLLECTION,
-    generatedAt: now().toISOString(),
-    total: { count: overall.count, source: overall.source, query: overall.query },
+    resource: EXECUTION_RESOURCE,
+    generatedAt: overall.generatedAt,
+    total: { count: overall.total, source: overall.source, query: overall.query },
     dimensions: OPERATIONS_DIMENSIONS.map((dimension, index) => {
-      const aggregate = aggregateOf(paths[index], dimensions[index], ownerAppId, dimension.groupBy);
+      const aggregate = aggregateOf(paths[index], dimensionAnswers[index], dimension);
+      if (!sameScope(overall.source, aggregate.source)) throw new ApiError(503, "junctura_unavailable");
       return {
         id: dimension.id,
         groupBy: dimension.groupBy,

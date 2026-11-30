@@ -906,14 +906,14 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
       }];
     }
 
-    // The operations report reads the case mirror with the caller's bearer:
-    // DX-OS owns the count and its replayable source, the portal owns neither.
+    // The operations report reads the workflow execution aggregate with the
+    // caller's bearer: DX-OS owns the count and its replayable source, the
+    // portal owns neither.
     if (path === "/api/operations/summary") {
       if (method !== "GET") return [404, { error: "not_found" }];
       if ([...url.searchParams.keys()].some(name => name !== "unit")) throw new ApiError(400, "invalid_input");
       return [200, await readOperationsSummary({
         readJson: corePath => readCoreJson(token, corePath),
-        now,
       })];
     }
 

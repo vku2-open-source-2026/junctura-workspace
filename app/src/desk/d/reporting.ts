@@ -18,14 +18,15 @@ export interface OperationsGroup {
 }
 
 export interface OperationsSource {
-  collection?: string;
-  ownerAppId?: string;
-  measure?: string;
-  field?: string | null;
-  filters?: readonly unknown[];
-  groupBy?: readonly { field?: string; day?: boolean }[];
-  createdFrom?: string | null;
-  createdTo?: string | null;
+  resource?: string;
+  scope?: string;
+  tenantId?: string;
+  appId?: string | null;
+  groupBy?: readonly string[];
+  from?: string | null;
+  to?: string | null;
+  status?: string | null;
+  definitionKey?: string | null;
   [key: string]: unknown;
 }
 
@@ -38,7 +39,7 @@ export interface OperationsDimension {
 }
 
 export interface OperationsSummary {
-  collection: string;
+  resource: string;
   generatedAt: string;
   total: { count: number; source: OperationsSource; query: string };
   dimensions: readonly OperationsDimension[];
@@ -51,7 +52,7 @@ const isCount = (value: unknown): value is number => Number.isInteger(value) && 
 
 /** Minimal shape check of `GET /api/operations/summary`; a malformed answer is never rendered as zero. */
 export function isOperationsSummary(value: unknown): value is OperationsSummary {
-  if (!isRecord(value) || typeof value.collection !== "string" || typeof value.generatedAt !== "string") return false;
+  if (!isRecord(value) || typeof value.resource !== "string" || typeof value.generatedAt !== "string") return false;
   const total = value.total;
   if (!isRecord(total) || !isCount(total.count) || !isRecord(total.source) || typeof total.query !== "string") return false;
   if (!Array.isArray(value.dimensions)) return false;
@@ -69,7 +70,7 @@ export const dimensionTitle = (id: string): string => {
     recordType: "Loại hồ sơ",
     senderUnit: "Đơn vị gửi",
     receiverUnit: "Đơn vị nhận",
-    day: "Ngày tạo (UTC)",
+    day: "Ngày bắt đầu (UTC)",
   };
   return titles[id] ?? id;
 };
@@ -87,7 +88,10 @@ export function groupValueLabel(dimension: string, group: OperationsGroup, pack:
   if (!value) return "—";
   if (dimension === "status") return statusLabel[value as ExecutionStatus] ?? value;
   if (dimension === "recordType") {
-    return (pack == null ? undefined : recordTypeOf(pack, value)?.name ?? workflowOf(pack, value)?.name) ?? labelOf(pack)(value);
+    if (pack == null) return value;
+    const workflow = workflowOf(pack, value);
+    const recordType = workflow == null ? undefined : recordTypeOf(pack, workflow.recordType);
+    return recordType?.name ?? workflow?.name ?? recordTypeOf(pack, value)?.name ?? labelOf(pack)(value);
   }
   if (dimension === "day") return formatDate(value);
   return value;
@@ -129,19 +133,25 @@ export function operationsCsv(summary: OperationsSummary, pack: PackProjection |
   return `\uFEFF${rows.map(row => row.map(csvField).join(",")).join("\r\n")}\r\n`;
 }
 
+const SCOPE_LABELS: Readonly<Record<string, string>> = {
+  "delegated-participant": "phạm vi tham gia",
+  "tenant-management": "phạm vi quản trị tenant",
+};
+
 /** A compact description of the reproducible DX-OS query shown under each figure. */
 export function sourceSummary(source: OperationsSource): string {
   const parts: string[] = [];
-  if (source.collection) parts.push(`bộ sưu tập ${source.collection}`);
-  if (source.measure) parts.push(`đo ${source.measure}`);
-  if (source.ownerAppId) parts.push(`chủ sở hữu ${source.ownerAppId}`);
-  const group = source.groupBy?.map(item => item.day ? `${item.field} theo ngày UTC` : item.field).filter(Boolean) ?? [];
-  if (group.length) parts.push(`nhóm theo ${group.join(", ")}`);
-  const filters = source.filters?.length ?? 0;
-  parts.push(filters === 0 ? "không lọc" : `${filters} bộ lọc`);
-  if (source.createdFrom || source.createdTo) {
-    parts.push(`tạo từ ${source.createdFrom ?? "…"} đến ${source.createdTo ?? "…"}`);
-  }
+  if (source.resource) parts.push(source.resource);
+  if (source.scope) parts.push(SCOPE_LABELS[source.scope] ?? source.scope);
+  if (source.tenantId) parts.push(`tenant ${source.tenantId}`);
+  if (source.appId) parts.push(`ứng dụng ${source.appId}`);
+  if (source.groupBy?.length) parts.push(`nhóm theo ${source.groupBy.join(", ")}`);
+  else parts.push("không nhóm");
+  const filters: string[] = [];
+  if (source.status) filters.push(`trạng thái ${source.status}`);
+  if (source.definitionKey) filters.push(`quy trình ${source.definitionKey}`);
+  if (source.from || source.to) filters.push(`bắt đầu từ ${source.from ?? "…"} đến ${source.to ?? "…"}`);
+  parts.push(filters.length ? `lọc ${filters.join(", ")}` : "không lọc");
   return parts.join(" · ");
 }
 

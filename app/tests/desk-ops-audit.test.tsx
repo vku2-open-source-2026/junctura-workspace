@@ -72,36 +72,46 @@ const blobBytes = (blob: Blob): Promise<Uint8Array> => new Promise((resolve, rej
 const renderPage = (page: ReactNode, api: DeskApi) =>
   renderDeskPack(EDUCATION_PACK, COORDINATOR, page, api);
 
-const SOURCE = { collection: "ws_cases", ownerAppId: "app-workspace", measure: "count", filters: [], groupBy: [] };
+const SOURCE = {
+  resource: "workflow_executions",
+  scope: "delegated-participant",
+  tenantId: "junctura",
+  appId: "22222222-2222-4222-8222-222222222222",
+  groupBy: [] as string[],
+  from: null,
+  to: null,
+  status: null,
+  definitionKey: null,
+};
 
 const OPERATIONS: OperationsSummary = {
-  collection: "ws_cases",
+  resource: "workflow_executions",
   generatedAt: "2026-11-20T10:00:00.000Z",
-  total: { count: 9, source: { ...SOURCE }, query: "/v2/data/ws_cases/aggregate?count" },
+  total: { count: 9, source: { ...SOURCE }, query: "/v1/workflows/executions:aggregate" },
   dimensions: [
     {
-      id: "status", groupBy: "status", query: "/v2/data/ws_cases/aggregate?count&groupBy=status",
-      source: { ...SOURCE, groupBy: [{ field: "status" }] },
+      id: "status", groupBy: "status", query: "/v1/workflows/executions:aggregate?groupBy=status",
+      source: { ...SOURCE, groupBy: ["status"] },
       items: [{ key: ["running"], count: 5 }, { key: ["completed"], count: 4 }],
     },
     {
-      id: "recordType", groupBy: "recordType", query: "/v2/data/ws_cases/aggregate?count&groupBy=recordType",
-      source: { ...SOURCE, groupBy: [{ field: "recordType" }] },
-      items: [{ key: ["chuyen-truong"], count: 6 }, { key: ["cap-ban-sao-hoc-ba"], count: 3 }],
+      id: "recordType", groupBy: "definitionKey", query: "/v1/workflows/executions:aggregate?groupBy=definitionKey",
+      source: { ...SOURCE, groupBy: ["definitionKey"] },
+      items: [{ key: ["chuyentruong"], count: 6 }, { key: ["capbansaohocba"], count: 3 }],
     },
     {
-      id: "senderUnit", groupBy: "senderUnit", query: "/v2/data/ws_cases/aggregate?count&groupBy=senderUnit",
-      source: { ...SOURCE, groupBy: [{ field: "senderUnit" }] },
+      id: "senderUnit", groupBy: "senderUnit", query: "/v1/workflows/executions:aggregate?groupBy=senderUnit",
+      source: { ...SOURCE, groupBy: ["senderUnit"] },
       items: [{ key: ["truong-a"], count: 5 }, { key: ["truong-b"], count: 4 }],
     },
     {
-      id: "receiverUnit", groupBy: "receiverUnit", query: "/v2/data/ws_cases/aggregate?count&groupBy=receiverUnit",
-      source: { ...SOURCE, groupBy: [{ field: "receiverUnit" }] },
+      id: "receiverUnit", groupBy: "receiverUnit", query: "/v1/workflows/executions:aggregate?groupBy=receiverUnit",
+      source: { ...SOURCE, groupBy: ["receiverUnit"] },
       items: [{ key: ["phong-dieu-hanh"], count: 9 }],
     },
     {
-      id: "day", groupBy: "day(createdAt)", query: "/v2/data/ws_cases/aggregate?count&groupBy=day(createdAt)",
-      source: { ...SOURCE, groupBy: [{ field: "createdAt", day: true }] },
+      id: "day", groupBy: "startDay", query: "/v1/workflows/executions:aggregate?groupBy=startDay",
+      source: { ...SOURCE, groupBy: ["startDay"] },
       items: [{ key: ["2026-11-19"], count: 4 }, { key: ["2026-11-20"], count: 5 }],
     },
   ],
@@ -149,7 +159,7 @@ describe("operations report", () => {
     expect(screen.getByText("truong-a")).toBeTruthy();
     expect(screen.getByText("19/11/2026")).toBeTruthy();
     expect(view.container.textContent).toContain(d.report.source);
-    expect(view.container.textContent).toContain("/v2/data/ws_cases/aggregate?count&groupBy=status");
+    expect(view.container.textContent).toContain("/v1/workflows/executions:aggregate?groupBy=status");
     expect(screen.getByRole("button", { name: d.report.download })).toBeTruthy();
   });
 
@@ -164,7 +174,7 @@ describe("operations report", () => {
     expect(lines).toContain("Loại hồ sơ,Hồ sơ chuyển trường,6");
     expect(lines).toContain("Đơn vị gửi,truong-a,5");
     expect(lines).toContain("Đơn vị nhận,phong-dieu-hanh,9");
-    expect(lines).toContain("Ngày tạo (UTC),19/11/2026,4");
+    expect(lines).toContain("Ngày bắt đầu (UTC),19/11/2026,4");
     // The rows shown by the component are exactly these rows; a repeated label
     // appears once per dimension and carries the same count in both outputs.
     const view = renderPage(<OperationsReport summary={OPERATIONS} />, makeApi().api);
@@ -201,11 +211,12 @@ describe("operations report", () => {
     }
   });
 
-  it("names the filters and group dimension of a reproducible source", () => {
+  it("names the scope, filters and group dimension of a reproducible source", () => {
     const view = renderPage(<OperationsReport summary={OPERATIONS} />, makeApi().api);
-    expect(view.container.textContent).toContain("bộ sưu tập ws_cases");
+    expect(view.container.textContent).toContain("workflow_executions");
+    expect(view.container.textContent).toContain("phạm vi tham gia");
     expect(view.container.textContent).toContain("nhóm theo status");
-    expect(view.container.textContent).toContain("createdAt theo ngày UTC");
+    expect(view.container.textContent).toContain("nhóm theo startDay");
     expect(view.container.textContent).toContain("không lọc");
   });
 
