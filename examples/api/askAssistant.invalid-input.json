@@ -1,0 +1,17 @@
+{
+  "operationId": "askAssistant",
+  "scenario": "invalid-input",
+  "description": "Câu hỏi chỉ gồm khoảng trắng bị từ chối trước khi tìm kiếm hay gọi endpoint mô hình.",
+  "request": {
+    "headers": {},
+    "body": {
+      "question": "   "
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "error": "invalid_input"
+    }
+  }
+}

@@ -3,7 +3,7 @@
 
 # API Workspace cho ứng dụng Tầng 3 (bản dự thảo)
 
-API Workspace phục vụ ứng dụng **Tầng 3** xử lý hồ sơ liên đơn vị, việc, tệp biểu mẫu, tài liệu đơn vị, bảng tin và danh bạ. [Hợp đồng OpenAPI 3.1.1](contracts/workspace-api.openapi.json) mô tả 32 thao tác. Các route hồ sơ chạy ở chế độ same-client. Bảng tin, danh bạ, tài liệu đơn vị, hộp việc, tìm kiếm hợp nhất, Cổng cá nhân chủ dữ liệu và hậu kiểm truy cập ngoại lệ đã có triển khai trong backend. [Kế hoạch](PLAN.md)
+API Workspace phục vụ ứng dụng **Tầng 3** xử lý hồ sơ liên đơn vị, việc, tệp biểu mẫu, tài liệu đơn vị, bảng tin và danh bạ. [Hợp đồng OpenAPI 3.1.1](contracts/workspace-api.openapi.json) mô tả các thao tác. Các route hồ sơ chạy ở chế độ same-client. Bảng tin, danh bạ, tài liệu đơn vị, hộp việc, tìm kiếm hợp nhất, trợ lý hỏi đáp tuỳ chọn, Cổng cá nhân chủ dữ liệu và hậu kiểm truy cập ngoại lệ đã có triển khai trong backend. [Kế hoạch](PLAN.md)
 
 Hợp đồng nền được đối chiếu với bản chép pinned của Junctura DX-OS tại `.junctura/dxos-reference/` — **commit `3e0ce519530057f47112f1a6b4f544202deb8bd9`**, tệp `docs/contracts/foundation-api.openapi.json` và SDK `@junctura/server-client` `0.3.0-rc.1` (`sdk/node/`). Luồng hồ sơ ủy quyền còn dùng hợp đồng DX-OS #116 được đối chiếu trong [quyết định #43](decisions/043-independent-participant-discovery-and-replay.md). Trường `x-workspace-upstream` ghi rõ các lời gọi thượng nguồn.
 
@@ -16,7 +16,7 @@ Repo đang có hai lớp API `/api` cần phân biệt:
 | Route cổng hiện có | Ý nghĩa |
 | --- | --- |
 | `GET /api/pack` | **Công khai, chỉ đọc**: phép chiếu trắng danh sách của gói đã cài (nhãn, loại hồ sơ, nhóm, loại đơn vị, biểu mẫu, hạn, sơ đồ nút–cạnh). Xem ranh giới công khai/không công khai trong [PORTAL.md](PORTAL.md). |
-| `GET /api/me` | Danh tính đã xác minh của người gọi (DX-OS `GET /v1/identity` bằng bearer người dùng; đơn vị là tư cách thành viên đã xác minh, kèm nhóm đã xác minh và quyền đăng bảng tin) |
+| `GET /api/me` | Danh tính đã xác minh của người gọi (DX-OS `GET /v1/identity` bằng bearer người dùng; đơn vị là tư cách thành viên đã xác minh, kèm nhóm đã xác minh, quyền đăng bảng tin và cờ tính năng tuỳ chọn `features.assistant`) |
 | `GET`/`POST` `/api/bang-tin` | Bảng tin phối hợp; đăng chỉ với tư cách thành viên `so-y-te` kèm nhóm đã xác minh `/so-y-te/ban-tin` |
 | `GET`/`POST` `/api/ho-so/{executionId}/ghi-chu` | Ghi chú trên hồ sơ |
 | `GET`/`POST` `/api/ho-so/{executionId}/tep` | Tệp đính kèm trên hồ sơ |
@@ -83,6 +83,7 @@ Mọi lỗi đều là JSON `{ "error": "<code>", "requestId": "<uuid>?" }`, kh�
 | 403 | `forbidden` | Người dùng không thuộc đơn vị/nhóm được phép; mã từ chối của lõi (`task_group_required`, …) được giữ nguyên khi qua thẳng từ DX-OS |
 | 403 | `task_group_required` | Người hoàn tất không thuộc nhóm ứng viên nào của bước |
 | 404 | `not_found` | Không tồn tại hoặc bị ẩn khỏi người dùng |
+| 404 | `feature_disabled` | Tính năng tuỳ chọn đang tắt trên triển khai (trợ lý hỏi đáp khi chưa đặt `JUNCTURA_ASSISTANT_ENABLED=true`) |
 | 409 | `task_claimed` | Bước đang bị người khác giữ claim; kèm `claimedBy`, `claimedUntil` |
 | 409 | `task_already_completed` | Bước đã hoàn tất với một lần gửi khác |
 | 409 | `task_conflict` | Bước đang chuyển hoặc đã đổi trạng thái |
@@ -95,6 +96,7 @@ Mọi lỗi đều là JSON `{ "error": "<code>", "requestId": "<uuid>?" }`, kh�
 | 422 | `malware_detected` | Tệp không qua quét mã độc; không bao giờ được công bố |
 | 429 | `rate_limited` | DX-OS giới hạn tần suất cho họ `/v1/me/*`; thử lại sau |
 | 503 | `junctura_unavailable` | DX-OS không trả lời được hoặc hết giờ; với lệnh ghi, kết quả có thể **không xác định** khi lõi đã nhận lệnh trước khi mất kết nối — xem ngay dưới bảng |
+| 503 | `assistant_unavailable` | Endpoint mô hình của trợ lý hỏi đáp lỗi, hết giờ hoặc trả nội dung không dùng được; không có câu trả lời một nửa |
 
 Mã `task_*` và ngữ nghĩa 403 của lõi đi thẳng từ DX-OS; Workspace không dịch lại thành mã riêng để app Tầng 3 xử lý nhất quán. Mã từ chối truy cập ứng dụng của lõi (`not_assigned_to_app`, `unit_mismatch`, …) luôn lộ ra ngoài dưới dạng `forbidden` kèm `requestId` để tra audit. `422 idempotency_key_reused` của lõi được giữ nguyên mã.
 
@@ -157,6 +159,7 @@ Biên nhận 202 xác nhận DX-OS đã ghi yêu cầu và outbox. Lịch sử x
 | `GET /api/notices` — đọc bảng tin | `exchangeUserToken` → `GET /v1/identity` đối chiếu người dùng, đơn vị và nhóm → đăng ký schema `ws_notices` desired-state → `listFilteredRecords` theo `audienceKey` và `pinned` |
 | `GET /api/notices/{noticeId}` — xem một tin | `exchangeUserToken` → `GET /v1/identity` → `GET /v2/data/ws_notices/{id}`; tin ngoài phạm vi người nhận trả 404 |
 | `GET /api/search` — tìm hợp nhất | `exchangeUserToken` → `GET /v1/identity` → đăng ký schema tìm kiếm desired-state → `GET /v1/search` bằng credential backend cho bản ghi/tệp app-owned → đọc lại tin bằng bearer ủy quyền để Core kiểm đơn vị và kiểm `audienceKey`, kiểm trạng thái/đơn vị/chia sẻ của tài liệu và quyền tham gia hồ sơ → `GET /v1/workflows/executions` theo quyền tham gia cho metadata hồ sơ |
+| `POST /api/assistant/ask` — trợ lý hỏi đáp tuỳ chọn | `GET /api/search` chỉ với `type=notice` và `type=document` (mỗi kết quả đã qua kiểm quyền của tìm kiếm hợp nhất) → `POST <JUNCTURA_ASSISTANT_URL>` bằng endpoint OpenAI-compatible và `JUNCTURA_ASSISTANT_MODEL` do người vận hành cấu hình; câu trả lời luôn được ghép với đúng danh sách nguồn đã tìm thấy, không có nguồn thì trả `chưa đủ dữ liệu` và không gọi mô hình |
 | `POST /api/notices` — đăng bảng tin | `exchangeUserToken` → kiểm danh tính ủy quyền và schema → `createVersionedRecord` vào `ws_notices`. Tác giả đến từ danh tính đã xác minh, thời điểm đến từ DX-OS |
 | `POST /api/notices/{noticeId}/pin` — ghim/bỏ ghim | `exchangeUserToken` → kiểm danh tính ủy quyền và schema → `getVersionedRecord` kiểm người nhận và lấy ETag → `replaceVersionedRecord` dưới `If-Match` |
 | `GET /api/directory` — đọc danh bạ | `exchangeUserToken` → `listDirectoryUnitType` / `listDirectoryUnit` / `listDirectoryGroup` / `listDirectoryMember`. Workspace lọc `q` trên các trang được DX-OS cấp, không phân biệt hoa thường và dấu tiếng Việt |
@@ -206,6 +209,22 @@ Trong Workspace hiện tại, bảng tin mới dùng chế độ đăng nhập `
 - **Giới hạn quét**: mỗi yêu cầu quét tối đa 20 trang nguồn; nếu chưa đủ trang, `nextCursor` tiếp tục từ trang kế tiếp. Trang lọc rỗng có thể vẫn còn cursor, đúng ngữ nghĩa của danh sách hồ sơ.
 
 Kiểm hồi quy nằm ở `server/tests/search.test.mjs` (trang rỗng, phân trang, truy vấn tiếng Việt, dữ liệu ngoài quyền, ánh xạ đúng bản ghi nguồn) và `app/tests/desk-search.test.tsx` (trạng thái rỗng, nhãn nguồn, liên kết bản ghi, lọc và tải thêm).
+
+## Trợ lý hỏi đáp (tuỳ chọn, tắt mặc định)
+
+`POST /api/assistant/ask` nhận đúng một trường `question` (1–256 ký tự sau khi bỏ khoảng trắng đầu cuối) và trả `{answer, sources}`. Danh sách `sources` chỉ gồm tin bảng tin và tài liệu đơn vị mà người hỏi được đọc, mỗi mục có `kind` (`notice`/`document`), `id`, `title` và `url` mở đúng bản ghi (`#/lam-viec/bang-tin/{id}` hoặc `#/lam-viec/tai-lieu/{id}`). Workspace luôn ghép nguồn từ kết quả tìm kiếm đã kiểm quyền; mô hình không quyết định và không thể bỏ danh sách nguồn. Khi không có nguồn nào khớp, câu trả lời là đúng `chưa đủ dữ liệu`, `sources` rỗng, và endpoint mô hình không được gọi.
+
+Tính năng tắt mặc định. Khi tắt, route trả `404 { "error": "feature_disabled" }` trước cả bước xác thực, `GET /api/me` báo `features.assistant = false`, và giao diện không hiện mục Trợ lý hỏi đáp. Bật bằng biến môi trường của backend (không có khoá bí mật nào trong bundle trình duyệt):
+
+| Biến môi trường | Ý nghĩa |
+| --- | --- |
+| `JUNCTURA_ASSISTANT_ENABLED` | Chỉ `true` mới bật; bỏ hẳn hoặc `false` là tắt. Giá trị khác là lỗi cấu hình và backend dừng. |
+| `JUNCTURA_ASSISTANT_URL` | Bắt buộc khi bật: endpoint chat-completions tương thích OpenAI (ví dụ `https://model.example/v1/chat/completions`), chỉ người vận hành đặt. |
+| `JUNCTURA_ASSISTANT_MODEL` | Bắt buộc khi bật: tên mô hình gửi trong trường `model`. |
+| `JUNCTURA_ASSISTANT_API_KEY` | Tuỳ chọn: gửi dưới dạng `Authorization: Bearer …` tới endpoint; không bao giờ trả về trình duyệt hay ghi log. |
+| `JUNCTURA_ASSISTANT_TIMEOUT_MS` | Tuỳ chọn: thời gian chờ endpoint, mặc định 15000 ms, trong khoảng 1–120000. |
+
+Ngữ cảnh chỉ lấy từ `GET /api/search` với `type=notice` và `type=document`; lỗi quyền của tìm kiếm được giữ nguyên (403), còn endpoint mô hình lỗi, hết giờ hoặc trả về nội dung không dùng được là `503 assistant_unavailable`, không có câu trả lời một nửa hay nguồn tự tạo. Mọi lời gọi mô hình dùng `fetch` phía máy chủ; kiểm thử dùng fetch giả, không gọi mạng. Kiểm hồi quy ở `server/tests/assistant.test.mjs` (mặc định tắt, chỉ dùng nguồn được phép, có nguồn, không có kết quả, lỗi/hết giờ endpoint, từ chối quyền) và `app/tests/desk-assistant.test.tsx` (gửi câu hỏi, nguồn có liên kết, chưa đủ dữ liệu, lỗi, mục menu chỉ hiện khi bật).
 
 
 ## Cổng cá nhân chủ dữ liệu
@@ -331,4 +350,4 @@ Lệnh thoát khác 0 kèm từng vi phạm (đường dẫn JSON kèm thông b�
 
 ## Ngoài phạm vi
 
-Các route bảng tin và danh bạ nằm trong `server/app.mjs`. Tìm kiếm hợp nhất nằm ở `server/search.mjs`: chỉ mục DX-OS đọc bằng credential backend, tin được đọc lại bằng bearer ủy quyền, tài liệu và hồ sơ được kiểm lại theo đơn vị/chia sẻ và quyền tham gia. `server/personal.mjs` là lối duy nhất tới `/v1/me/*` và luôn dùng bearer của người gọi. `server/workspace-api.mjs` dùng phiên bản SDK khóa trong repo để đăng ký schema và đổi token. Các lời gọi cần bearer ủy quyền dùng HTTPS đến cùng gateway vì SDK hiện tại chỉ gắn bearer ứng dụng. Việc nghiệm thu phân phối tin và danh bạ phụ thuộc các quyền trong [Khoảng trống DX-OS](#khoảng-trống-dx-os). Các route ghi chú và tệp hồ sơ Tầng 3 (`GET`/`POST /api/cases/{caseId}/notes`, `GET`/`POST /api/cases/{caseId}/files`) đã có triển khai same-client; byte tệp tải về qua route portal `/api/tep/{fileId}` sau khi backend kiểm quyền tham gia hồ sơ. Kho tài liệu đơn vị (`GET`/`POST /api/documents`, `GET`/`PATCH /api/documents/{documentId}`) dùng credential backend sau khi xác minh đơn vị; byte tải về qua route portal `/api/tai-lieu/{documentId}/tep`. Route tệp biểu mẫu của việc có triển khai riêng theo bước của gói. Các route cũ `/api/ho-so/{executionId}/ghi-chu` và `/api/ho-so/{executionId}/tep` chỉ còn phục vụ chế độ public-client cũ.
+Các route bảng tin và danh bạ nằm trong `server/app.mjs`. Tìm kiếm hợp nhất nằm ở `server/search.mjs`: chỉ mục DX-OS đọc bằng credential backend, tin được đọc lại bằng bearer ủy quyền, tài liệu và hồ sơ được kiểm lại theo đơn vị/chia sẻ và quyền tham gia. Trợ lý hỏi đáp tuỳ chọn nằm ở `server/assistant.mjs`, chỉ nhận ngữ cảnh từ tìm kiếm hợp nhất với hai loại bảng tin và tài liệu, và luôn ghép danh sách nguồn do máy chủ kiểm quyền vào câu trả lời. `server/personal.mjs` là lối duy nhất tới `/v1/me/*` và luôn dùng bearer của người gọi. `server/workspace-api.mjs` dùng phiên bản SDK khóa trong repo để đăng ký schema và đổi token. Các lời gọi cần bearer ủy quyền dùng HTTPS đến cùng gateway vì SDK hiện tại chỉ gắn bearer ứng dụng. Việc nghiệm thu phân phối tin và danh bạ phụ thuộc các quyền trong [Khoảng trống DX-OS](#khoảng-trống-dx-os). Các route ghi chú và tệp hồ sơ Tầng 3 (`GET`/`POST /api/cases/{caseId}/notes`, `GET`/`POST /api/cases/{caseId}/files`) đã có triển khai same-client; byte tệp tải về qua route portal `/api/tep/{fileId}` sau khi backend kiểm quyền tham gia hồ sơ. Kho tài liệu đơn vị (`GET`/`POST /api/documents`, `GET`/`PATCH /api/documents/{documentId}`) dùng credential backend sau khi xác minh đơn vị; byte tải về qua route portal `/api/tai-lieu/{documentId}/tep`. Route tệp biểu mẫu của việc có triển khai riêng theo bước của gói. Các route cũ `/api/ho-so/{executionId}/ghi-chu` và `/api/ho-so/{executionId}/tep` chỉ còn phục vụ chế độ public-client cũ.

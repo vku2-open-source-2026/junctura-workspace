@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 import { createJuncturaClient } from "@junctura/server-client";
 import { createAccessReviewService } from "./access-review.mjs";
 import { createApp } from "./app.mjs";
+import { createAssistantService } from "./assistant.mjs";
 import { createCaseService } from "./cases.mjs";
 import { createUserCore } from "./core-user.mjs";
 import { createDocumentService } from "./documents.mjs";
@@ -189,10 +190,42 @@ const caseService = sameClient
 // notices and unit documents DX-OS indexes for the Workspace.
 const search = createSearchService({ junctura, juncturaUrl, expectedTenant, cases: caseService, pack });
 
+// The question answering assistant is opt-in. Its OpenAI-compatible endpoint
+// and model are operator configuration; the browser never supplies either.
+const assistantFlag = env.JUNCTURA_ASSISTANT_ENABLED;
+if (assistantFlag !== undefined && assistantFlag !== "true" && assistantFlag !== "false") {
+  console.error('JUNCTURA_ASSISTANT_ENABLED must be "true" or "false" when set');
+  process.exit(1);
+}
+let assistant = null;
+if (assistantFlag === "true") {
+  const assistantEndpoint = env.JUNCTURA_ASSISTANT_URL;
+  const assistantModel = env.JUNCTURA_ASSISTANT_MODEL;
+  if (!assistantEndpoint || !assistantModel) {
+    console.error("JUNCTURA_ASSISTANT_URL and JUNCTURA_ASSISTANT_MODEL are required when JUNCTURA_ASSISTANT_ENABLED=true");
+    process.exit(1);
+  }
+  const assistantTimeout = env.JUNCTURA_ASSISTANT_TIMEOUT_MS === undefined
+    ? undefined
+    : Number(env.JUNCTURA_ASSISTANT_TIMEOUT_MS);
+  try {
+    assistant = createAssistantService({
+      search,
+      endpoint: assistantEndpoint,
+      model: assistantModel,
+      apiKey: env.JUNCTURA_ASSISTANT_API_KEY || null,
+      ...(assistantTimeout === undefined ? {} : { timeoutMs: assistantTimeout }),
+    });
+  } catch (error) {
+    console.error(`Cannot enable the assistant: ${error.message}`);
+    process.exit(1);
+  }
+}
+
 const taskCore = createTaskCore(core);
 const taskReferences = createTaskReferences(backendClientSecret);
 const server = createServer(createApp({
-  verifyToken: verifier, junctura, fetchExecution, staffFor, packProjection, redeemToken, core, workspace, documents, search, personal, accessReview, sameClient, cases: caseService, taskCore, taskReferences,
+  verifyToken: verifier, junctura, fetchExecution, staffFor, packProjection, redeemToken, core, workspace, documents, search, assistant, personal, accessReview, sameClient, cases: caseService, taskCore, taskReferences,
 }));
 server.listen(port, host, () => {
   console.log(`Junctura Workspace portal API listening on http://${host}:${server.address().port}`);

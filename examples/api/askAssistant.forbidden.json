@@ -1,0 +1,18 @@
+{
+  "operationId": "askAssistant",
+  "scenario": "forbidden",
+  "description": "Phiên đã chọn một đơn vị mà danh tính ủy quyền không xác nhận, nên tìm kiếm nguồn bị từ chối và không có câu trả lời nào được tạo.",
+  "request": {
+    "headers": {},
+    "body": {
+      "question": "Hạn gửi hồ sơ?"
+    }
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "error": "forbidden",
+      "requestId": "4d5e6f70-1111-4222-8333-444455556666"
+    }
+  }
+}
