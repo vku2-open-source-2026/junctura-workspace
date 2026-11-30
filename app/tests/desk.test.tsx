@@ -147,7 +147,7 @@ describe("space navigation", () => {
       ["/dieu-hanh", s.nav.operate],
     ]);
     for (const space of DESK_ROUTES) expect(space.label).not.toMatch(/^[HPD] ·/);
-    expect(DESK_ROUTES[0].children.map(child => child.label)).toEqual([s.nav.today, s.nav.notices, s.nav.directory, s.nav.documents, s.nav.search]);
+    expect(DESK_ROUTES[0].children.map(child => child.label)).toEqual([s.nav.today, s.nav.notices, s.nav.directory, s.nav.documents, s.nav.search, s.nav.personal]);
     expect(DESK_ROUTES[1].children.map(child => child.label)).toEqual([s.nav.caseList, s.nav.openCase]);
   });
 
@@ -162,7 +162,7 @@ describe("space navigation", () => {
 
   it("renders a page with a heading for every H and P route", async () => {
     const api = makeApi({});
-    for (const route of ["/lam-viec", "/lam-viec/bang-tin", "/lam-viec/danh-ba", "/lam-viec/tai-lieu", "/ho-so", "/ho-so/mo"]) {
+    for (const route of ["/lam-viec", "/lam-viec/bang-tin", "/lam-viec/danh-ba", "/lam-viec/tai-lieu", "/lam-viec/ca-nhan", "/ho-so", "/ho-so/mo"]) {
       const { unmount } = renderDeskPack(EDUCATION_PACK, EDUCATION_OFFICER, deskPageFor(route) as ReactElement, api.api);
       await screen.findByRole("heading", { level: 1 });
       unmount();

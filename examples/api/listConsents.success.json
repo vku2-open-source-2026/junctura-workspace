@@ -1,0 +1,46 @@
+{
+  "operationId": "listMyConsents",
+  "scenario": "success",
+  "description": "Chủ dữ liệu xem đồng thuận của chính mình: một đồng thuận đang hiệu lực cho ứng dụng và một đồng thuận đã thu hồi cho đơn vị. Dữ liệu đọc từ /v1/me/consents bằng bearer của người gọi.",
+  "request": {
+    "headers": {},
+    "query": {},
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "consents": [
+        {
+          "consentId": "11111111-1111-4111-8111-111111111111",
+          "consumer": {
+            "appId": "22222222-2222-4222-8222-222222222222",
+            "displayName": "Ứng dụng tra cứu"
+          },
+          "capabilityId": "urn:junctura:capability:33333333-3333-4333-8333-333333333333:lookup",
+          "capabilityTitle": "Tra cứu hồ sơ",
+          "purposes": [
+            "service_review"
+          ],
+          "createdAt": "2026-11-20T08:00:00Z",
+          "expiresAt": "2027-01-01T00:00:00Z",
+          "revokedAt": null,
+          "state": "active"
+        },
+        {
+          "consentId": "12111111-1111-4111-8111-111111111111",
+          "recipientUnit": "truong",
+          "capabilityId": "urn:junctura:capability:33333333-3333-4333-8333-333333333333:lookup",
+          "capabilityTitle": null,
+          "purposes": [
+            "verification"
+          ],
+          "createdAt": "2026-11-21T08:00:00Z",
+          "expiresAt": "2027-02-01T00:00:00Z",
+          "revokedAt": "2026-11-25T08:00:00Z",
+          "state": "revoked"
+        }
+      ]
+    }
+  }
+}

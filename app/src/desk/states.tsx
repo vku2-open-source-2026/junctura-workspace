@@ -6,9 +6,9 @@ import { deskStrings as s } from "./strings";
 import { isDeskApiError } from "./context";
 
 /** Renders the API failure in plain Vietnamese: 403, 404, network and everything else. */
-export function DeskError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+export function DeskError({ error, onRetry, forbidden }: { error: unknown; onRetry: () => void; forbidden?: string }) {
   if (isDeskApiError(error) && error.status === 403) {
-    return <ErrorState title={s.errors.forbiddenTitle} onRetry={onRetry}>{s.errors.forbidden}</ErrorState>;
+    return <ErrorState title={s.errors.forbiddenTitle} onRetry={onRetry}>{forbidden ?? s.errors.forbidden}</ErrorState>;
   }
   if (isDeskApiError(error) && error.status === 404) {
     return <ErrorState title={s.errors.notFoundTitle} onRetry={onRetry}>{s.errors.notFound}</ErrorState>;
