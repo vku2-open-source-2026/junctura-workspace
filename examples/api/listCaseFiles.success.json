@@ -1,0 +1,26 @@
+{
+  "operationId": "listCaseFiles",
+  "scenario": "success",
+  "description": "Người tham gia hồ sơ đọc metadata tệp đã quét sạch; tệp đang chờ hoặc bị từ chối không xuất hiện.",
+  "request": {
+    "headers": {},
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "id": "7c8d9e0f-1111-4222-8333-444455556677",
+          "caseId": "9f1d2c3a-1111-4222-8333-444455556666",
+          "name": "don-chuyen-tuyen.pdf",
+          "mediaType": "application/pdf",
+          "size": 184320,
+          "uploadedBy": { "displayName": "Lê Văn A", "unit": "phong-kham-a" },
+          "uploadedAt": "2026-11-27T09:05:00Z"
+        }
+      ],
+      "nextCursor": null
+    }
+  }
+}

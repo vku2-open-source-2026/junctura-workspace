@@ -1,0 +1,20 @@
+{
+  "operationId": "createCaseNote",
+  "scenario": "success",
+  "description": "Người tham gia hồ sơ ghi chú bằng tên hiển thị và đơn vị đã xác minh; bản ghi nằm ở ws_case_notes và gắn đúng hồ sơ.",
+  "request": {
+    "headers": { "Idempotency-Key": "a1b2c3d4-1111-4222-8333-444455556677" },
+    "body": { "text": "Đã tiếp nhận hồ sơ." }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "4d5e6f70-1111-4222-8333-444455556677",
+      "caseId": "9f1d2c3a-1111-4222-8333-444455556666",
+      "executionId": "chuyentuyen:12:1",
+      "text": "Đã tiếp nhận hồ sơ.",
+      "author": { "displayName": "Lê Văn A", "unit": "phong-kham-a" },
+      "createdAt": "2026-11-27T09:12:00Z"
+    }
+  }
+}

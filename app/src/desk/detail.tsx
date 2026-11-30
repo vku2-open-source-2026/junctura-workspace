@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Badge, Button, ConfirmDialog, TextAreaField, formatDateTime, formatNumber, type Tone } from "@junctura/ui";
+import { Badge, Button, ConfirmDialog, TextAreaField, Timeline, formatDateTime, formatNumber, type TimelineItem, type Tone } from "@junctura/ui";
 import { actorIdsOf, labelOf, usePack, workflowsOfRecordType } from "../pack/data";
 import { isDeskApiError, useDesk } from "./context";
 import {
@@ -10,7 +10,11 @@ import {
   type CaseDetail as SameClientCaseDetail,
   type CaseHistoryEntry,
   type CaseHistoryPage,
+  type CaseAttachment,
+  type CaseAttachmentPage,
   type CaseNote,
+  type CaseNoteEntry,
+  type CaseNotePage,
   type ExecutionDetail,
   type ExecutionItem,
   type ExecutionList,
@@ -31,10 +35,9 @@ const STATUS_TONES: Readonly<Record<ExecutionStatus, Tone>> = {
 /**
  * Case detail: the workflow steps with progress, the complete action, the
  * opener's input with the pack's field labels, the notes and the attachments.
- * In same-client mode (Workspace #15) the authorized case record and its
- * history come from the `/api/cases*` routes under the caller's delegated
- * authority; task completion and case notes/files stay with their own issues
- * (#16 and #17), so this view is read-only there.
+ * In same-client mode (Workspace #15) the authorized case record, its history,
+ * notes and attachments come from the `/api/cases*` routes under the caller's
+ * delegated authority; task completion stays with its own issue.
  */
 
 /** One readable line of the opener's input: pack label when known, raw key otherwise. */
@@ -241,29 +244,51 @@ function GatewayCaseDetail({ id }: { id: string }) {
   );
 }
 
-/** Same-client case detail: the authorized record plus its history, read-only under the caller's delegated authority. */
+/**
+ * Same-client case detail: the authorized record, one merged timeline of
+ * completed steps, readable notes and attachments, plus the note composer and
+ * the retry-safe attachment form. Every read and write runs on the authorized
+ * `/api/cases*` routes; the legacy app-authority flows never run here.
+ */
 function SameClientDetail({ id }: { id: string }) {
   const pack = usePack();
   const { api } = useDesk();
   const [detail, setDetail] = useState<SameClientCaseDetail | null>(null);
   const [history, setHistory] = useState<readonly CaseHistoryEntry[] | null>(null);
   const [historyCursor, setHistoryCursor] = useState<string | null>(null);
+  const [notes, setNotes] = useState<readonly CaseNoteEntry[] | null>(null);
+  const [files, setFiles] = useState<readonly CaseAttachment[] | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const [text, setText] = useState("");
+  const [noteError, setNoteError] = useState<string | null>(null);
+  const [sendingNote, setSendingNote] = useState(false);
+  const [file, setFile] = useState<File | null>(null);
+  const [fileMessage, setFileMessage] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const noteAttempt = useRef<{ body: string; key: string } | null>(null);
+  const fileAttempt = useRef<{ file: File; key: string } | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(() => {
     setError(null);
     setDetail(null);
     setHistory(null);
     setHistoryCursor(null);
+    setNotes(null);
+    setFiles(null);
     return Promise.all([
       api.getJson<SameClientCaseDetail>(`/api/cases/${id}`),
       api.getJson<CaseHistoryPage>(`/api/cases/${id}/history`),
+      api.getJson<CaseNotePage>(`/api/cases/${id}/notes?limit=100`),
+      api.getJson<CaseAttachmentPage>(`/api/cases/${id}/files?limit=100`),
     ])
-      .then(([detailResult, page]) => {
+      .then(([detailResult, historyPage, notePage, filePage]) => {
         setDetail(detailResult);
-        setHistory(page.items);
-        setHistoryCursor(page.nextCursor);
+        setHistory(historyPage.items);
+        setHistoryCursor(historyPage.nextCursor);
+        setNotes(notePage.items);
+        setFiles(filePage.items);
       })
       .catch(setError);
   }, [api, id]);
@@ -283,6 +308,99 @@ function SameClientDetail({ id }: { id: string }) {
       .finally(() => setLoadingMore(false));
   }, [api, id, historyCursor, loadingMore]);
 
+  const sendNote = async () => {
+    const value = text.trim();
+    if (!value) return;
+    setNoteError(null);
+    setSendingNote(true);
+    // The same draft keeps its key across a failed send, so a retry cannot
+    // create the note twice; an edited draft gets a fresh key.
+    if (noteAttempt.current?.body !== value) noteAttempt.current = { body: value, key: crypto.randomUUID() };
+    try {
+      const created = await api.postJson<CaseNoteEntry>(`/api/cases/${id}/notes`, { text: value }, {
+        idempotencyKey: noteAttempt.current.key,
+      });
+      if (created) setNotes(current => [created, ...(current ?? [])]);
+      else await load();
+      setText("");
+      noteAttempt.current = null;
+    } catch {
+      setNoteError(s.detail.notes.failed);
+    } finally {
+      setSendingNote(false);
+    }
+  };
+
+  const pickFile = (candidate: File | null) => {
+    setFile(candidate);
+    setFileMessage(null);
+    fileAttempt.current = null;
+  };
+
+  const uploadFile = async () => {
+    if (!file) {
+      setFileMessage(s.detail.files.noFile);
+      return;
+    }
+    const problem = ALLOWED_FILE_TYPES.has(file.type)
+      ? file.size === 0 ? s.detail.files.noFile : file.size > MAX_FILE_BYTES ? s.detail.files.tooLarge
+        : [...file.name].length > MAX_FILE_NAME ? s.detail.files.nameTooLong : null
+      : s.detail.files.wrongType;
+    if (problem) {
+      setFileMessage(problem);
+      return;
+    }
+    setFileMessage(null);
+    setUploading(true);
+    if (fileAttempt.current?.file !== file) fileAttempt.current = { file, key: crypto.randomUUID() };
+    const attempt = fileAttempt.current;
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      form.append("name", file.name);
+      const created = await api.postForm<CaseAttachment>(`/api/cases/${id}/files`, form, {
+        "Idempotency-Key": attempt.key,
+      });
+      setFiles(current => [created, ...(current ?? [])]);
+      setFile(null);
+      fileAttempt.current = null;
+      if (inputRef.current) inputRef.current.value = "";
+      setFileMessage(s.detail.files.uploaded);
+    } catch (uploadError) {
+      if (isDeskApiError(uploadError) && uploadError.code === "malware_detected") {
+        setFileMessage(s.detail.files.malware);
+      } else if (isDeskApiError(uploadError) && uploadError.status === 413) {
+        setFileMessage(s.detail.files.tooLarge);
+      } else if (isDeskApiError(uploadError) && uploadError.status === 415) {
+        setFileMessage(s.detail.files.wrongType);
+      } else {
+        if (isDeskApiError(uploadError) && ["staging_conflict", "idempotency_key_reused"].includes(uploadError.code ?? "")) {
+          fileAttempt.current = null;
+        }
+        setFileMessage(s.detail.files.failed);
+      }
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const download = async (meta: CaseAttachment) => {
+    setFileMessage(null);
+    try {
+      const blob = await api.getBlob(`/api/tep/${meta.id}`);
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = meta.name;
+      document.body.append(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      setFileMessage(s.detail.files.downloadFailed);
+    }
+  };
+
   if (error) {
     return (
       <DeskPage title={s.detail.title} current={`/ho-so/${id}`}>
@@ -290,7 +408,7 @@ function SameClientDetail({ id }: { id: string }) {
       </DeskPage>
     );
   }
-  if (!detail) {
+  if (!detail || !history || !notes || !files) {
     return (
       <DeskPage title={s.detail.title} current={`/ho-so/${id}`}>
         <DeskLoading />
@@ -303,6 +421,63 @@ function SameClientDetail({ id }: { id: string }) {
   const openFields = workflow ? workflow.open.form.fields : [];
   const formLines = Object.entries(detail.input)
     .map(([key, value]) => ({ id: key, label: openFields.find(field => field.id === key)?.label ?? key, value }));
+
+  const timeline: TimelineItem[] = [
+    ...history.map(entry => {
+      const step = workflow?.steps.find(step => step.id === entry.stepKey);
+      const decision = step?.decisions.find(decision => decision.id === entry.decision);
+      return {
+        id: `history-${entry.taskId}`,
+        time: entry.completedAt,
+        title: step?.name ?? entry.stepKey,
+        description: (
+          <>
+            <span>{label(entry.unit)}</span>
+            {entry.decision && <span className="ml-2">{decision?.label ?? entry.decision}</span>}
+            {entry.reason && <span className="mt-1 block whitespace-pre-line">{entry.reason}</span>}
+          </>
+        ),
+        tone: "brand" as const,
+      };
+    }),
+    ...notes.map(note => ({
+      id: `note-${note.id}`,
+      time: note.createdAt,
+      title: s.detail.notes.entryTitle,
+      description: (
+        <>
+          <span className="block whitespace-pre-line">{note.text}</span>
+          <span className="mt-1 block text-xs text-muted">
+            {note.author.displayName} · {label(note.author.unit)} · {formatDateTime(note.createdAt)}
+          </span>
+        </>
+      ),
+      tone: "neutral" as const,
+    })),
+    ...files.map(meta => ({
+      id: `file-${meta.id}`,
+      time: meta.uploadedAt,
+      title: meta.name,
+      description: (
+        <>
+          <span className="block text-xs text-muted">
+            {meta.uploadedBy.displayName} · {label(meta.uploadedBy.unit)} · {formatNumber(meta.size)} {s.detail.files.bytes}
+          </span>
+          <button
+            type="button"
+            className="mt-1 text-xs font-medium text-brand hover:underline"
+            onClick={() => void download(meta)}
+          >
+            {s.detail.files.download}
+          </button>
+        </>
+      ),
+      tone: "ok" as const,
+    })),
+  ].sort((a, b) => {
+    const difference = Date.parse(b.time) - Date.parse(a.time);
+    return difference === 0 ? a.id.localeCompare(b.id) : difference;
+  });
 
   return (
     <DeskPage title={s.detail.title} current={`/ho-so/${id}`}>
@@ -369,27 +544,14 @@ function SameClientDetail({ id }: { id: string }) {
       </div>
 
       <div className="mt-6 rounded-lg border border-line bg-surface p-5 shadow-card">
-        <h3 className="text-base font-semibold">{s.detail.history}</h3>
-        {history === null ? (
-          <div className="mt-4"><DeskLoading lines={2} /></div>
-        ) : history.length === 0 && historyCursor === null ? (
-          <p className="mt-4 text-sm text-ink-2">{s.detail.historyEmpty}</p>
+        <h3 className="text-base font-semibold">{s.detail.timeline.title}</h3>
+        <p className="mt-0.5 text-xs text-muted">{s.detail.timeline.lead}</p>
+        {timeline.length === 0 ? (
+          <p className="mt-4 text-sm text-ink-2">{s.detail.timeline.empty}</p>
         ) : (
-          <ol className="mt-4 space-y-2">
-            {history.map(entry => {
-              const step = workflow?.steps.find(step => step.id === entry.stepKey);
-              const decision = step?.decisions.find(decision => decision.id === entry.decision);
-              return (
-                <li key={entry.taskId} className="rounded-lg border border-line bg-surface-2 px-4 py-3 text-sm">
-                  <p className="font-medium">{step?.name ?? entry.stepKey}</p>
-                  <p className="mt-0.5 text-xs text-muted">{label(entry.unit)}</p>
-                  {entry.decision && <p className="mt-1 text-xs text-muted">{decision?.label ?? entry.decision}</p>}
-                  {entry.reason && <p className="mt-1 whitespace-pre-line text-sm text-ink-2">{entry.reason}</p>}
-                  <p className="mt-1 text-xs text-muted">{formatDateTime(entry.completedAt)}</p>
-                </li>
-              );
-            })}
-          </ol>
+          <div className="mt-4">
+            <Timeline label={s.detail.timeline.label} items={timeline} />
+          </div>
         )}
         {historyCursor !== null && (
           <div className="mt-4">
@@ -398,6 +560,57 @@ function SameClientDetail({ id }: { id: string }) {
             </Button>
           </div>
         )}
+      </div>
+
+      <div className="mt-6 grid gap-4 lg:grid-cols-2">
+        <div className="rounded-lg border border-line bg-surface shadow-card">
+          <header className="border-b border-line px-5 py-3">
+            <h3 className="text-base font-semibold">{s.detail.notes.title}</h3>
+            <p className="mt-0.5 text-xs text-muted">{s.detail.notes.lead}</p>
+          </header>
+          <form
+            className="space-y-3 px-5 py-4"
+            onSubmit={event => { event.preventDefault(); void sendNote(); }}
+          >
+            <TextAreaField
+              label={s.detail.notes.input}
+              hint={s.detail.notes.inputHint}
+              error={noteError ?? undefined}
+              value={text}
+              maxLength={1000}
+              rows={3}
+              onChange={event => { setText(event.target.value); setNoteError(null); }}
+            />
+            <Button type="submit" loading={sendingNote} disabled={text.trim().length === 0}>
+              {sendingNote ? s.detail.notes.submitting : s.detail.notes.submit}
+            </Button>
+          </form>
+        </div>
+
+        <div className="rounded-lg border border-line bg-surface shadow-card">
+          <header className="border-b border-line px-5 py-3">
+            <h3 className="text-base font-semibold">{s.detail.files.title}</h3>
+            <p className="mt-0.5 text-xs text-muted">{s.detail.files.lead}</p>
+          </header>
+          <form
+            className="space-y-3 px-5 py-4"
+            onSubmit={event => { event.preventDefault(); void uploadFile(); }}
+          >
+            <label className="block">
+              <span className="text-sm font-medium">{s.detail.files.choose}</span>
+              <input
+                ref={inputRef}
+                type="file"
+                accept="application/pdf,image/png,image/jpeg"
+                aria-describedby={fileMessage ? "case-file-message" : undefined}
+                onChange={event => pickFile(event.target.files?.[0] ?? null)}
+                className="mt-1 block w-full rounded-lg border border-control bg-surface px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-brand-soft file:px-3 file:py-1 file:text-sm file:font-medium file:text-brand"
+              />
+            </label>
+            {fileMessage && <p id="case-file-message" role="alert" className="text-sm text-danger">{fileMessage}</p>}
+            <Button type="submit" loading={uploading}>{uploading ? s.detail.files.submitting : s.detail.files.submit}</Button>
+          </form>
+        </div>
       </div>
     </DeskPage>
   );

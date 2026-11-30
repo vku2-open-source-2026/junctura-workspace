@@ -196,6 +196,51 @@ async function readFileBody(req) {
   return { name, type, bytes };
 }
 
+/** The Tier 3 multipart attachment: exactly one binary `file` and one textual `name` part. */
+async function readMultipartFile(req) {
+  const contentType = String(req.headers["content-type"] ?? "");
+  if (contentType.split(";", 1)[0].trim().toLowerCase() !== "multipart/form-data") throw new ApiError(415, "unsupported_type");
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > MAX_FILE + 256 * 1024) throw new ApiError(413, "too_large");
+    chunks.push(chunk);
+  }
+  let form;
+  try {
+    form = await new Request("http://portal.local/upload", {
+      method: "POST",
+      headers: { "content-type": contentType },
+      body: Buffer.concat(chunks),
+    }).formData();
+  } catch {
+    throw new ApiError(400, "invalid_input");
+  }
+  const names = [...form.keys()];
+  if (names.length !== 2 || !names.includes("file") || !names.includes("name")) throw new ApiError(400, "invalid_input");
+  const name = form.get("name");
+  if (typeof name !== "string" || !name || lengthOf(name) > 120 || /[\r\n\u0000-\u001f\u007f]/u.test(name)) {
+    throw new ApiError(400, "invalid_input");
+  }
+  const file = form.get("file");
+  if (!file || typeof file.arrayBuffer !== "function" || typeof file.type !== "string" || typeof file.size !== "number") {
+    throw new ApiError(400, "invalid_input");
+  }
+  const type = file.type.split(";", 1)[0].trim().toLowerCase();
+  if (!FILE_TYPES.has(type)) throw new ApiError(415, "unsupported_type");
+  if (file.size < 1) throw new ApiError(400, "invalid_input");
+  if (file.size > MAX_FILE) throw new ApiError(413, "too_large");
+  let bytes;
+  try {
+    bytes = Buffer.from(await file.arrayBuffer());
+  } catch {
+    throw new ApiError(400, "invalid_input");
+  }
+  if (bytes.length !== file.size) throw new ApiError(400, "invalid_input");
+  return { name, type, bytes };
+}
+
 const coreFailure = status => new ApiError(
   status === 400 ? 400 : status === 401 ? 401 : status === 403 ? 403 : status === 404 ? 404 : 503,
   status === 400 ? "invalid_input" : status === 401 ? "unauthorized" : status === 403 ? "forbidden" : status === 404 ? "not_found" : "junctura_unavailable",
@@ -286,6 +331,48 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
     }
     if (segments.length === 4 && segments[0] === "api" && segments[1] === "cases" && segments[3] === "history" && method === "GET") {
       return [200, await cases.history(caller, segments[2], url)];
+    }
+    // /api/cases/{caseId}/notes and /api/cases/{caseId}/files
+    if (segments.length === 4 && segments[0] === "api" && segments[1] === "cases" && (segments[3] === "notes" || segments[3] === "files")) {
+      if (method === "GET") checkQuery(url.searchParams, ["unit", "limit", "cursor"]);
+      else checkQuery(url.searchParams, ["unit"]);
+      if (segments[3] === "notes") {
+        if (method === "GET") return [200, await cases.listNotes(caller, segments[2], url)];
+        if (method === "POST") {
+          const body = await readJson(req);
+          if (Object.keys(body).some(key => key !== "text")) throw new ApiError(400, "invalid_input");
+          return [201, await cases.createNote(caller, segments[2], {
+            text: body.text,
+            idempotencyKey: req.headers["idempotency-key"] ?? null,
+          })];
+        }
+        return null;
+      }
+      if (method === "GET") return [200, await cases.listFiles(caller, segments[2], url)];
+      if (method === "POST") {
+        const { name, type, bytes } = await readMultipartFile(req);
+        return [201, await cases.uploadFile(caller, segments[2], {
+          name,
+          mediaType: type,
+          bytes,
+          idempotencyKey: req.headers["idempotency-key"] ?? null,
+        })];
+      }
+      return null;
+    }
+    // The legacy portal download path serves the same app-owned attachment
+    // record; the case participant lookup remains the authority.
+    if (segments.length === 3 && segments[0] === "api" && segments[1] === "tep" && method === "GET") {
+      if ([...url.searchParams.keys()].some(key => key !== "unit") || url.searchParams.getAll("unit").length > 1) {
+        throw new ApiError(400, "invalid_input");
+      }
+      const file = await cases.readFile(caller, segments[2]);
+      const disposition = `attachment; filename*=UTF-8''${encodeURIComponent(file.name)}`;
+      return [200, file.bytes, {
+        "content-type": FILE_TYPES.has(file.mediaType) ? file.mediaType : "application/octet-stream",
+        "content-disposition": disposition,
+        "content-length": String(file.bytes.length),
+      }];
     }
     return null;
   }
@@ -761,7 +848,7 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
       if (!outcome) return send(res, 404, { error: "not_found" });
       const [status, body, headers] = outcome;
       if (Buffer.isBuffer(body)) {
-        res.writeHead(status, { "x-content-type-options": "nosniff", ...headers });
+        res.writeHead(status, { "cache-control": "no-store", "x-content-type-options": "nosniff", ...headers });
         return res.end(body);
       }
       return send(res, status, body, headers);

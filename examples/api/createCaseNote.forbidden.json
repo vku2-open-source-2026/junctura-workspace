@@ -1,0 +1,13 @@
+{
+  "operationId": "createCaseNote",
+  "scenario": "forbidden",
+  "description": "Người ngoài phạm vi tham gia hồ sơ không tra cứu được caseId nên bị từ chối trước khi ghi ghi chú.",
+  "request": {
+    "headers": {},
+    "body": { "text": "Ghi chú không được phép." }
+  },
+  "response": {
+    "status": 403,
+    "body": { "error": "forbidden" }
+  }
+}
