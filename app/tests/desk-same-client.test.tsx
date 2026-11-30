@@ -20,7 +20,7 @@ import { PortalApp } from "../src/App";
 import { auth } from "../src/auth";
 import { CaseDetailPage, ExecutionsPage, OpenCasePage, type DeskApi } from "../src/desk";
 import { deskStrings as s } from "../src/desk/strings";
-import type { CaseOptions, CaseSummary } from "../src/desk/data";
+import type { CaseAttachment, CaseNoteEntry, CaseOptions, CaseSummary } from "../src/desk/data";
 import { EDUCATION_PACK, HEALTH_PACK, EDUCATION_OFFICER, fieldLabel, renderDeskPack, staffOf, workflowOf } from "./helpers";
 
 afterEach(() => {
@@ -38,15 +38,27 @@ interface PostCall {
   opts?: { idempotencyKey?: string };
 }
 
+interface FormCall {
+  path: string;
+  form: FormData;
+  headers: Record<string, string>;
+}
+
 const makeApi = (options: {
   get?: (path: string) => unknown;
   post?: (path: string, body: unknown, opts?: { idempotencyKey?: string }) => unknown;
-}): { api: DeskApi; gets: string[]; posts: PostCall[] } => {
+  form?: (path: string, form: FormData, headers: Record<string, string>) => unknown;
+  blob?: (path: string) => Blob | Error;
+}): { api: DeskApi; gets: string[]; posts: PostCall[]; forms: FormCall[]; blobs: string[] } => {
   const gets: string[] = [];
   const posts: PostCall[] = [];
+  const forms: FormCall[] = [];
+  const blobs: string[] = [];
   return {
     gets,
     posts,
+    forms,
+    blobs,
     api: {
       getJson: async path => {
         gets.push(path);
@@ -60,8 +72,19 @@ const makeApi = (options: {
         if (result instanceof Error) throw result;
         return (result ?? null) as never;
       },
-      getBlob: async () => { throw new Error("not used here"); },
+      getBlob: async path => {
+        blobs.push(path);
+        const result = options.blob?.(path);
+        if (result instanceof Error) throw result;
+        return (result ?? new Blob()) as never;
+      },
       postBytes: async () => { throw new Error("not used here"); },
+      postForm: async (path, form, headers) => {
+        forms.push({ path, form, headers });
+        const result = options.form?.(path, form, headers);
+        if (result instanceof Error) throw result;
+        return (result ?? null) as never;
+      },
     },
   };
 };
@@ -152,6 +175,43 @@ const HISTORY = {
     decision: "tu-choi-tiep-nhan", reason: "Hồ sơ thiếu thông tin.", completedAt: "2026-11-27T09:00:00Z",
   }],
   nextCursor: null,
+};
+
+const NOTE: CaseNoteEntry = {
+  id: "6f0d1c6e-2b1f-4d6a-9a7c-3f1c2d4e5a6b",
+  caseId: CASE_ID,
+  executionId: DETAIL.executionId,
+  text: "Đã bổ sung bản sao học bạ.",
+  author: { displayName: "Nguyễn Văn A", unit: "truong-tieu-hoc-a1" },
+  createdAt: "2026-11-27T10:00:00Z",
+};
+
+const FILE: CaseAttachment = {
+  id: "7a2d3e4f-5b6c-4d7e-8f90-1a2b3c4d5e6f",
+  caseId: CASE_ID,
+  name: "ban-sao-hoc-ba.pdf",
+  mediaType: "application/pdf",
+  size: 2048,
+  uploadedBy: { displayName: "Nguyễn Văn A", unit: "truong-tieu-hoc-a1" },
+  uploadedAt: "2026-11-27T11:00:00Z",
+};
+
+const NOTES = { items: [NOTE], nextCursor: null };
+const FILES = { items: [FILE], nextCursor: null };
+
+const detailPaths = (caseId: string) => [
+  `/api/cases/${caseId}`,
+  `/api/cases/${caseId}/history`,
+  `/api/cases/${caseId}/notes?limit=100`,
+  `/api/cases/${caseId}/files?limit=100`,
+];
+
+const detailGet = (caseId: string) => (path: string): unknown => {
+  if (path === `/api/cases/${caseId}`) return DETAIL;
+  if (path === `/api/cases/${caseId}/history`) return HISTORY;
+  if (path === `/api/cases/${caseId}/notes?limit=100`) return NOTES;
+  if (path === `/api/cases/${caseId}/files?limit=100`) return FILES;
+  throw new Error(`unexpected ${path}`);
 };
 
 // ---------------------------------------------------------------- open case
@@ -356,40 +416,153 @@ describe("same-client case list", () => {
 // ---------------------------------------------------------------- case detail
 
 describe("same-client case detail", () => {
-  it("shows the authorized record and the core history without the legacy app-authority sections", async () => {
+  it("shows the authorized record and one timeline of history, readable notes and attachments", async () => {
+    const api = makeApi({ get: detailGet(CASE_ID) });
+    renderSameClient(EDUCATION_PACK, <CaseDetailPage id={CASE_ID} />, api.api);
+    await screen.findByText(DETAIL.subject);
+    expect(api.gets).toEqual(detailPaths(CASE_ID));
+    expect(within(screen.getByRole("main")).getByText("Trần Thị B")).toBeTruthy();
+    expect(screen.getByRole("main").textContent).toContain("Tiếp nhận hồ sơ");
+    expect(screen.getByRole("main").textContent).toContain("Từ chối tiếp nhận");
+    expect(screen.getByRole("main").textContent).toContain("phong-giao-duc-huyen-a");
+    expect(screen.getByText(NOTE.text)).toBeTruthy();
+    expect(screen.getByText(FILE.name)).toBeTruthy();
+    expect(screen.getByText(s.detail.notes.entryTitle)).toBeTruthy();
+    expect(screen.getByText(s.detail.notes.title)).toBeTruthy();
+    expect(screen.getByText(s.detail.files.title)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: new RegExp(s.detail.completeStep) })).toBeNull();
+    expect(screen.getByRole("link", { name: `← ${s.detail.backToList}` }).getAttribute("href")).toBe("#/ho-so");
+  });
+
+  it("downloads an authorized attachment through the portal blob route", async () => {
+    const createObjectURL = vi.fn(() => "blob:case-file");
+    const revokeObjectURL = vi.fn();
+    const originalCreate = URL.createObjectURL;
+    const originalRevoke = URL.revokeObjectURL;
+    URL.createObjectURL = createObjectURL as unknown as typeof URL.createObjectURL;
+    URL.revokeObjectURL = revokeObjectURL as unknown as typeof URL.revokeObjectURL;
+    try {
+      const api = makeApi({ get: detailGet(CASE_ID), blob: () => new Blob(["pdf"]) });
+      const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+      renderSameClient(EDUCATION_PACK, <CaseDetailPage id={CASE_ID} />, api.api);
+      fireEvent.click(await screen.findByRole("button", { name: s.detail.files.download }));
+      await waitFor(() => expect(api.blobs).toEqual([`/api/tep/${FILE.id}`]));
+      await waitFor(() => expect(createObjectURL).toHaveBeenCalled());
+      expect(click).toHaveBeenCalled();
+      expect(revokeObjectURL).toHaveBeenCalledWith("blob:case-file");
+    } finally {
+      URL.createObjectURL = originalCreate;
+      URL.revokeObjectURL = originalRevoke;
+    }
+  });
+
+  it("creates a note with a stable retry key for the same draft", async () => {
+    let fail = true;
     const api = makeApi({
-      get: path => {
-        if (path === `/api/cases/${CASE_ID}`) return DETAIL;
-        if (path === `/api/cases/${CASE_ID}/history`) return HISTORY;
-        throw new Error(`unexpected ${path}`);
+      get: detailGet(CASE_ID),
+      post: () => {
+        if (fail) return Object.assign(new Error("api"), { status: 503, code: "junctura_unavailable" });
+        return { ...NOTE, id: "1f0d1c6e-2b1f-4d6a-9a7c-3f1c2d4e5a6c", text: "Ghi chú mới" };
       },
     });
     renderSameClient(EDUCATION_PACK, <CaseDetailPage id={CASE_ID} />, api.api);
-    await screen.findByText(DETAIL.subject);
-    expect(api.gets).toEqual([`/api/cases/${CASE_ID}`, `/api/cases/${CASE_ID}/history`]);
-    expect(within(screen.getByRole("main")).getByText("Trần Thị B")).toBeTruthy();
-    const historyEntry = screen.getByText("Tiếp nhận hồ sơ").closest("li")!;
-    expect(within(historyEntry).getByText("Từ chối tiếp nhận")).toBeTruthy();
-    expect(within(historyEntry).getByText("phong-giao-duc-huyen-a")).toBeTruthy();
-    expect(screen.queryByText(s.detail.notes.title)).toBeNull();
-    expect(screen.queryByText(s.detail.files.title)).toBeNull();
-    expect(screen.queryByRole("button", { name: new RegExp(s.detail.completeStep) })).toBeNull();
-    expect(screen.getByRole("link", { name: `← ${s.detail.backToList}` }).getAttribute("href")).toBe("#/ho-so");
+    fireEvent.change(await screen.findByLabelText(s.detail.notes.input), { target: { value: "Ghi chú mới" } });
+    fireEvent.click(screen.getByRole("button", { name: s.detail.notes.submit }));
+    await screen.findByText(s.detail.notes.failed);
+    fireEvent.click(screen.getByRole("button", { name: s.detail.notes.submit }));
+    await waitFor(() => expect(api.posts).toHaveLength(2));
+    expect(api.posts[0].path).toBe(`/api/cases/${CASE_ID}/notes`);
+    expect(api.posts[0].body).toEqual({ text: "Ghi chú mới" });
+    expect(api.posts[1].opts?.idempotencyKey).toBe(api.posts[0].opts?.idempotencyKey);
+    fail = false;
+    fireEvent.click(screen.getByRole("button", { name: s.detail.notes.submit }));
+    await waitFor(() => expect(api.posts).toHaveLength(3));
+    expect(api.posts[2].opts?.idempotencyKey).toBe(api.posts[0].opts?.idempotencyKey);
+    await screen.findByText("Ghi chú mới");
+  });
+
+  it("uploads a multipart attachment and retries the same file with the same key", async () => {
+    let fail = true;
+    const api = makeApi({
+      get: detailGet(CASE_ID),
+      form: () => {
+        if (fail) return Object.assign(new Error("api"), { status: 503, code: "junctura_unavailable" });
+        return { ...FILE, id: "2a2d3e4f-5b6c-4d7e-8f90-1a2b3c4d5e6f", name: "giay-xac-nhan.pdf" };
+      },
+    });
+    renderSameClient(EDUCATION_PACK, <CaseDetailPage id={CASE_ID} />, api.api);
+    const input = await screen.findByLabelText(s.detail.files.choose) as HTMLInputElement;
+    const file = new File(["pdf"], "giay-xac-nhan.pdf", { type: "application/pdf" });
+    fireEvent.change(input, { target: { files: [file] } });
+    fireEvent.click(screen.getByRole("button", { name: s.detail.files.submit }));
+    await screen.findByText(s.detail.files.failed);
+    fireEvent.click(screen.getByRole("button", { name: s.detail.files.submit }));
+    await waitFor(() => expect(api.forms).toHaveLength(2));
+    expect(api.forms[0].path).toBe(`/api/cases/${CASE_ID}/files`);
+    expect(api.forms[0].headers["Idempotency-Key"]).toBe(api.forms[1].headers["Idempotency-Key"]);
+    expect(api.forms[0].form.get("name")).toBe("giay-xac-nhan.pdf");
+    expect((api.forms[0].form.get("file") as File).name).toBe("giay-xac-nhan.pdf");
+    fail = false;
+    fireEvent.click(screen.getByRole("button", { name: s.detail.files.submit }));
+    await waitFor(() => expect(api.forms).toHaveLength(3));
+    await screen.findByText("giay-xac-nhan.pdf");
+    expect(screen.getByText(s.detail.files.uploaded)).toBeTruthy();
+  });
+
+  it("shows the scan-rejection message for an attachment whose scan failed", async () => {
+    const api = makeApi({
+      get: detailGet(CASE_ID),
+      form: () => Object.assign(new Error("api"), { status: 422, code: "malware_detected" }),
+    });
+    renderSameClient(EDUCATION_PACK, <CaseDetailPage id={CASE_ID} />, api.api);
+    const input = await screen.findByLabelText(s.detail.files.choose) as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [new File(["x"], "bi-nhiem.pdf", { type: "application/pdf" })] } });
+    fireEvent.click(screen.getByRole("button", { name: s.detail.files.submit }));
+    await screen.findByText(s.detail.files.malware);
+    expect(screen.queryByText(s.detail.files.failed)).toBeNull();
+  });
+
+  it("shows the retry message, not the scan message, for an idempotency conflict", async () => {
+    const api = makeApi({
+      get: detailGet(CASE_ID),
+      form: () => Object.assign(new Error("api"), { status: 422, code: "idempotency_key_reused" }),
+    });
+    renderSameClient(EDUCATION_PACK, <CaseDetailPage id={CASE_ID} />, api.api);
+    const input = await screen.findByLabelText(s.detail.files.choose) as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [new File(["x"], "hop-le.pdf", { type: "application/pdf" })] } });
+    fireEvent.click(screen.getByRole("button", { name: s.detail.files.submit }));
+    await screen.findByText(s.detail.files.failed);
+    expect(screen.queryByText(s.detail.files.malware)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: s.detail.files.submit }));
+    await waitFor(() => expect(api.forms).toHaveLength(2));
+    expect(api.forms[1].headers["Idempotency-Key"]).not.toBe(api.forms[0].headers["Idempotency-Key"]);
+  });
+
+  it("shows the retry message, not the scan message, for an unavailable upload path", async () => {
+    const api = makeApi({
+      get: detailGet(CASE_ID),
+      form: () => Object.assign(new Error("api"), { status: 503, code: "junctura_unavailable" }),
+    });
+    renderSameClient(EDUCATION_PACK, <CaseDetailPage id={CASE_ID} />, api.api);
+    const input = await screen.findByLabelText(s.detail.files.choose) as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [new File(["x"], "hop-le.pdf", { type: "application/pdf" })] } });
+    fireEvent.click(screen.getByRole("button", { name: s.detail.files.submit }));
+    await screen.findByText(s.detail.files.failed);
+    expect(screen.queryByText(s.detail.files.malware)).toBeNull();
   });
 
   it("keeps the history Load More while the history page reports a cursor", async () => {
     const api = makeApi({
       get: path => {
-        if (path === `/api/cases/${CASE_ID}`) return DETAIL;
         if (path.includes("cursor=hist-2")) return { items: [], nextCursor: null };
         if (path === `/api/cases/${CASE_ID}/history`) return { items: [...HISTORY.items], nextCursor: "hist-2" };
-        throw new Error(`unexpected ${path}`);
+        return detailGet(CASE_ID)(path);
       },
     });
     renderSameClient(EDUCATION_PACK, <CaseDetailPage id={CASE_ID} />, api.api);
     await screen.findByText("Tiếp nhận hồ sơ");
     fireEvent.click(screen.getByRole("button", { name: s.detail.historyLoadMore }));
-    await waitFor(() => expect(api.gets[2]).toBe(`/api/cases/${CASE_ID}/history?cursor=hist-2`));
+    await waitFor(() => expect(api.gets[4]).toBe(`/api/cases/${CASE_ID}/history?cursor=hist-2`));
     expect(screen.queryByRole("button", { name: s.detail.historyLoadMore })).toBeNull();
   });
 
