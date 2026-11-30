@@ -9,6 +9,7 @@
 // `packProjection` (the public presentation of the installed pack), `core`
 // (the user-bearer transport to DX-OS), `documents` (the unit document library),
 // `personal` (the caller's own `/v1/me/*` consent and access history),
+// `accessReview` (exceptional-access post-audit review by the managing unit),
 // `taskCore` (workflow task commands and events over that transport),
 // `taskReferences` and `now`.
 // In same-client mode (`sameClient`, Workspace #15) the desk's case routes are
@@ -317,7 +318,7 @@ const coreFailure = status => new ApiError(
 );
 
 /** The route returns a response, or throws. `token` is the caller's access token. */
-export function createApp({ verifyToken, junctura, fetchExecution, staffFor, redeemToken, packProjection, core = null, workspace = null, documents = null, search = null, personal = null, taskCore, taskReferences, now = () => new Date(), sameClient = null, cases: caseService = null }) {
+export function createApp({ verifyToken, junctura, fetchExecution, staffFor, redeemToken, packProjection, core = null, workspace = null, documents = null, search = null, personal = null, accessReview = null, taskCore, taskReferences, now = () => new Date(), sameClient = null, cases: caseService = null }) {
   /** One DX-OS call with the caller's own bearer, never the application identity. */
   async function coreResponse(token, path, init) {
     if (typeof core !== "function") throw new ApiError(503, "junctura_unavailable");
@@ -818,6 +819,52 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
     return null;
   }
 
+  /** The reviewer must carry a verified role group of the selected unit; the core then checks the exact review group. */
+  function requireReviewUnit(staff) {
+    if (!staff.groups.some(group => group.startsWith(`/${staff.facility}/`))) throw new ApiError(403, "forbidden");
+  }
+
+  /**
+   * The exceptional-access post-audit routes. The queue and the conclusion are
+   * DX-OS records; every call carries the reviewer's own bearer, so the core
+   * checks `audit.read`, the configured reviewer group and the access
+   * execution. The Workspace only forwards the validated decision and adds
+   * the verified reviewer reference to the core receipt.
+   */
+  async function accessReviewRoute(req, url, caller) {
+    if (!accessReview) return null;
+    const { method } = req;
+    const path = url.pathname;
+    const segments = path.split("/").filter(Boolean);
+    if (path === "/api/exceptional-accesses") {
+      if (method !== "GET") return null;
+      checkQuery(url.searchParams, ["unit"]);
+      requireReviewUnit(caller.staff);
+      const page = await accessReview.list(caller.token);
+      return [200, { unit: caller.staff.facility, items: page.items }];
+    }
+    if (segments.length === 4 && segments[0] === "api" && segments[1] === "exceptional-accesses"
+      && segments[3] === "review") {
+      if (method !== "POST") return null;
+      checkQuery(url.searchParams, ["unit"]);
+      requireReviewUnit(caller.staff);
+      if (!caller.subject) throw new ApiError(403, "forbidden");
+      let executionId;
+      try {
+        executionId = decodeURIComponent(segments[2]);
+      } catch {
+        throw new ApiError(400, "invalid_input");
+      }
+      const input = await readJson(req);
+      const receipt = await accessReview.review(caller.token, executionId, input);
+      return [200, {
+        ...receipt,
+        reviewer: { subject: caller.subject, displayName: caller.staff.displayName, unit: caller.staff.facility },
+      }];
+    }
+    return null;
+  }
+
   async function route(req, url, caller) {
     const { staff, token, subject } = caller;
     const { method } = req;
@@ -827,6 +874,9 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
 
     const personalOutcome = await personalRoute(req, url, caller);
     if (personalOutcome) return personalOutcome;
+
+    const accessReviewOutcome = await accessReviewRoute(req, url, caller);
+    if (accessReviewOutcome) return accessReviewOutcome;
 
     // Unified full-text search: cases through the participant-scoped execution
     // list, notices and unit documents through the DX-OS search index. Every hit
