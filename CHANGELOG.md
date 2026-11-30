@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-01
+
 - Keep the deployment units of earlier packs when the acceptance app switches packs, so the
   patch no longer drops a unit that still has active assignments.
 - Document the no-stack `/api/pack` check and record the clean-machine install of the 0.1.0 source package (fresh temp extraction, locked installs, builds, tests and the measured SHA-256 in `docs/ACCEPTANCE.md`).
@@ -12,9 +14,6 @@
 - Fix the acceptance bootstrap to create disposable `acc-admin-<hex>` Keycloak accounts with password and TOTP credentials at creation, copying admin1's roles, groups and management permissions instead of calling the nonexistent `POST users/{id}/credentials`, and delete them during cleanup.
 - Rekey the sample Health pack workflows to installable DX-OS definition keys (`chuyentuyen`, `thanhtoan`), keeping its record types and labels.
 - Exchange the caller's token through `POST /v1/token-exchange` before reading the operations workflow-execution aggregate, so the report runs in the delegated-participant scope with no fallback to the login or application bearer.
-
-## [0.1.0] - 2026-12-05
-
 - Add the opt-in question answering assistant (`POST /api/assistant/ask` and `#/lam-viec/tro-ly`), disabled by default: when `JUNCTURA_ASSISTANT_ENABLED=true` it answers from the caller’s permitted notices and unit documents through the unified search and an operator-configured OpenAI-compatible endpoint, always returns the exact source links, and answers `chưa đủ dữ liệu` without calling the model when nothing matches; the route answers 404 `feature_disabled`, `GET /api/me` reports the feature off and the portal hides the menu item unless enabled, with mocked-fetch backend and UI tests.
 - Release Workspace 0.1.0 and `@junctura/ui` 0.1.0 (dropping the `-rc` suffix), with the consolidated changelog, a deterministic source tarball plus SHA-256 and offline CycloneDX SBOM built by `npm run release:package`/`release:verify` in CI, and the three-level demo runbook in `docs/RUNBOOK-DEMO.md`.
 - Add exceptional-access post-audit review for the managing unit (`#/dieu-hanh/hau-kiem` and `GET /api/exceptional-accesses`, `POST /api/exceptional-accesses/{executionId}/review`): the DX-OS queue and conclusions with the reviewer's own bearer, verified unit/group refusal, reviewer traceability, contract fixtures and UI tests.
