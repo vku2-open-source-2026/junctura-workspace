@@ -1,0 +1,17 @@
+api-1  | Serving the pack projection of "Gói Y tế" (health 0.1.1) from /packs/current
+api-1  | Junctura Workspace portal API listening on http://127.0.0.1:5190
+portal-1  | {"level":"info","ts":1796062712.0873072,"msg":"maxprocs: Leaving GOMAXPROCS=2: CPU quota undefined"}
+portal-1  | {"level":"info","ts":1796062712.0899873,"msg":"GOMEMLIMIT is updated","GOMEMLIMIT":15096954470,"previous":9223372036854775807}
+portal-1  | {"level":"info","ts":1796062712.0900037,"msg":"using config from file","file":"/etc/caddy/Caddyfile"}
+portal-1  | {"level":"info","ts":1796062712.090008,"msg":"adapted config to JSON","adapter":"caddyfile"}
+portal-1  | {"level":"warn","ts":1796062712.0900111,"msg":"Caddyfile input is not formatted; run 'caddy fmt --overwrite' to fix inconsistencies","adapter":"caddyfile","file":"/etc/caddy/Caddyfile","line":5}
+portal-1  | {"level":"warn","ts":1796062712.0900192,"logger":"admin","msg":"admin endpoint disabled"}
+portal-1  | {"level":"info","ts":1796062712.0906088,"logger":"tls.cache.maintenance","msg":"started background certificate maintenance","cache":"0x2515db6a3100"}
+portal-1  | {"level":"warn","ts":1796062712.0948794,"logger":"http","msg":"HTTP/2 skipped because it requires TLS","network":"tcp","addr":":5280"}
+portal-1  | {"level":"warn","ts":1796062712.0948985,"logger":"http","msg":"HTTP/3 skipped because it requires TLS","network":"tcp","addr":":5280"}
+portal-1  | {"level":"info","ts":1796062712.0949023,"logger":"http.log","msg":"server running","name":"srv0","protocols":["h1","h2","h3"]}
+portal-1  | {"level":"info","ts":1796062712.0978284,"msg":"autosaved config (load with --resume flag)","file":"/config/caddy/autosave.json"}
+portal-1  | {"level":"info","ts":1796062712.0978463,"msg":"serving initial configuration"}
+portal-1  | {"level":"info","ts":1796062712.10225,"logger":"tls","msg":"cleaning storage unit","storage":"FileStorage:/data/caddy"}
+portal-1  | {"level":"info","ts":1796062712.1057022,"logger":"tls","msg":"finished cleaning storage units"}
+portal-1  | {"level":"error","ts":1796062712.3816948,"logger":"http.log.error","msg":"dial tcp 127.0.0.1:5190: connect: connection refused","request":{"remote_ip":"127.0.0.1","remote_port":"34624","client_ip":"127.0.0.1","proto":"HTTP/1.1","method":"GET","host":"127.0.0.1:5280","uri":"/api/pack","headers":{"Accept-Language":["*"],"Sec-Fetch-Mode":["cors"],"User-Agent":["node"],"Accept-Encoding":["gzip, deflate"],"Connection":["keep-alive"],"Accept":["*/*"]}},"duration":0.00309447,"status":502,"err_id":"7gvzzvaxi","err_trace":"reverseproxy.statusError (reverseproxy.go:1776)"}

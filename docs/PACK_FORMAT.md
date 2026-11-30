@@ -200,7 +200,7 @@ Bước `planned` theo sau, cho mỗi quy trình (đúng thứ tự manifest) m�
 
 ID đi vào đường dẫn Directory (id của `unitTypes`, `groups` và đơn vị mẫu) phải khớp mẫu tham số đường dẫn được ghim `^[a-z][a-z0-9-]{1,63}$` — schema stableId của gói còn nhận một ký tự, nhưng không tài nguyên Directory nào trỏ được tới ID đó; vi phạm là đầu vào không hợp lệ, mã `PLAN_DIRECTORY_ID_INVALID`, kèm `file`/`path` như lỗi của bộ đọc. Độ dài `name` (1–120) đã do schema gói ghim, khớp các hợp đồng ghi của Directory.
 
-Kiểm thứ hai: id quy trình trở thành khóa định nghĩa BPMN, nên phải khớp mẫu `definitionKey` được ghim của Core `^[a-z][a-z0-9_]{2,63}$` — schema stableId của gói còn nhận gạch ngang và id một hay hai ký tự, nhưng một validateDefinition thật sẽ từ chối các khóa đó, nên bộ lập kế hoạch từ chối trước khi lập: mã `PLAN_DEFINITION_KEY_INVALID`, kèm `file`/`path` như lỗi của bộ đọc. Gói mẫu Health cũ (khóa `chuyen-tuyen`, `thanh-toan`) vì thế bị từ chối ở bước lập kế hoạch cho tới khi gói được đổi khóa.
+Kiểm thứ hai: id quy trình trở thành khóa định nghĩa BPMN, nên phải khớp mẫu `definitionKey` được ghim của Core `^[a-z][a-z0-9_]{2,63}$` — schema stableId của gói còn nhận gạch ngang và id một hay hai ký tự, nhưng một validateDefinition thật sẽ từ chối các khóa đó, nên bộ lập kế hoạch từ chối trước khi lập: mã `PLAN_DEFINITION_KEY_INVALID`, kèm `file`/`path` như lỗi của bộ đọc. Gói mẫu Health cũ từng bị từ chối vì khóa `chuyen-tuyen`/`thanh-toan`; mẫu trong repo đã được đổi khóa quy trình thành `chuyentuyen`/`thanhtoan` (giữ nguyên `recordType` và nhãn) nên cài được. Bộ lập kế hoạch vẫn từ chối mọi khóa quy trình có gạch ngang.
 
 ### Ranh giới với đợt cài thật
 

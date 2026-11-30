@@ -1,0 +1,133 @@
+{
+  "label": "Mức 2 — gói education 0.2.0",
+  "startedAt": "2026-11-30T18:15:42.126Z",
+  "finishedAt": "2026-11-30T18:16:33.189Z",
+  "checks": [
+    {
+      "check": "GET /api/pack công khai",
+      "outcome": "PASS",
+      "detail": "Gói Giáo dục 0.2.0",
+      "ms": 194
+    },
+    {
+      "check": "GET /api/me xác minh đơn vị/nhóm người gửi",
+      "outcome": "PASS",
+      "detail": "truong-tieu-hoc-a1/hoc-vu",
+      "ms": 201
+    },
+    {
+      "check": "GET /api/cases/options theo gói",
+      "outcome": "PASS",
+      "detail": "Chuyển trường → 1 đơn vị nhận",
+      "ms": 569
+    },
+    {
+      "check": "Điều hành: ghi nhận số nền trước khi mở hồ sơ",
+      "outcome": "PASS",
+      "detail": "0",
+      "ms": 631
+    },
+    {
+      "check": "Mở hồ sơ liên đơn vị + phát lại cùng khóa",
+      "outcome": "PASS",
+      "detail": "caseId 3cdf5e2e-52c7-4dc9-ab9f-a8583690849f",
+      "ms": 4901
+    },
+    {
+      "check": "Bên nhận thấy hồ sơ dưới token của mình",
+      "outcome": "PASS",
+      "detail": "chuyen-truong / running",
+      "ms": 747
+    },
+    {
+      "check": "Việc hôm nay: bước đầu trong hộp việc bên nhận",
+      "outcome": "PASS",
+      "detail": "tiep-nhan-ho-so tại phong-giao-duc-huyen-a",
+      "ms": 847
+    },
+    {
+      "check": "Hoàn tất bước tiep-nhan-ho-so (tiep-nhan)",
+      "outcome": "PASS",
+      "detail": "0f93263b-ecea-11f1-a1ee-4e7cd6829bf9 @ phong-giao-duc-huyen-a",
+      "ms": 2037
+    },
+    {
+      "check": "Hoàn tất bước xet-duyet (chap-nhan)",
+      "outcome": "PASS",
+      "detail": "14723f18-ecea-11f1-a1ee-4e7cd6829bf9 @ phong-giao-duc-huyen-a",
+      "ms": 2716
+    },
+    {
+      "check": "Hoàn tất bước thong-bao-ket-qua (hoan-tat)",
+      "outcome": "PASS",
+      "detail": "15cb1863-ecea-11f1-a1ee-4e7cd6829bf9 @ truong-tieu-hoc-a1",
+      "ms": 3035
+    },
+    {
+      "check": "Hồ sơ hoàn tất và lịch sử đủ bước",
+      "outcome": "PASS",
+      "detail": "3 bước",
+      "ms": 4162
+    },
+    {
+      "check": "Ghi chú hồ sơ + phát lại",
+      "outcome": "PASS",
+      "detail": "fbcd671a-2b33-49bd-a4dd-4388cc03bf59",
+      "ms": 3985
+    },
+    {
+      "check": "Tệp hồ sơ: tải lên, quét sạch, tải về",
+      "outcome": "PASS",
+      "detail": "6b6cb727-0606-4adb-8d95-5b44b1064915",
+      "ms": 4680
+    },
+    {
+      "check": "Kho tài liệu đơn vị + chia sẻ chỉ đọc",
+      "outcome": "PASS",
+      "detail": "9ce6fc52-44fd-40ef-986e-3f7df7b9e200",
+      "ms": 8402
+    },
+    {
+      "check": "Bảng tin: đọc tin đúng người nhận",
+      "outcome": "PASS",
+      "detail": "1 tin",
+      "ms": 1353
+    },
+    {
+      "check": "Bảng tin: đơn vị khác không thấy tin",
+      "outcome": "PASS",
+      "detail": "0 tin",
+      "ms": 1469
+    },
+    {
+      "check": "Bảng tin: đăng/ghim qua API",
+      "outcome": "SKIP",
+      "detail": "chưa chạy — quyền đăng tin hiện ghim cứng đơn vị so-y-te và nhóm ban-tin (chính sách #9), không có đơn vị đó trong cả hai gói mẫu; đường đọc bảng tin vẫn được kiểm bằng một tin do chính người nhận ghi qua bearer ủy quyền trong cùng đơn vị.",
+      "ms": 0
+    },
+    {
+      "check": "Tìm kiếm hợp nhất: hồ sơ, tin, tài liệu",
+      "outcome": "PASS",
+      "detail": "Hồ sơ nghiệm thu education 20261130T181036Z f44a279b / Nghiệm thu education 20261130T181036Z / tai-lieu-20261130T181036Z.pdf",
+      "ms": 6510
+    },
+    {
+      "check": "Đối soát audit: trang sự kiện + xác minh chuỗi",
+      "outcome": "PASS",
+      "detail": "20 sự kiện, đầu chuỗi sha256:20b30d6d94b16a868d73b8a9a2e54697ef32c3f78fe8d8a934ead4fb0a42eea4",
+      "ms": 720
+    },
+    {
+      "check": "Hồ sơ thứ hai: quyết định kèm lý do",
+      "outcome": "PASS",
+      "detail": "caseId 7d92cbb1-3ff9-4234-b9ba-6a468ae7cc5e",
+      "ms": 3205
+    },
+    {
+      "check": "Điều hành: số tăng đúng và nhóm trạng thái khớp",
+      "outcome": "PASS",
+      "detail": "2 hồ sơ (nền 0), undefined",
+      "ms": 694
+    }
+  ]
+}

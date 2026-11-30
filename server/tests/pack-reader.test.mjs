@@ -72,8 +72,8 @@ test("the health fixture reads unchanged", async () => {
   assert.deepEqual(result.pack.manifest, JSON.parse(await readFile(path.join(HEALTH, "pack.json"), "utf8")));
   assert.deepEqual(result.pack.units, JSON.parse(await readFile(path.join(HEALTH, "units.json"), "utf8")));
   assert.deepEqual(result.pack.workflows.map(workflow => [workflow.id, workflow.processId, workflow.userTaskIds]), [
-    ["chuyen-tuyen", "chuyen-tuyen", ["tiep-nhan-benh-nhan", "kham-va-chi-dinh", "phan-hoi-ket-qua"]],
-    ["thanh-toan", "thanh-toan", ["lap-ho-so-chi", "duyet-thanh-toan"]],
+    ["chuyentuyen", "chuyentuyen", ["tiep-nhan-benh-nhan", "kham-va-chi-dinh", "phan-hoi-ket-qua"]],
+    ["thanhtoan", "thanhtoan", ["lap-ho-so-chi", "duyet-thanh-toan"]],
   ]);
 });
 

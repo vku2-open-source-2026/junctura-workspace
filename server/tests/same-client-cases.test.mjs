@@ -608,7 +608,7 @@ test("education transfer: the authorized options resolve the installed pack serv
 // ---------------------------------------------------------------- health referral
 
 test("health referral (sample pack): the doctor opens the referral and the hospital reads the same execution", async () => {
-  const setup = await deployment({ packState: HEALTH_SAMPLE, workflowId: "chuyen-tuyen", definitionId: "chuyentuyen-sample:1:1" });
+  const setup = await deployment({ packState: HEALTH_SAMPLE, workflowId: "chuyentuyen", definitionId: "chuyentuyen-sample:1:1" });
   const staffGroups = [`/${setup.sender.id}/${setup.workflow.open.role}`];
   await withPortal({ packState: HEALTH_SAMPLE, staffUnit: setup.sender.id, staffGroups, core: setup.core, junctura: setup.junctura, clock: setup.clock }, async base => {
     const response = await openCase(setup, base);
@@ -703,7 +703,7 @@ test("case input validation fails closed before any exchange or core call", asyn
     assert.equal(setup.core.state.caseRequests.length, 2);
   });
   // A wrong sender unit type is forbidden on its own deployment.
-  const wrongSender = await deployment({ packState: HEALTH_SAMPLE, workflowId: "chuyen-tuyen", definitionId: "chuyentuyen-sample:1:1" });
+  const wrongSender = await deployment({ packState: HEALTH_SAMPLE, workflowId: "chuyentuyen", definitionId: "chuyentuyen-sample:1:1" });
   await withPortal({ packState: HEALTH_SAMPLE, staffUnit: wrongSender.receiver.id, staffGroups: [`/${wrongSender.receiver.id}/${wrongSender.workflow.receiverGroups[0]}`], core: wrongSender.core, junctura: wrongSender.junctura, clock: wrongSender.clock }, async base => {
     const response = await openCase(wrongSender, base);
     assert.equal(response.status, 403, "a unit type that cannot send this record type is forbidden");

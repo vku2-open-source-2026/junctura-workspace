@@ -77,7 +77,7 @@ export const waitsForActor = (item: { status: string; currentStep?: { groups?: r
 
 // ---------------------------------------------------------------- forms
 
-/** A short reference-code prefix derived from a pack workflow id, e.g. `chuyen-tuyen` → `CH-`. */
+/** A short reference-code prefix derived from a pack workflow id, e.g. `chuyentuyen` → `CH-`. */
 export const referencePrefix = (workflowId: string): string =>
   `${workflowId.replace(/[^a-z0-9]/g, "").slice(0, 2).toUpperCase()}-`;
 
