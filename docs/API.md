@@ -3,7 +3,7 @@
 
 # API Workspace cho ứng dụng Tầng 3 (bản dự thảo)
 
-API Workspace phục vụ ứng dụng **Tầng 3** xử lý hồ sơ liên đơn vị, việc, tệp biểu mẫu, tài liệu đơn vị, bảng tin và danh bạ. [Hợp đồng OpenAPI 3.1.1](contracts/workspace-api.openapi.json) mô tả 24 thao tác. Các route hồ sơ chạy ở chế độ same-client. Bảng tin, danh bạ, tài liệu đơn vị, hộp việc và tìm kiếm hợp nhất đã có triển khai trong backend. [Kế hoạch](PLAN.md)
+API Workspace phục vụ ứng dụng **Tầng 3** xử lý hồ sơ liên đơn vị, việc, tệp biểu mẫu, tài liệu đơn vị, bảng tin và danh bạ. [Hợp đồng OpenAPI 3.1.1](contracts/workspace-api.openapi.json) mô tả 30 thao tác. Các route hồ sơ chạy ở chế độ same-client. Bảng tin, danh bạ, tài liệu đơn vị, hộp việc, tìm kiếm hợp nhất và Cổng cá nhân chủ dữ liệu đã có triển khai trong backend. [Kế hoạch](PLAN.md)
 
 Hợp đồng nền được đối chiếu với bản chép pinned của Junctura DX-OS tại `.junctura/dxos-reference/` — **commit `3e0ce519530057f47112f1a6b4f544202deb8bd9`**, tệp `docs/contracts/foundation-api.openapi.json` và SDK `@junctura/server-client` `0.3.0-rc.1` (`sdk/node/`). Luồng hồ sơ ủy quyền còn dùng hợp đồng DX-OS #116 được đối chiếu trong [quyết định #43](decisions/043-independent-participant-discovery-and-replay.md). Trường `x-workspace-upstream` ghi rõ các lời gọi thượng nguồn.
 
@@ -37,6 +37,7 @@ Mọi thao tác đều mang **token người dùng** (`Authorization: Bearer`, t
 1. **Xác minh token người dùng**: RS256 qua JWKS, kiểm `iss`/`exp`/`azp` như backend hiện có. Giá trị `azp` hợp lệ cho Tầng 3 **không tái dùng** giá trị hiện tại của Cổng (`health-portal-web`): chỉ danh mục cho phép khi onboarding quyết định các client browser/app đủ điều kiện gọi API Workspace.
 2. **Hồ sơ same-client, bảng tin và danh bạ** gọi `POST /v1/token-exchange` qua SDK `@junctura/server-client`. Lệnh đổi dùng định danh app và token đăng nhập, trả về bearer ủy quyền dùng cho các lời gọi được cấp quyền.
 3. **Hộp việc, nhận việc, hoàn tất và SSE** dùng thẳng bearer đăng nhập. Hợp đồng DX-OS dành các thao tác task cho bearer này và kiểm đơn vị, nhóm ứng viên cùng quyền ghi ở lõi. Runtime dùng vận chuyển chung tại `server/core-user.mjs` vì SDK npm đang ghim chỉ gắn bearer ứng dụng. Trường `caseId` của hộp việc lấy từ execution qua quyền tham gia ở chế độ same-client. Lệnh lưu tệp biểu mẫu qua `/v2/objects` cũng dùng bearer đăng nhập và phụ thuộc quyền tài nguyên của app đối với người dùng đó.
+4. **Cổng cá nhân (`/api/me/*`)** dùng thẳng bearer đăng nhập cho họ `/v1/me/*` của DX-OS, không đổi token và không dùng credential backend. Lõi lấy chủ thể, tenant và issuer từ token đã xác minh; Workspace không nhận subject/tenant/app từ trình duyệt. Xem [Cổng cá nhân chủ dữ liệu](#cổng-cá-nhân-chủ-dữ-liệu).
 
 Nguyên tắc sao chép từ hợp đồng DX-OS: "Tenant/app IDs in caller headers or JSON never supply authority" — mã tenant/app trong header hay thân yêu cầu không bao giờ tạo quyền. App identity chỉ dùng để bootstrap kết nối và để sở hữu các bản ghi `ws_*`; nó không bao giờ xuất hiện trong yêu cầu của app Tầng 3.
 
@@ -56,6 +57,7 @@ Workspace là tầng ứng dụng: nó không có kho riêng ngoài DX-OS. Trọ
 | Bảng tin | `ws_notices` | Lọc theo chỉ mục `audienceKey` và `pinned`. Dùng `created_at` của DX-OS để sắp tin trong từng trạng thái ghim |
 | Danh bạ | Directory DX-OS (`/v1/directory/*`) | Giữ phạm vi quyền của bearer người dùng. Xem [Khoảng trống DX-OS](#khoảng-trống-dx-os) |
 | Tìm kiếm | `GET /v1/search` của DX-OS cho trường tìm kiếm của `ws_notices`, `ws_unit_documents` và văn bản tệp sạch | Metadata hồ sơ lấy từ danh sách execution theo quyền tham gia; mỗi kết quả được kiểm lại quyền người nhận/đơn vị/chia sẻ trước khi trả |
+| Đồng thuận, nhật ký truy cập | `/v1/me/*` của DX-OS bằng bearer của chính người đang đăng nhập: đồng thuận thuộc chủ thể đã xác minh, nhật ký hợp nhất lần gọi năng lực và sự kiện ứng dụng người đó được xem | Không có bản sao hay cache ở Workspace. Báo cáo lượt lạ và phản hồi truy cập khẩn cấp là bản ghi riêng của lõi, không sửa chuỗi audit hay hậu kiểm của đơn vị |
 
 DX-OS giữ các bản ghi ghi chú, tệp và bảng tin theo phạm vi được cấp. Phần hoàn tất việc chỉ chấp nhận tạo `ws_case_notes` và `ws_case_files` gắn với chính việc. Route bảng tin giữ quyền đăng và ghim riêng. Báo cáo Điều hành hiện có vẫn dùng nguồn aggregate `ws_cases` nếu nguồn này được triển khai.
 
@@ -85,12 +87,13 @@ Mọi lỗi đều là JSON `{ "error": "<code>", "requestId": "<uuid>?" }`, kh�
 | 409 | `task_already_completed` | Bước đã hoàn tất với một lần gửi khác |
 | 409 | `task_conflict` | Bước đang chuyển hoặc đã đổi trạng thái |
 | 409 | `staging_conflict` | Có lần tải tệp đồng thời đang xử lý |
-| 409 | `conflict` | Tài liệu đã rời trạng thái `available` hoặc đổi trong lúc sửa |
+| 409 | `conflict` | Tài liệu đã rời trạng thái `available` hoặc đổi trong lúc sửa; lượt truy cập đã được đánh dấu với lý do khác; phản hồi truy cập khẩn cấp đã gửi với nội dung khác |
 | 413 | `too_large` | Tệp vượt 5 MiB hoặc JSON vượt 64 KiB |
 | 415 | `unsupported_type` | Loại nội dung không được nhận |
 | 422 | `idempotency_key_reused` | `Idempotency-Key` còn hạn đã bị gán cho yêu cầu khác |
 | 422 | `invalid_input` | DX-OS từ chối nội dung bản ghi trong lệnh hoàn tất |
 | 422 | `malware_detected` | Tệp không qua quét mã độc; không bao giờ được công bố |
+| 429 | `rate_limited` | DX-OS giới hạn tần suất cho họ `/v1/me/*`; thử lại sau |
 | 503 | `junctura_unavailable` | DX-OS không trả lời được hoặc hết giờ; với lệnh ghi, kết quả có thể **không xác định** khi lõi đã nhận lệnh trước khi mất kết nối — xem ngay dưới bảng |
 
 Mã `task_*` và ngữ nghĩa 403 của lõi đi thẳng từ DX-OS; Workspace không dịch lại thành mã riêng để app Tầng 3 xử lý nhất quán. Mã từ chối truy cập ứng dụng của lõi (`not_assigned_to_app`, `unit_mismatch`, …) luôn lộ ra ngoài dưới dạng `forbidden` kèm `requestId` để tra audit. `422 idempotency_key_reused` của lõi được giữ nguyên mã.
@@ -157,6 +160,12 @@ Biên nhận 202 xác nhận DX-OS đã ghi yêu cầu và outbox. Lịch sử x
 | `POST /api/notices` — đăng bảng tin | `exchangeUserToken` → kiểm danh tính ủy quyền và schema → `createVersionedRecord` vào `ws_notices`. Tác giả đến từ danh tính đã xác minh, thời điểm đến từ DX-OS |
 | `POST /api/notices/{noticeId}/pin` — ghim/bỏ ghim | `exchangeUserToken` → kiểm danh tính ủy quyền và schema → `getVersionedRecord` kiểm người nhận và lấy ETag → `replaceVersionedRecord` dưới `If-Match` |
 | `GET /api/directory` — đọc danh bạ | `exchangeUserToken` → `listDirectoryUnitType` / `listDirectoryUnit` / `listDirectoryGroup` / `listDirectoryMember`. Workspace lọc `q` trên các trang được DX-OS cấp, không phân biệt hoa thường và dấu tiếng Việt |
+| `GET /api/me/consents` — xem đồng thuận | `GET /v1/me/consents` bằng bearer người dùng; lõi lấy chủ thể, tenant và issuer từ token |
+| `POST /api/me/consents` — cấp đồng thuận | `POST /v1/me/consents` bằng bearer người dùng kèm `Idempotency-Key`; Workspace chỉ chuyển các trường đã kiểm, không chuyển chủ thể/tenant |
+| `POST /api/me/consents/{consentId}/revoke` — thu hồi đồng thuận | `POST /v1/me/consents/{consentId}/revoke` bằng bearer người dùng; quyền sở hữu do lõi quyết định |
+| `GET /api/me/data-access` — xem nhật ký truy cập | `GET /v1/me/data-access` bằng bearer người dùng, chuyển `limit`/`cursor` của lõi |
+| `POST /api/me/data-access/{accessId}/flag` — đánh dấu lượt lạ | `POST /v1/me/data-access/{accessId}/flag` bằng bearer người dùng; lõi kiểm lại lượt có hiển thị cho chủ thể hay không |
+| `POST /api/me/emergency-accesses/{executionId}/feedback` — phản hồi truy cập khẩn cấp | `POST /v1/me/emergency-accesses/{executionId}/feedback` bằng bearer người dùng; biên nhận gắn đúng execution |
 
 Ví dụ đầy đủ yêu cầu/phản hồi cho từng ngữ cảnh nằm trong các fixture tại `examples/api/` (bảng ở phần sau).
 
@@ -196,6 +205,31 @@ Trong Workspace hiện tại, bảng tin mới dùng chế độ đăng nhập `
 
 Kiểm hồi quy nằm ở `server/tests/search.test.mjs` (trang rỗng, phân trang, truy vấn tiếng Việt, dữ liệu ngoài quyền, ánh xạ đúng bản ghi nguồn) và `app/tests/desk-search.test.tsx` (trạng thái rỗng, nhãn nguồn, liên kết bản ghi, lọc và tải thêm).
 
+
+## Cổng cá nhân chủ dữ liệu
+
+Cổng cá nhân (`#/lam-viec/ca-nhan`) cho tài khoản đang đăng nhập xem và quản lý quyền dữ liệu của **chính mình**. Mọi lời gọi đi thẳng tới họ `/v1/me/*` của DX-OS bằng **bearer đăng nhập của người gọi** qua `server/core-user.mjs`: không đổi token ủy quyền, không dùng credential backend và không nhận `subjectId`, `tenantId` hay mã ứng dụng chọn hộ từ trình duyệt. Lõi lấy chủ thể từ token đã xác minh và chỉ trả bản ghi người đó được xem, nên một phiên không đọc hay sửa được quyền của người khác dù đoán đúng mã. Workspace không lưu bản sao, không cache; sau mỗi lần cấp, thu hồi hay đánh dấu, giao diện đọc lại danh sách để hiển thị đúng trạng thái lõi đã lưu.
+
+| Thao tác Workspace | Lời gọi DX-OS (`x-workspace-upstream`) | Ghi chú |
+| --- | --- | --- |
+| `GET /api/me/consents` | `GET /v1/me/consents` bằng bearer người dùng | Danh sách đồng thuận của chủ thể, mới nhất trước; đọc mới mỗi lần |
+| `POST /api/me/consents` | `POST /v1/me/consents` bằng bearer người dùng, kèm `Idempotency-Key` bắt buộc | Chỉ nhận `consumerAppId` hoặc `recipientUnit`, `capabilityId`, `purposes` (1–8) và `expiresAt`; trường chủ thể/tenant bị từ chối trước khi gọi lõi |
+| `POST /api/me/consents/{consentId}/revoke` | `POST /v1/me/consents/{consentId}/revoke` bằng bearer người dùng | Thu hồi đúng đồng thuận của chủ thể; người khác nhận 404 |
+| `GET /api/me/data-access` | `GET /v1/me/data-access` bằng bearer người dùng, `limit` 1–100 (mặc định 50) và cursor của lõi | Hợp nhất lần gọi năng lực và sự kiện ứng dụng chủ thể được xem, mới nhất trước |
+| `POST /api/me/data-access/{accessId}/flag` | `POST /v1/me/data-access/{accessId}/flag` bằng bearer người dùng | Lý do `unrecognized` hoặc `other`. Gửi lại cùng lý do trả báo cáo đầu (200); đổi lý do trả 409 `conflict`; lượt ngoài phạm vi trả 404 |
+| `POST /api/me/emergency-accesses/{executionId}/feedback` | `POST /v1/me/emergency-accesses/{executionId}/feedback` bằng bearer người dùng | Quyết định `recognized`, `unrecognized` hoặc `other`; ghi chú tùy chọn tối đa 500 ký tự. Gửi lại y hệt trả biên nhận đầu (200); đổi phản hồi trả 409 `conflict` |
+
+Báo cáo lượt lạ và phản hồi truy cập khẩn cấp là bản ghi riêng của lõi, tách khỏi chuỗi audit và kết luận hậu kiểm của đơn vị. Lượt đã đánh dấu hiện `flaggedAt` khi đọc lại; phản hồi không làm thay đổi trạng thái của lượt truy cập. Lõi quyết định quyền theo chủ thể đã liên kết và trả 403/404 khi phiên không đủ điều kiện; Workspace giữ nguyên từ chối đó và không thay bằng credential ứng dụng.
+
+### Khoảng trống DX-OS cho `/v1/me/*`
+
+Các điểm dưới đây được đối chiếu với hợp đồng DX-OS đã ghim và mã lõi hiện hành; Workspace **không tự đặt endpoint** cho phần còn thiếu:
+
+- **Đồng thuận tài nguyên và yêu cầu đồng thuận chờ có trong hợp đồng pinned nhưng ngoài phạm vi trang này.** Hợp đồng nền DX-OS khai báo `GET`/`POST /v1/me/resource-consents`, `POST /v1/me/resource-consents/{consentId}/revoke`, `GET /v1/me/resource-consent-requests` cùng `accept`/`decline`, và lõi phục vụ các path này. Cổng cá nhân #24 chỉ mở đồng thuận năng lực (`/v1/me/consents`) và nhật ký truy cập; đồng thuận tài nguyên và yêu cầu chờ vẫn là luồng trực tiếp của ứng dụng chủ thể (ví dụ MyHealth), cần một thay đổi riêng nếu muốn đưa vào Workspace.
+- **Không có API khám phá năng lực/ứng dụng cho chủ thể.** Không có endpoint liệt kê năng lực hay ứng dụng dành cho chủ thể, nên biểu mẫu cấp đồng thuận năng lực của Cổng cá nhân cần mã năng lực và mã ứng dụng/đơn vị do bên yêu cầu cung cấp. Riêng yêu cầu đồng thuận tài nguyên đang chờ có `GET /v1/me/resource-consent-requests` trong hợp đồng pinned, nhưng trang này không mở.
+- **Phản hồi truy cập ngoại lệ chưa được phục vụ.** Hợp đồng pinned khai báo `POST /v1/me/exceptional-accesses/{id}/feedback` (không deprecated), nhưng lõi hiện chỉ phục vụ `POST /v1/me/emergency-accesses/{id}/feedback` (đã deprecated). Workspace dùng route đang chạy và hiển thị phản hồi cho lượt có `emergency: true`/`exceptionalAccess: true`; không thêm route ngoại lệ tự đặt.
+- **Nhật ký không có bộ lọc hay xuất cho chủ thể.** `GET /v1/me/data-access` chỉ trả trang hợp nhất mới nhất trước; không có lọc theo ứng dụng, hành động, thời gian hay xuất NDJSON, và không trả lại biên nhận phản hồi của chính chủ thể. Muốn các khả năng này cần bổ sung hợp đồng ở lõi.
+
 ## Luồng same-client đang chạy (Workspace #15)
 
 Với `OIDC_PORTAL_MODE=same-client`, backend Cổng gắn các route hồ sơ same-client theo hợp đồng ở trên và [quyết định #43](decisions/043-independent-participant-discovery-and-replay.md); demo public-client giữ nguyên route cũ của nó:
@@ -231,7 +265,7 @@ python -m pip install -r requirements-contracts.txt
 python scripts/check-api-contract.py
 ```
 
-Lệnh kiểm hợp đồng `docs/contracts/workspace-api.openapi.json` và 49 fixture dưới `examples/api/`.
+Lệnh kiểm hợp đồng `docs/contracts/workspace-api.openapi.json` và 66 fixture dưới `examples/api/`.
 
 - Hợp đồng là OpenAPI 3.1.x hợp lệ, `operationId` không trùng, mọi `$ref` nội bộ trỏ tới được, mọi schema thành phần là draft 2020-12 hợp lệ, response dùng JSON, riêng luồng sự kiện dùng `text/event-stream`.
 - Fixture **thành công** và **gửi lại**: thân yêu cầu khớp schema của thao tác; thân phản hồi khớp schema của mã trạng thái tương ứng.
@@ -266,9 +300,15 @@ Lệnh kiểm hợp đồng `docs/contracts/workspace-api.openapi.json` và 49 f
 | `listDirectory.success\|forbidden.json` | Danh bạ với bộ lọc `q`; nhân viên thường thiếu quyền quản trị danh bạ bị 403 |
 | `getNotice.success.json` | Mở đúng một tin từ kết quả tìm kiếm |
 | `searchWorkspace.success\|forbidden.json` | Trang tìm kiếm hợp nhất với hồ sơ, tin và tài liệu; phiên sai đơn vị bị 403 |
+| `listConsents.success.json` | Đồng thuận của chủ thể: một đồng thuận ứng dụng đang hiệu lực và một đồng thuận đơn vị đã thu hồi |
+| `createConsent.success\|replay\|replay-conflict\|forbidden\|invalid-input\|unit.success.json` | Cấp đồng thuận cho ứng dụng (kèm phát lại và lệch khóa), thiếu liên kết chủ thể, thiếu bên nhận, và cấp cho đơn vị |
+| `revokeConsent.success\|forbidden.json` | Thu hồi đồng thuận của mình; phiên thiếu quyền chủ thể bị 403 |
+| `listAccess.success\|forbidden.json` | Nhật ký hợp nhất gồm lần gọi năng lực khẩn cấp và sự kiện ứng dụng đã đánh dấu; phiên thiếu chủ thể bị 403 |
+| `flagAccess.success\|invalid-input\|conflict.json` | Đánh dấu lượt lạ, lý do ngoài miền và xung đột khi đổi lý do |
+| `emergencyFeedback.success\|invalid-input\|conflict.json` | Phản hồi truy cập khẩn cấp, quyết định ngoài miền và xung đột khi đổi phản hồi |
 
 Lệnh thoát khác 0 kèm từng vi phạm (đường dẫn JSON kèm thông báo) khi có lỗi. CI chạy bước này ngay sau bước kiểm schema gói ngành.
 
 ## Ngoài phạm vi
 
-Các route bảng tin và danh bạ nằm trong `server/app.mjs`. Tìm kiếm hợp nhất nằm ở `server/search.mjs`: chỉ mục DX-OS đọc bằng credential backend, tin được đọc lại bằng bearer ủy quyền, tài liệu và hồ sơ được kiểm lại theo đơn vị/chia sẻ và quyền tham gia. `server/workspace-api.mjs` dùng phiên bản SDK khóa trong repo để đăng ký schema và đổi token. Các lời gọi cần bearer ủy quyền dùng HTTPS đến cùng gateway vì SDK hiện tại chỉ gắn bearer ứng dụng. Việc nghiệm thu phân phối tin và danh bạ phụ thuộc các quyền trong [Khoảng trống DX-OS](#khoảng-trống-dx-os). Các route ghi chú và tệp hồ sơ Tầng 3 (`GET`/`POST /api/cases/{caseId}/notes`, `GET`/`POST /api/cases/{caseId}/files`) đã có triển khai same-client; byte tệp tải về qua route portal `/api/tep/{fileId}` sau khi backend kiểm quyền tham gia hồ sơ. Kho tài liệu đơn vị (`GET`/`POST /api/documents`, `GET`/`PATCH /api/documents/{documentId}`) dùng credential backend sau khi xác minh đơn vị; byte tải về qua route portal `/api/tai-lieu/{documentId}/tep`. Route tệp biểu mẫu của việc có triển khai riêng theo bước của gói. Các route cũ `/api/ho-so/{executionId}/ghi-chu` và `/api/ho-so/{executionId}/tep` chỉ còn phục vụ chế độ public-client cũ.
+Các route bảng tin và danh bạ nằm trong `server/app.mjs`. Tìm kiếm hợp nhất nằm ở `server/search.mjs`: chỉ mục DX-OS đọc bằng credential backend, tin được đọc lại bằng bearer ủy quyền, tài liệu và hồ sơ được kiểm lại theo đơn vị/chia sẻ và quyền tham gia. `server/personal.mjs` là lối duy nhất tới `/v1/me/*` và luôn dùng bearer của người gọi. `server/workspace-api.mjs` dùng phiên bản SDK khóa trong repo để đăng ký schema và đổi token. Các lời gọi cần bearer ủy quyền dùng HTTPS đến cùng gateway vì SDK hiện tại chỉ gắn bearer ứng dụng. Việc nghiệm thu phân phối tin và danh bạ phụ thuộc các quyền trong [Khoảng trống DX-OS](#khoảng-trống-dx-os). Các route ghi chú và tệp hồ sơ Tầng 3 (`GET`/`POST /api/cases/{caseId}/notes`, `GET`/`POST /api/cases/{caseId}/files`) đã có triển khai same-client; byte tệp tải về qua route portal `/api/tep/{fileId}` sau khi backend kiểm quyền tham gia hồ sơ. Kho tài liệu đơn vị (`GET`/`POST /api/documents`, `GET`/`PATCH /api/documents/{documentId}`) dùng credential backend sau khi xác minh đơn vị; byte tải về qua route portal `/api/tai-lieu/{documentId}/tep`. Route tệp biểu mẫu của việc có triển khai riêng theo bước của gói. Các route cũ `/api/ho-so/{executionId}/ghi-chu` và `/api/ho-so/{executionId}/tep` chỉ còn phục vụ chế độ public-client cũ.

@@ -1,0 +1,16 @@
+{
+  "operationId": "revokeMyConsent",
+  "scenario": "forbidden",
+  "description": "Phiên không có quyền chủ thể đã xác minh không thu hồi được đồng thuận nào.",
+  "request": {
+    "headers": {},
+    "query": {},
+    "body": {}
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "error": "forbidden"
+    }
+  }
+}
