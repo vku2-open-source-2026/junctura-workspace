@@ -347,7 +347,9 @@ test("GET /api/search accepts the documented query and refuses unknown or repeat
     staffFor: async () => ({ ok: true, staff }),
     fetchExecution: async () => ({ ok: true, status: 200 }),
     search: {
-      async search(input) {
+      async search(caller, input) {
+        assert.equal(caller.token, "good");
+        assert.equal(caller.subject, SUBJECT);
         seen.push(input);
         return { items: [], nextCursor: null };
       },
