@@ -1,0 +1,24 @@
+{
+  "operationId": "createMyConsent",
+  "scenario": "invalid-input",
+  "description": "Thiếu cả mã ứng dụng và mã đơn vị nhận: yêu cầu bị từ chối trước khi tới DX-OS.",
+  "request": {
+    "headers": {
+      "Idempotency-Key": "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
+    },
+    "query": {},
+    "body": {
+      "capabilityId": "urn:junctura:capability:33333333-3333-4333-8333-333333333333:lookup",
+      "purposes": [
+        "service_review"
+      ],
+      "expiresAt": "2027-01-01T00:00:00Z"
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "error": "invalid_input"
+    }
+  }
+}

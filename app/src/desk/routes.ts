@@ -28,6 +28,7 @@ export const DESK_ROUTES: readonly DeskSpaceRoute[] = [
       { path: "/lam-viec/danh-ba", label: s.nav.directory },
       { path: "/lam-viec/tai-lieu", label: s.nav.documents },
       { path: "/lam-viec/tim-kiem", label: s.nav.search },
+      { path: "/lam-viec/ca-nhan", label: s.nav.personal },
     ],
   },
   {
