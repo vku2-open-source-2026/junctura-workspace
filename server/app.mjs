@@ -885,10 +885,7 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
     if (search && path === "/api/search") {
       if (method !== "GET") return [404, { error: "not_found" }];
       checkQuery(url.searchParams, ["unit", "q", "type", "limit", "cursor"]);
-      return [200, await search.search({
-        token,
-        staff,
-        subject,
+      return [200, await search.search({ token, staff, subject }, {
         q: url.searchParams.get("q"),
         type: url.searchParams.get("type"),
         limit: url.searchParams.get("limit"),

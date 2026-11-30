@@ -1,0 +1,21 @@
+PASS  GET /api/pack công khai — Gói Giáo dục 0.2.0
+PASS  GET /api/me xác minh đơn vị/nhóm người gửi — truong-tieu-hoc-a1/hoc-vu
+PASS  GET /api/cases/options theo gói — Chuyển trường → 1 đơn vị nhận
+PASS  Điều hành: ghi nhận số nền trước khi mở hồ sơ — 0
+PASS  Mở hồ sơ liên đơn vị + phát lại cùng khóa — caseId 3cdf5e2e-52c7-4dc9-ab9f-a8583690849f
+PASS  Bên nhận thấy hồ sơ dưới token của mình — chuyen-truong / running
+PASS  Việc hôm nay: bước đầu trong hộp việc bên nhận — tiep-nhan-ho-so tại phong-giao-duc-huyen-a
+PASS  Hoàn tất bước tiep-nhan-ho-so (tiep-nhan) — 0f93263b-ecea-11f1-a1ee-4e7cd6829bf9 @ phong-giao-duc-huyen-a
+PASS  Hoàn tất bước xet-duyet (chap-nhan) — 14723f18-ecea-11f1-a1ee-4e7cd6829bf9 @ phong-giao-duc-huyen-a
+PASS  Hoàn tất bước thong-bao-ket-qua (hoan-tat) — 15cb1863-ecea-11f1-a1ee-4e7cd6829bf9 @ truong-tieu-hoc-a1
+PASS  Hồ sơ hoàn tất và lịch sử đủ bước — 3 bước
+PASS  Ghi chú hồ sơ + phát lại — fbcd671a-2b33-49bd-a4dd-4388cc03bf59
+PASS  Tệp hồ sơ: tải lên, quét sạch, tải về — 6b6cb727-0606-4adb-8d95-5b44b1064915
+PASS  Kho tài liệu đơn vị + chia sẻ chỉ đọc — 9ce6fc52-44fd-40ef-986e-3f7df7b9e200
+PASS  Bảng tin: đọc tin đúng người nhận — 1 tin
+PASS  Bảng tin: đơn vị khác không thấy tin — 0 tin
+SKIP  Bảng tin: đăng/ghim qua API — chưa chạy — quyền đăng tin hiện ghim cứng đơn vị so-y-te và nhóm ban-tin (chính sách #9), không có đơn vị đó trong cả hai gói mẫu; đường đọc bảng tin vẫn được kiểm bằng một tin do chính người nhận ghi qua bearer ủy quyền trong cùng đơn vị.
+PASS  Tìm kiếm hợp nhất: hồ sơ, tin, tài liệu — Hồ sơ nghiệm thu education 20261130T181036Z f44a279b / Nghiệm thu education 20261130T181036Z / tai-lieu-20261130T181036Z.pdf
+PASS  Đối soát audit: trang sự kiện + xác minh chuỗi — 20 sự kiện, đầu chuỗi sha256:20b30d6d94b16a868d73b8a9a2e54697ef32c3f78fe8d8a934ead4fb0a42eea4
+PASS  Hồ sơ thứ hai: quyết định kèm lý do — caseId 7d92cbb1-3ff9-4234-b9ba-6a468ae7cc5e
+PASS  Điều hành: số tăng đúng và nhóm trạng thái khớp — 2 hồ sơ (nền 0), undefined

@@ -6,3 +6,9 @@ version = 1
 path = ["NOTICE", "packages/ui/NOTICE", ".node-version", ".junctura-health-version", "**/*.json", "**/*.bpmn20.xml"]
 SPDX-FileCopyrightText = "2026 Junctura Contributors"
 SPDX-License-Identifier = "Apache-2.0"
+
+# Generated acceptance evidence (sanitized logs, reports and results).
+[[annotations]]
+path = ["evidence/**"]
+SPDX-FileCopyrightText = "2026 Junctura Contributors"
+SPDX-License-Identifier = "Apache-2.0"

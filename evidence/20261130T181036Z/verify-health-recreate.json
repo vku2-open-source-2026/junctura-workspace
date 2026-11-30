@@ -1,0 +1,49 @@
+{
+  "label": "Đối chiếu dữ liệu (recreate) — gói health 0.1.0",
+  "startedAt": "2026-11-30T18:18:16.074Z",
+  "finishedAt": "2026-11-30T18:18:19.728Z",
+  "checks": [
+    {
+      "check": "Phiên bản gói đang phục vụ",
+      "outcome": "PASS",
+      "detail": "health 0.1.0",
+      "ms": 168
+    },
+    {
+      "check": "Hồ sơ cũ còn đọc được ở cả hai bên",
+      "outcome": "PASS",
+      "detail": "2 lượt đọc khớp",
+      "ms": 814
+    },
+    {
+      "check": "Ghi chú và tệp cũ còn nguyên",
+      "outcome": "PASS",
+      "detail": "1 ghi chú, 1 tệp",
+      "ms": 522
+    },
+    {
+      "check": "Tài liệu đơn vị và chia sẻ còn nguyên",
+      "outcome": "PASS",
+      "detail": "tai-lieu-20261130T181036Z.pdf (available)",
+      "ms": 164
+    },
+    {
+      "check": "Bảng tin và tìm kiếm còn khớp",
+      "outcome": "PASS",
+      "detail": "1 tin, 1 kết quả",
+      "ms": 687
+    },
+    {
+      "check": "Điều hành vẫn khớp số đã ghi",
+      "outcome": "PASS",
+      "detail": "2 hồ sơ",
+      "ms": 1051
+    },
+    {
+      "check": "Chuỗi audit vẫn xác minh",
+      "outcome": "PASS",
+      "detail": "382 sự kiện",
+      "ms": 246
+    }
+  ]
+}

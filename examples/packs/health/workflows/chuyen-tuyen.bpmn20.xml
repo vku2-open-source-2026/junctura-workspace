@@ -2,7 +2,7 @@
 <!-- SPDX-FileCopyrightText: 2026 Junctura Contributors -->
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:flowable="http://flowable.org/bpmn" targetNamespace="https://junctura.studio/workspace/health">
-  <process id="chuyen-tuyen" name="Chuyển tuyến" isExecutable="true">
+  <process id="chuyentuyen" name="Chuyển tuyến" isExecutable="true">
     <startEvent id="start" name="Phòng khám gửi bệnh nhân" />
     <userTask id="tiep-nhan-benh-nhan" name="Tiếp nhận bệnh nhân" flowable:candidateGroups="y-ta" />
     <userTask id="kham-va-chi-dinh" name="Khám và chỉ định" flowable:candidateGroups="bac-si" />

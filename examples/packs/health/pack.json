@@ -55,7 +55,7 @@
   ],
   "workflows": [
     {
-      "id": "chuyen-tuyen",
+      "id": "chuyentuyen",
       "name": "Chuyển tuyến",
       "description": "Phòng khám gửi, bệnh viện tiếp nhận, điều trị và phản hồi kết quả về phòng khám.",
       "recordType": "chuyen-tuyen",
@@ -185,7 +185,7 @@
       ]
     },
     {
-      "id": "thanh-toan",
+      "id": "thanhtoan",
       "name": "Thanh toán",
       "description": "Bệnh viện lập hồ sơ chi, sở y tế duyệt hoặc yêu cầu bổ sung.",
       "recordType": "thanh-toan",

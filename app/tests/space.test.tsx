@@ -24,7 +24,7 @@ describe("workflow diagrams projected from the canonical packs", () => {
         }
       }
     }
-    expect(workflowOf(HEALTH_PACK, "chuyen-tuyen").diagram.nodes.find(node => node.id === "tiep-nhan-benh-nhan")?.groups).toEqual(["y-ta"]);
+    expect(workflowOf(HEALTH_PACK, "chuyentuyen").diagram.nodes.find(node => node.id === "tiep-nhan-benh-nhan")?.groups).toEqual(["y-ta"]);
     expect(workflowOf(EDUCATION_PACK, "chuyentruong").diagram.nodes.find(node => node.id === "tiep-nhan-ho-so")?.groups).toEqual(["van-thu"]);
   });
 
@@ -43,13 +43,13 @@ describe("workflow diagrams projected from the canonical packs", () => {
     expect(workflowOf(EDUCATION_PACK, "chuyentruong").diagram.path).toEqual([
       "start", "tiep-nhan-ho-so", "quyet-dinh-tiep-nhan", "xet-duyet", "quyet-dinh-xet-duyet", "thong-bao-ket-qua", "end",
     ]);
-    expect(workflowOf(HEALTH_PACK, "chuyen-tuyen").diagram.path).toEqual([
+    expect(workflowOf(HEALTH_PACK, "chuyentuyen").diagram.path).toEqual([
       "start", "tiep-nhan-benh-nhan", "kham-va-chi-dinh", "phan-hoi-ket-qua", "end",
     ]);
   });
 
   it("diverges for the health pack: a linear flow with unlabelled edges and no gateways", () => {
-    const referral = workflowOf(HEALTH_PACK, "chuyen-tuyen");
+    const referral = workflowOf(HEALTH_PACK, "chuyentuyen");
     expect(referral.diagram.nodes.map(node => node.kind)).toEqual(["start", "task", "task", "task", "end"]);
     expect(referral.diagram.edges.every(edge => edge.label == null)).toBe(true);
   });

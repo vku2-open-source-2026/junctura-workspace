@@ -355,6 +355,19 @@ export function createSearchService({ junctura, juncturaUrl, expectedTenant, cas
       let page;
       try {
         page = await (async () => {
+          // Notices are unit records written under the caller's delegated
+          // bearer, so only that bearer's unit-scoped index can find them;
+          // unit documents are app-global records found by the app credential.
+          if (type === "notice") {
+            const response = await fetcher(new URL(`/v1/search?${params}`, base), {
+              headers: { accept: "application/json", authorization: `Bearer ${scope.bearer}` },
+              redirect: "error",
+              signal: AbortSignal.timeout(DELEGATED_TIMEOUT),
+            });
+            if (response.status === 400) throw Object.assign(new Error("invalid"), { status: 400 });
+            if (response.status !== 200) throw new Error("unavailable");
+            return await response.json();
+          }
           const response = await junctura.request(`/v1/search?${params}`);
           return await response.json();
         })();
@@ -406,12 +419,12 @@ export function createSearchService({ junctura, juncturaUrl, expectedTenant, cas
         return indexPage(caller, { query, type: kind, limit: size, cursor });
       }
 
-      const signature = signatureOf({ v: 1, kind: "unified", q: query, type: kind, unit, subject: caller.subject });
-      let state = { f: signature, c: null, i: null };
+      const signature = signatureOf({ v: 2, kind: "unified", q: query, type: kind, unit, subject: caller.subject });
+      let state = { f: signature, c: null, i: null, n: null };
       if (cursor !== null) {
         const decoded = decodeCursor(cursor, signature);
-        if (!(decoded.c === null || decoded.c === false || isCursor(decoded.c))
-          || !(decoded.i === null || decoded.i === false || isCursor(decoded.i))) throw invalidInput();
+        const usable = value => value === null || value === false || isCursor(value);
+        if (!usable(decoded.c) || !usable(decoded.i) || !usable(decoded.n)) throw invalidInput();
         state = decoded;
       }
       const caseItems = [];
@@ -423,19 +436,27 @@ export function createSearchService({ junctura, juncturaUrl, expectedTenant, cas
       } else {
         caseCursor = false;
       }
-      let indexItems = [];
+      // Documents come from the app-global index, notices from the caller's
+      // unit-scoped index; each source keeps its own cursor.
+      const indexItems = [];
       let indexCursor = state.i;
-      const remaining = size - caseItems.length;
-      if (indexCursor !== false && remaining > 0) {
-        const page = await indexPage(caller, { query, type: "all", limit: remaining, cursor: indexCursor });
-        indexItems = page.items;
+      let noticeCursor = state.n;
+      if (noticeCursor !== false && size - caseItems.length > 0) {
+        const page = await indexPage(caller, { query, type: "notice", limit: size - caseItems.length, cursor: noticeCursor });
+        indexItems.push(...page.items);
+        noticeCursor = page.nextCursor ?? false;
+      }
+      const left = size - caseItems.length - indexItems.length;
+      if (indexCursor !== false && left > 0) {
+        const page = await indexPage(caller, { query, type: "document", limit: left, cursor: indexCursor });
+        indexItems.push(...page.items);
         indexCursor = page.nextCursor ?? false;
       }
       const items = [...caseItems, ...indexItems];
-      const more = caseCursor !== false || indexCursor !== false;
+      const more = caseCursor !== false || indexCursor !== false || noticeCursor !== false;
       return {
         items,
-        nextCursor: more ? encodeCursor({ f: signature, c: caseCursor, i: indexCursor }) : null,
+        nextCursor: more ? encodeCursor({ f: signature, c: caseCursor, i: indexCursor, n: noticeCursor }) : null,
       };
     },
   });

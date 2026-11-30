@@ -1,0 +1,33 @@
+{
+  "stateFile": "20261130T181036Z",
+  "pack": {
+    "id": "education",
+    "version": "0.2.0",
+    "contentHash": "0b37550fe676ad6a3bc90637838fa1ed29e7a815262fbc55f389a14fd3535315",
+    "dir": "/home/nguyen/jx-ws-27/examples/packs/education",
+    "definitionId": "chuyentruong:1:f7595def-ece9-11f1-a1ee-4e7cd6829bf9",
+    "workflowId": "chuyentruong"
+  },
+  "runId": "20261130T181036Z",
+  "happy": {
+    "caseId": "3cdf5e2e-52c7-4dc9-ab9f-a8583690849f",
+    "executionId": "0f7ae343-ecea-11f1-a1ee-4e7cd6829bf9",
+    "key": "f44a279b-28b7-4d4b-b26b-073dae424b0c",
+    "subject": "Hồ sơ nghiệm thu education 20261130T181036Z f44a279b"
+  },
+  "reasoned": {
+    "caseId": "7d92cbb1-3ff9-4234-b9ba-6a468ae7cc5e",
+    "executionId": "29f1f07c-ecea-11f1-a1ee-4e7cd6829bf9",
+    "key": "e73ffc36-4ad0-49e8-a8cd-d16f37b34c22",
+    "subject": "Hồ sơ quyết định kèm lý do education 20261130T181036Z"
+  },
+  "noteFile": {
+    "document": "9ce6fc52-44fd-40ef-986e-3f7df7b9e200",
+    "file": "6b6cb727-0606-4adb-8d95-5b44b1064915"
+  },
+  "expected": {
+    "operationsTotal": 2,
+    "sender": "truong-tieu-hoc-a1",
+    "receiver": "phong-giao-duc-huyen-a"
+  }
+}
