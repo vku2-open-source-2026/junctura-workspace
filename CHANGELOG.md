@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+- Add `--sender-unit`, `--receiver-unit` and `--workflow-id` (and the `SENDER_UNIT`/`RECEIVER_UNIT`/`WORKFLOW_ID` plus per-pack `*_<PACK>` environment overrides in `scripts/acceptance.sh`) to the acceptance pack/bump modes, validated against the pack's `units.json` and workflow open/receive rules, so a real pack with different units can be accepted; the sample defaults are unchanged and the runner keeps using the recorded scenario.
+
 ## [0.1.0] - 2026-12-01
 
 - Keep the deployment units of earlier packs when the acceptance app switches packs, so the
