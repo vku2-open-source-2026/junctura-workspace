@@ -219,12 +219,19 @@ Tính năng tắt mặc định. Khi tắt, route trả `404 { "error": "feature
 | Biến môi trường | Ý nghĩa |
 | --- | --- |
 | `JUNCTURA_ASSISTANT_ENABLED` | Chỉ `true` mới bật; bỏ hẳn hoặc `false` là tắt. Giá trị khác là lỗi cấu hình và backend dừng. |
-| `JUNCTURA_ASSISTANT_URL` | Bắt buộc khi bật: endpoint chat-completions tương thích OpenAI (ví dụ `https://model.example/v1/chat/completions`), chỉ người vận hành đặt. |
-| `JUNCTURA_ASSISTANT_MODEL` | Bắt buộc khi bật: tên mô hình gửi trong trường `model`. |
+| `JUNCTURA_ASSISTANT_MODE` | `model` (mặc định) hoặc `extractive` (bỏ qua cấu hình mô hình). Giá trị khác làm backend dừng. |
+| `JUNCTURA_ASSISTANT_URL` | Bắt buộc khi bật chế độ `model`. Chỉ người vận hành đặt endpoint chat-completions tương thích OpenAI. |
+| `JUNCTURA_ASSISTANT_MODEL` | Bắt buộc khi bật chế độ `model`. Đây là tên mô hình gửi trong trường `model`. |
 | `JUNCTURA_ASSISTANT_API_KEY` | Tuỳ chọn: gửi dưới dạng `Authorization: Bearer …` tới endpoint; không bao giờ trả về trình duyệt hay ghi log. |
 | `JUNCTURA_ASSISTANT_TIMEOUT_MS` | Tuỳ chọn: thời gian chờ endpoint, mặc định 15000 ms, trong khoảng 1–120000. |
 
-Ngữ cảnh chỉ lấy từ `GET /api/search` với `type=notice` và `type=document`; lỗi quyền của tìm kiếm được giữ nguyên (403), còn endpoint mô hình lỗi, hết giờ hoặc trả về nội dung không dùng được là `503 assistant_unavailable`, không có câu trả lời một nửa hay nguồn tự tạo. Mọi lời gọi mô hình dùng `fetch` phía máy chủ; kiểm thử dùng fetch giả, không gọi mạng. Kiểm hồi quy ở `server/tests/assistant.test.mjs` (mặc định tắt, chỉ dùng nguồn được phép, có nguồn, không có kết quả, lỗi/hết giờ endpoint, từ chối quyền) và `app/tests/desk-assistant.test.tsx` (gửi câu hỏi, nguồn có liên kết, chưa đủ dữ liệu, lỗi, mục menu chỉ hiện khi bật).
+Chế độ `extractive` trả tối đa 5 nguồn đã qua kiểm quyền. `answer` bắt đầu bằng `Tìm thấy N nguồn liên quan:` và liệt kê một dòng cho mỗi nguồn, gồm tiêu đề và đoạn trích sẵn có (tối đa 200 ký tự). Chế độ này chỉ dùng dữ liệu từ kết quả tìm kiếm. `sources` giữ cấu trúc cũ và chứa đúng các nguồn được liệt kê. Cả hai chế độ trả `chưa đủ dữ liệu` khi không có nguồn.
+
+Với mỗi câu trả lời (kể cả `chưa đủ dữ liệu`), Workspace gửi `POST /v1/audit-events` bằng credential backend. Metadata chỉ gồm chế độ, số nguồn, danh sách `{kind,id}` mã hóa thành chuỗi JSON, độ dài và SHA-256 của câu hỏi đã bỏ khoảng trắng ở hai đầu. Nếu ghi thất bại, Workspace vẫn trả lời và ghi một dòng cảnh báo cố định.
+
+Catalog audit thuộc ứng dụng. `PUT /v2/data-schemas/{collection}` trả về catalog hiện tại khi bỏ trường `auditActions` và thay thế toàn bộ catalog khi gửi trường đó. Khi trợ lý bật, Workspace lấy catalog qua PUT schema `ws_unit_documents` trước lượt ghi audit đầu tiên. Nếu cần cập nhật, Workspace gửi một PUT kèm đầy đủ schema, các action đang có và khai báo `{"action":"assistant.asked","sensitivity":"restricted","visibleToSubject":false}`. Tiến trình dùng chung kết quả đăng ký cho các lượt hỏi tiếp theo. Nếu đăng ký lỗi, Workspace vẫn trả lời, bỏ qua lượt ghi audit, ghi cảnh báo cố định và thử đăng ký lại ở lượt hỏi tiếp theo.
+
+Ngữ cảnh lấy từ tìm kiếm hợp nhất với `type=notice` và `type=document`. Lỗi quyền của tìm kiếm được trả về dưới dạng `403`. Lỗi, hết giờ hoặc nội dung không dùng được từ endpoint mô hình trả `503 assistant_unavailable`.
 
 
 ## Cổng cá nhân chủ dữ liệu
