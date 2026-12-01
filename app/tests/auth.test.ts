@@ -34,9 +34,9 @@ describe("PKCE", () => {
 
 describe("OIDC endpoints", () => {
   it("keeps the public-client default: public issuer sign-in and the legacy same-origin proxy", () => {
-    expect(oidcEndpoints(PUBLIC_CONFIG, "https://health.junctura.studio")).toEqual({
+    expect(oidcEndpoints(PUBLIC_CONFIG, "https://workspace.junctura.studio")).toEqual({
       authorization: `${ISSUER}/protocol/openid-connect/auth`,
-      token: "https://health.junctura.studio/identity/realms/junctura/protocol/openid-connect/token",
+      token: "https://workspace.junctura.studio/identity/realms/junctura/protocol/openid-connect/token",
       endSession: `${ISSUER}/protocol/openid-connect/logout`,
     });
   });
@@ -45,22 +45,22 @@ describe("OIDC endpoints", () => {
     expect(oidcEndpoints(config, "http://localhost:5180").token).toBe("http://127.0.0.1:8080/identity/realms/junctura/protocol/openid-connect/token");
   });
   it("moves only the token exchange to the exact same-origin broker when opted in", () => {
-    expect(oidcEndpoints(SAME_CLIENT_CONFIG, "https://health.junctura.studio")).toEqual({
+    expect(oidcEndpoints(SAME_CLIENT_CONFIG, "https://workspace.junctura.studio")).toEqual({
       authorization: `${ISSUER}/protocol/openid-connect/auth`,
-      token: "https://health.junctura.studio/api/auth/token",
+      token: "https://workspace.junctura.studio/api/auth/token",
       endSession: `${ISSUER}/protocol/openid-connect/logout`,
     });
   });
   it("keeps the configured client id in the public authorize redirect", async () => {
     const assign = vi.fn();
     vi.stubGlobal("window", {
-      location: { origin: "https://health.junctura.studio", pathname: "/portal/", hash: "#/ho-so", assign },
+      location: { origin: "https://workspace.junctura.studio", pathname: "/portal/", hash: "#/ho-so", assign },
     });
     await login(SAME_CLIENT_CONFIG);
     const target = new URL(assign.mock.calls[0]?.[0] as string);
     expect(target.origin + target.pathname).toBe(`${ISSUER}/protocol/openid-connect/auth`);
     expect(target.searchParams.get("client_id")).toBe("portal-same-client");
-    expect(target.searchParams.get("redirect_uri")).toBe("https://health.junctura.studio/portal/");
+    expect(target.searchParams.get("redirect_uri")).toBe("https://workspace.junctura.studio/portal/");
   });
 });
 
@@ -129,8 +129,8 @@ describe("portal config", () => {
   it("keeps the public-client default and accepts only the same-client opt-in", async () => {
     await expect(loadConfig(fetchJson(base))).resolves.toEqual(base);
     await expect(loadConfig(fetchJson({ ...base, oidcMode: "same-client" }))).resolves.toEqual({ ...base, oidcMode: "same-client" });
-    expect(fallbackConfig("https://health.junctura.studio")).toEqual({
-      juncturaUrl: "", issuer: "https://health.junctura.studio/identity/realms/junctura", clientId: "health-portal-web",
+    expect(fallbackConfig("https://workspace.junctura.studio")).toEqual({
+      juncturaUrl: "", issuer: "https://workspace.junctura.studio/identity/realms/junctura", clientId: "health-portal-web",
     });
   });
   it("falls back to the default when the mode is malformed", async () => {
