@@ -119,17 +119,17 @@ docker compose up -d --build
 
 ## Triển khai trên subdomain
 
-Ví dụ `health.junctura.studio`, cùng máy với stack Junctura và Caddy hệ thống:
+Ví dụ `workspace.junctura.studio`, cùng máy với stack Junctura và Caddy hệ thống:
 
-1. DNS: bản ghi `A` cho `health.<domain>` (hoặc wildcard `*.<domain>`) trỏ về máy chủ.
+1. DNS: bản ghi `A` cho `workspace.<domain>` (hoặc wildcard `*.<domain>`) trỏ về máy chủ.
 2. Chạy cổng: `docker compose up -d --build`.
 3. Thêm site vào Caddy hệ thống, Caddy tự xin chứng chỉ TLS:
 
    ```caddy
-   health.junctura.studio {
+   workspace.junctura.studio {
      reverse_proxy 127.0.0.1:5180
    }
    ```
 
-   Với stack demo Health: web app của từng cơ sở theo cùng mẫu — `clinic.junctura.studio` tới cổng `5181`, `hospital` `5182`, `myhealth` `5183`, `pharmacy` `5184`, `insurance` `5185`. Origin `https://health.<domain>` của cổng được `demo:setup --domain` thêm vào client `health-portal-web`.
+   Với stack demo Health: web app của từng cơ sở theo cùng mẫu — `clinic.junctura.studio` tới cổng `5181`, `hospital` `5182`, `myhealth` `5183`, `pharmacy` `5184`, `insurance` `5185`. `health.<domain>` dành cho trang giới thiệu Junctura Health (Tầng 3). Origin `https://workspace.<domain>` của Workspace được `scripts/acceptance-setup.mjs --portal-origin` đăng ký cho client của Workspace.
 4. Đăng ký origin cho cổng và các ứng dụng bằng `npm --prefix .junctura-health run demo:setup -- --tenant <tenant> --domain junctura.studio` (lệnh demo:setup của Health vẫn dùng cho stack demo Health).
