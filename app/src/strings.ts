@@ -34,7 +34,7 @@ export const strings = {
     layers: [
       { title: "Tầng 1 · Junctura DX-OS", text: "Lõi trung lập: định danh, đồng thuận, vé gọi dùng một lần, kho dữ liệu, công cụ quy trình và nhật ký. Lõi không biết gì về một ngành cụ thể." },
       { title: "Tầng 2 · Junctura Workspace", text: "Không gian làm việc chung cho tổ chức nhiều đơn vị: loại hồ sơ, biểu mẫu, quy trình và cổng chung đến từ gói ngành đã cài, nơi các đơn vị cùng xử lý hồ sơ và cơ quan điều phối điều hành." },
-      { title: "Tầng 3 · Ứng dụng của đơn vị", text: "Phần mềm riêng của từng đơn vị và ứng dụng của người dùng cuối. Mỗi ứng dụng giữ dữ liệu của mình và gọi thẳng Tầng 1." },
+      { title: "Tầng 3 · Ứng dụng của đơn vị", text: "Phần mềm riêng của từng đơn vị và ứng dụng của người dùng cuối. Dữ liệu của mọi ứng dụng đều lưu trên Tầng 1; ứng dụng gọi Tầng 1 qua cổng chung." },
     ],
     benefitsTitle: "Cổng Junctura Workspace có gì",
     benefitsLead: "Một nơi làm việc chung cho các đơn vị của tổ chức, chạy trên Junctura DX-OS.",
