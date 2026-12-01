@@ -5,6 +5,7 @@
 
 ## [Unreleased]
 
+- Add model-free assistant answers and DX-OS audit events for answered turns, with the Workspace registering the app-wide `assistant.asked` audit catalog desired-state before the first event.
 - Add `--sender-unit`, `--receiver-unit` and `--workflow-id` (and the `SENDER_UNIT`/`RECEIVER_UNIT`/`WORKFLOW_ID` plus per-pack `*_<PACK>` environment overrides in `scripts/acceptance.sh`) to the acceptance pack/bump modes, validated against the pack's `units.json` and workflow open/receive rules, so a real pack with different units can be accepted; the sample defaults are unchanged and the runner keeps using the recorded scenario.
 
 ## [0.1.0] - 2026-12-01

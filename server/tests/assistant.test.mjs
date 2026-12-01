@@ -3,12 +3,14 @@
 // The opt-in question answering assistant: disabled by default, context only
 // from the caller's permitted notices and unit documents through the existing
 // unified search, and every answer carries the exact source links. The model
-// endpoint is mocked here; no test touches the network beyond 127.0.0.1.
+// endpoint and DX-OS transport are mocked here.
 import assert from "node:assert/strict";
-import { createServer } from "node:http";
+import { createHash } from "node:crypto";
+import { Readable } from "node:stream";
 import { test } from "node:test";
 import { createApp } from "../app.mjs";
 import { AssistantError, INSUFFICIENT_ANSWER, createAssistantService } from "../assistant.mjs";
+import { WS_UNIT_DOCUMENTS_SCHEMA } from "../documents.mjs";
 import { SearchServiceError } from "../search.mjs";
 
 const STAFF = {
@@ -149,9 +151,222 @@ test("the service refuses an invalid question before searching", async () => {
   assert.equal(search.calls.length, 0);
 });
 
+// ------------------------------------------------------------- extractive mode
+
+const extractiveOf = (search, overrides = {}) => createAssistantService({ search, mode: "extractive", ...overrides });
+
+const assistantAction = { action: "assistant.asked", sensitivity: "restricted", visibleToSubject: false };
+
+function fakeAudit(auditActions = []) {
+  const calls = [];
+  const schemas = [];
+  const order = [];
+  return {
+    calls,
+    schemas,
+    order,
+    junctura: {
+      async request(path, { method, idempotencyKey, json }) {
+        if (path === "/v1/audit-events") {
+          order.push("event");
+          assert.ok(auditActions.some(entry => entry.action === json.action), "Core requires a declared action");
+          calls.push({ path, method, idempotencyKey, json });
+          return Response.json({}, { status: 201 });
+        }
+        schemas.push({ path, method, json });
+        order.push(Object.hasOwn(json, "auditActions") ? "replace" : "read");
+        auditActions = json.auditActions ?? auditActions;
+        return Response.json({ auditActions });
+      },
+    },
+  };
+}
+
+test("extractive mode answers from the permitted sources without calling any model endpoint", async () => {
+  const search = fakeSearch({
+    notices: [{ ...noticeItem(), title: "Hướng dẫn\ngửi hồ sơ", subtitle: "Các đơn vị gửi hồ sơ\ntrước ngày 30/11." }],
+    documents: [{ ...documentItem(), subtitle: ` ${STAFF.facility} ` }],
+  });
+  const model = modelFetcher();
+  const audit = fakeAudit();
+  const assistant = extractiveOf(search, {
+    endpoint: "ignored-invalid-url",
+    fetcher: model.fetcher,
+    junctura: audit.junctura,
+  });
+  const answer = await assistant.ask(CALLER, { question: "Hạn gửi hồ sơ?" });
+
+  assert.equal(model.calls.length, 0, "no model fetch in extractive mode");
+  assert.ok(search.calls.every(call => call.caller === CALLER));
+  assert.deepEqual(answer.sources.map(source => source.kind), ["notice", "document"]);
+  assert.deepEqual(answer.answer.split("\n"), [
+    "Tìm thấy 2 nguồn liên quan:",
+    "- Hướng dẫn gửi hồ sơ: Các đơn vị gửi hồ sơ trước ngày 30/11.",
+    "- quy-trinh.pdf",
+  ]);
+  assert.equal(audit.calls.length, 1);
+  assert.equal(audit.calls[0].json.meta.mode, "extractive");
+  assert.equal(audit.calls[0].json.meta.sourceCount, 2);
+});
+
+test("extractive mode bounds the excerpt and returns only the five sources it cites", async () => {
+  const many = Array.from({ length: 6 }, (_, index) => ({
+    ...documentItem(`0000000${index}-1111-4222-8333-444455556677`),
+    title: `tai-lieu-${index}.pdf`,
+    subtitle: "📄".repeat(250),
+  }));
+  const audit = fakeAudit();
+  const assistant = extractiveOf(fakeSearch({ documents: many }), { junctura: audit.junctura });
+  const answer = await assistant.ask(CALLER, { question: "Tài liệu?" });
+  const expected = many.slice(0, 5);
+  assert.deepEqual(answer.sources.map(source => source.id), expected.map(item => item.id));
+  assert.deepEqual(answer.answer.split("\n"), [
+    "Tìm thấy 5 nguồn liên quan:",
+    ...expected.map(item => `- ${item.title}: ${"📄".repeat(200)}`),
+  ]);
+  assert.equal(audit.calls[0].json.meta.sourceCount, 5);
+  assert.deepEqual(JSON.parse(audit.calls[0].json.meta.sources), expected.map(({ id }) => ({ kind: "document", id })));
+});
+
+test("both modes audit the insufficient-data answer when nothing matches", async () => {
+  const audit = fakeAudit();
+  const model = modelFetcher();
+  for (const assistant of [
+    extractiveOf(fakeSearch(), { junctura: audit.junctura }),
+    serviceOf(fakeSearch(), model.fetcher, { junctura: audit.junctura }),
+  ]) {
+    assert.deepEqual(await assistant.ask(CALLER, { question: "Không có?" }), { answer: INSUFFICIENT_ANSWER, sources: [] });
+  }
+  assert.equal(model.calls.length, 0);
+  assert.deepEqual(audit.calls.map(({ json: { meta } }) => [meta.mode, meta.sourceCount, meta.sources]), [
+    ["extractive", 0, "[]"],
+    ["model", 0, "[]"],
+  ]);
+});
+
+test("a mode other than model or extractive is refused at construction", () => {
+  assert.throws(() => createAssistantService({ search: fakeSearch(), mode: "auto" }), /mode must be/u);
+  assert.throws(() => createAssistantService({ search: fakeSearch(), mode: "model" }), /model is required/u);
+});
+
+// -------------------------------------------------------------------- audit log
+
+test("each answered turn is audited without the question, the answer or a token", async () => {
+  const search = fakeSearch({ notices: [noticeItem()] });
+  const audit = fakeAudit();
+  const assistant = serviceOf(search, modelFetcher("Nội dung riêng").fetcher, { junctura: audit.junctura });
+  const question = "Hạn gửi hồ sơ 📄?";
+  await assistant.ask(CALLER, { question: ` ${question} ` });
+  await assistant.ask(CALLER, { question });
+
+  assert.equal(audit.calls.length, 2);
+  const expected = {
+    action: "assistant.asked",
+    outcome: "success",
+    purpose: "assistant_qa",
+    resourceRef: { type: "workflowExecution", id: "assistant-ask" },
+    meta: {
+      mode: "model",
+      sourceCount: 1,
+      sources: JSON.stringify([{ kind: "notice", id: noticeItem().id }]),
+      questionLength: [...question].length,
+      questionSha256: createHash("sha256").update(question, "utf8").digest("hex"),
+    },
+  };
+  for (const { path, method, idempotencyKey, json } of audit.calls) {
+    assert.equal(path, "/v1/audit-events");
+    assert.equal(method, "POST");
+    assert.match(idempotencyKey, /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/u);
+    assert.deepEqual(json, expected);
+  }
+  assert.notEqual(audit.calls[0].idempotencyKey, audit.calls[1].idempotencyKey);
+});
+
+test("one denied search fails closed even when the other search finds a permitted hit", async () => {
+  const audit = fakeAudit();
+  const search = {
+    async search(_caller, { type }) {
+      if (type === "document") throw new SearchServiceError(403, "forbidden");
+      return { items: [noticeItem()] };
+    },
+  };
+  const assistant = extractiveOf(search, { junctura: audit.junctura });
+  await assert.rejects(assistant.ask(CALLER, { question: "Hạn?" }), { status: 403, code: "forbidden" });
+  assert.deepEqual(audit.order, []);
+});
+
+test("a failing audit event logs a warning but never breaks the answer", async () => {
+  const warnings = [];
+  const search = fakeSearch({ notices: [noticeItem()] });
+  const assistant = serviceOf(search, modelFetcher("Trả lời.").fetcher, {
+    junctura: {
+      async request(path) {
+        if (path === "/v1/audit-events") {
+          throw Object.assign(new Error("sensitive upstream payload"), { status: 422, code: "unknown_action" });
+        }
+        return Response.json({ auditActions: [assistantAction] });
+      },
+    },
+    warn: message => { warnings.push(message); },
+  });
+  const answer = await assistant.ask(CALLER, { question: "Hạn?" });
+  assert.equal(answer.answer, "Trả lời.");
+  assert.equal(answer.sources.length, 1);
+  assert.deepEqual(warnings, ["the assistant audit event could not be recorded"]);
+});
+
+test("a failing audit-action registration logs a warning, skips the audit event and never breaks the answer", async () => {
+  const warnings = [];
+  const search = fakeSearch({ notices: [noticeItem()] });
+  const audit = fakeAudit();
+  let unavailable = true;
+  const assistant = serviceOf(search, modelFetcher("Trả lời.").fetcher, {
+    junctura: {
+      async request(path, options) {
+        if (unavailable) throw Object.assign(new Error("nope"), { status: 503 });
+        return audit.junctura.request(path, options);
+      },
+    },
+    warn: message => { warnings.push(message); },
+  });
+  const answer = await assistant.ask(CALLER, { question: "Hạn?" });
+  assert.equal(answer.answer, "Trả lời.");
+  assert.deepEqual(audit.order, []);
+  assert.deepEqual(warnings, ["the assistant audit action could not be registered"]);
+  unavailable = false;
+  await assistant.ask(CALLER, { question: "Hạn?" });
+  assert.deepEqual(audit.order, ["read", "replace", "event"]);
+});
+
+test("concurrent answers share one catalog update and retain other actions and the full document schema", async () => {
+  const search = fakeSearch({ notices: [noticeItem()] });
+  const otherAction = { action: "record.viewed", sensitivity: "standard", visibleToSubject: true };
+  const audit = fakeAudit([otherAction, { ...assistantAction, sensitivity: "standard", visibleToSubject: true }]);
+  const assistant = serviceOf(search, modelFetcher("Trả lời.").fetcher, { junctura: audit.junctura });
+
+  await Promise.all([
+    assistant.ask(CALLER, { question: "Hạn?" }),
+    assistant.ask(CALLER, { question: "Hạn lần nữa?" }),
+  ]);
+  await assistant.ask(CALLER, { question: "Hạn mới?" });
+
+  assert.deepEqual(audit.order, ["read", "replace", "event", "event", "event"]);
+  assert.deepEqual(audit.schemas, [WS_UNIT_DOCUMENTS_SCHEMA, {
+    ...WS_UNIT_DOCUMENTS_SCHEMA,
+    auditActions: [otherAction, assistantAction],
+  }].map(json => ({ path: "/v2/data-schemas/ws_unit_documents", method: "PUT", json })));
+});
+
+test("the assistant uses an existing restricted action without replacing the catalog", async () => {
+  const audit = fakeAudit([assistantAction]);
+  const assistant = extractiveOf(fakeSearch(), { junctura: audit.junctura });
+  await assistant.ask(CALLER, { question: "Hạn?" });
+  assert.deepEqual(audit.order, ["read", "event"]);
+});
+
 // ---------------------------------------------------------------- portal route
 
-async function withServer(assistant, run) {
+function requestFor(assistant) {
   const app = createApp({
     verifyToken: async () => ({ sub: "login-42", preferred_username: "nv-don-vi" }),
     junctura: {},
@@ -163,63 +378,59 @@ async function withServer(assistant, run) {
     taskReferences: null,
     now: () => new Date("2026-11-30T09:00:00.000Z"),
   });
-  const server = createServer(app);
-  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
-  const base = `http://127.0.0.1:${server.address().port}`;
-  try {
-    return await run(base);
-  } finally {
-    await new Promise(resolve => server.close(resolve));
-  }
+  return async (url, { method = "GET", headers = {}, body } = {}) => {
+    const req = Object.assign(Readable.from(body === undefined ? [] : [Buffer.from(body)]), { method, url, headers });
+    let status, responseHeaders, responseBody;
+    await app(req, {
+      writeHead(code, headers) { status = code; responseHeaders = headers; },
+      end(payload) { responseBody = payload; },
+    });
+    return new Response(responseBody, { status, headers: responseHeaders });
+  };
 }
 
-const post = (base, body, headers = { authorization: "Bearer good", "content-type": "application/json" }) =>
-  fetch(new URL("/api/assistant/ask", base), { method: "POST", headers, body: typeof body === "string" ? body : JSON.stringify(body) });
+const post = (request, body, headers = { authorization: "Bearer good", "content-type": "application/json" }) =>
+  request("/api/assistant/ask", { method: "POST", headers, body: typeof body === "string" ? body : JSON.stringify(body) });
 
 test("the default backend answers feature_disabled for the assistant route, before authentication", async () => {
-  await withServer(null, async base => {
-    const response = await fetch(new URL("/api/assistant/ask", base), { method: "POST" });
-    assert.equal(response.status, 404);
-    assert.deepEqual(await response.json(), { error: "feature_disabled" });
-    const me = await (await fetch(new URL("/api/me", base), { headers: { authorization: "Bearer good" } })).json();
-    assert.equal(me.features.assistant, false);
-  });
+  const request = requestFor(null);
+  const response = await request("/api/assistant/ask", { method: "POST" });
+  assert.equal(response.status, 404);
+  assert.deepEqual(await response.json(), { error: "feature_disabled" });
+  const me = await (await request("/api/me", { headers: { authorization: "Bearer good" } })).json();
+  assert.equal(me.features.assistant, false);
 });
 
 test("an enabled assistant answers through the authenticated route and advertises itself on /api/me", async () => {
   const search = fakeSearch({ notices: [noticeItem()], documents: [documentItem()] });
   const model = modelFetcher("Gửi trước ngày 30/11.");
   const assistant = serviceOf(search, model.fetcher);
-  await withServer(assistant, async base => {
-    const me = await (await fetch(new URL("/api/me", base), { headers: { authorization: "Bearer good" } })).json();
-    assert.equal(me.features.assistant, true);
-    const response = await post(base, { question: "Hạn gửi?" });
-    assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), {
-      answer: "Gửi trước ngày 30/11.",
-      sources: [
-        { kind: "notice", id: noticeItem().id, title: noticeItem().title, url: `#/lam-viec/bang-tin/${noticeItem().id}` },
-        { kind: "document", id: documentItem().id, title: documentItem().title, url: `#/lam-viec/tai-lieu/${documentItem().id}` },
-      ],
-    });
-    assert.equal((await post(base, { question: "   " })).status, 400);
-    assert.equal((await post(base, { question: "Hạn?", extra: true })).status, 400);
-    assert.equal((await post(base, "{not json")).status, 400);
-    assert.equal((await post(base, { question: "Hạn?" }, { authorization: "Bearer good", "content-type": "text/plain" })).status, 415);
+  const request = requestFor(assistant);
+  const me = await (await request("/api/me", { headers: { authorization: "Bearer good" } })).json();
+  assert.equal(me.features.assistant, true);
+  const response = await post(request, { question: "Hạn gửi?" });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), {
+    answer: "Gửi trước ngày 30/11.",
+    sources: [
+      { kind: "notice", id: noticeItem().id, title: noticeItem().title, url: `#/lam-viec/bang-tin/${noticeItem().id}` },
+      { kind: "document", id: documentItem().id, title: documentItem().title, url: `#/lam-viec/tai-lieu/${documentItem().id}` },
+    ],
   });
+  assert.equal((await post(request, { question: "Hạn?" }, { "content-type": "application/json" })).status, 401);
+  assert.equal((await post(request, { question: "   " })).status, 400);
+  assert.equal((await post(request, { question: "Hạn?", extra: true })).status, 400);
+  assert.equal((await post(request, "{not json")).status, 400);
+  assert.equal((await post(request, { question: "Hạn?" }, { authorization: "Bearer good", "content-type": "text/plain" })).status, 415);
 });
 
 test("the enabled route refuses a search permission error and a failing model with the documented codes", async () => {
   const refused = serviceOf(fakeSearch({ fail: new SearchServiceError(403, "forbidden") }), modelFetcher().fetcher);
-  await withServer(refused, async base => {
-    const response = await post(base, { question: "Hạn?" });
-    assert.equal(response.status, 403);
-    assert.deepEqual(await response.json(), { error: "forbidden" });
-  });
+  const denied = await post(requestFor(refused), { question: "Hạn?" });
+  assert.equal(denied.status, 403);
+  assert.deepEqual(await denied.json(), { error: "forbidden" });
   const down = serviceOf(fakeSearch({ notices: [noticeItem()] }), async () => { throw new Error("connection refused"); });
-  await withServer(down, async base => {
-    const response = await post(base, { question: "Hạn?" });
-    assert.equal(response.status, 503);
-    assert.deepEqual(await response.json(), { error: "assistant_unavailable" });
-  });
+  const unavailable = await post(requestFor(down), { question: "Hạn?" });
+  assert.equal(unavailable.status, 503);
+  assert.deepEqual(await unavailable.json(), { error: "assistant_unavailable" });
 });

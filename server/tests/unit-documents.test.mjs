@@ -392,6 +392,9 @@ test("a document is published only after a clean scan and is listed by its label
   assert.deepEqual(document.labels, ["ke-hoach", "nam-2026"]);
   assert.deepEqual(document.uploadedBy, { displayName: "Nguyễn Văn A", unit: OWNER });
   assert.equal(document.record, null);
+  assert.equal(backend.state.schemas.length, 1);
+  assert.equal(Object.hasOwn(backend.state.schemas[0], "auditActions"), false,
+    "document operations omit the app-wide catalog from their schema PUT");
   assert.equal(backend.state.objectUploads.length, 1);
   assert.deepEqual(backend.state.objectUploads[0].recordRef, { collection: "ws_unit_documents", id: document.id });
 

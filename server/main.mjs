@@ -192,29 +192,37 @@ const search = createSearchService({ junctura, juncturaUrl, expectedTenant, case
 
 // The question answering assistant is opt-in. Its OpenAI-compatible endpoint
 // and model are operator configuration; the browser never supplies either.
+// `extractive` answers from the search excerpts alone, with no model endpoint.
 const assistantFlag = env.JUNCTURA_ASSISTANT_ENABLED;
 if (assistantFlag !== undefined && assistantFlag !== "true" && assistantFlag !== "false") {
   console.error('JUNCTURA_ASSISTANT_ENABLED must be "true" or "false" when set');
   process.exit(1);
 }
+const assistantMode = env.JUNCTURA_ASSISTANT_MODE ?? "model";
+if (assistantMode !== "model" && assistantMode !== "extractive") {
+  console.error('JUNCTURA_ASSISTANT_MODE must be "model" or "extractive" when set');
+  process.exit(1);
+}
 let assistant = null;
 if (assistantFlag === "true") {
-  const assistantEndpoint = env.JUNCTURA_ASSISTANT_URL;
-  const assistantModel = env.JUNCTURA_ASSISTANT_MODEL;
-  if (!assistantEndpoint || !assistantModel) {
-    console.error("JUNCTURA_ASSISTANT_URL and JUNCTURA_ASSISTANT_MODEL are required when JUNCTURA_ASSISTANT_ENABLED=true");
+  const useModel = assistantMode === "model";
+  if (useModel && (!env.JUNCTURA_ASSISTANT_URL || !env.JUNCTURA_ASSISTANT_MODEL)) {
+    console.error("JUNCTURA_ASSISTANT_URL and JUNCTURA_ASSISTANT_MODEL are required when JUNCTURA_ASSISTANT_ENABLED=true and JUNCTURA_ASSISTANT_MODE=model");
     process.exit(1);
   }
-  const assistantTimeout = env.JUNCTURA_ASSISTANT_TIMEOUT_MS === undefined
-    ? undefined
-    : Number(env.JUNCTURA_ASSISTANT_TIMEOUT_MS);
   try {
     assistant = createAssistantService({
       search,
-      endpoint: assistantEndpoint,
-      model: assistantModel,
-      apiKey: env.JUNCTURA_ASSISTANT_API_KEY || null,
-      ...(assistantTimeout === undefined ? {} : { timeoutMs: assistantTimeout }),
+      junctura,
+      mode: assistantMode,
+      ...(useModel && {
+        endpoint: env.JUNCTURA_ASSISTANT_URL,
+        model: env.JUNCTURA_ASSISTANT_MODEL,
+        apiKey: env.JUNCTURA_ASSISTANT_API_KEY || null,
+        timeoutMs: env.JUNCTURA_ASSISTANT_TIMEOUT_MS === undefined
+          ? undefined
+          : Number(env.JUNCTURA_ASSISTANT_TIMEOUT_MS),
+      }),
     });
   } catch (error) {
     console.error(`Cannot enable the assistant: ${error.message}`);
