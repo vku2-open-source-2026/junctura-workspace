@@ -30,6 +30,42 @@ Các biến có thể đổi: `DXOS_DIR` (mặc định `/home/nguyen/jx-acc-dxo
 (`production`), `COMPOSE_PROJECT_NAME` (phải bắt đầu bằng `jx-`),
 `EVIDENCE_DIR`, `SECRET_DIR`, `DXOS_PUBLIC_URL`.
 
+### Chọn quy trình và đơn vị nhận nghiệm thu
+
+Mỗi gói mẫu có một hợp đồng nghiệm thu mặc định (`education`: quy trình
+`chuyentruong`, gửi `truong-tieu-hoc-a1`, nhận `phong-giao-duc-huyen-a`;
+`health`: `chuyentuyen`, gửi `phong-kham-xa-b`, nhận `benh-vien-huyen-a`). Khi
+nghiệm thu một gói thật có đơn vị khác (ví dụ gói Y tế thật trong
+`junctura-health` dùng `tram-y-te-y`, `benh-vien-x`, `so-y-te-x`), đặt các biến
+sau cho `scripts/acceptance.sh`; chúng được chuyển thành `--sender-unit`,
+`--receiver-unit`, `--workflow-id` của `scripts/acceptance-setup.mjs` ở chế độ
+`pack` và `bump`:
+
+| Biến | Ý nghĩa |
+| --- | --- |
+| `SENDER_UNIT` | Đơn vị gửi cho mọi gói |
+| `RECEIVER_UNIT` | Đơn vị nhận cho mọi gói |
+| `WORKFLOW_ID` | Quy trình nghiệm thu cho mọi gói |
+| `SENDER_UNIT_<PACK>` | Ghi đè đơn vị gửi riêng cho một gói (id gói viết hoa, `-` thành `_`) |
+| `RECEIVER_UNIT_<PACK>` | Ghi đè đơn vị nhận riêng cho một gói |
+| `WORKFLOW_ID_<PACK>` | Ghi đè quy trình riêng cho một gói |
+
+Ví dụ chạy gói Y tế thật với đơn vị của chính nó:
+
+```sh
+SENDER_UNIT_HEALTH=tram-y-te-y RECEIVER_UNIT_HEALTH=benh-vien-x \
+  bash scripts/acceptance.sh
+```
+
+Hai đơn vị phải có trong `units.json` của gói và khớp quy tắc mở/nhận của
+`pack.json`: đơn vị gửi thuộc `senderUnitTypes` (và `open.unitTypes` nếu khai
+báo), đơn vị nhận thuộc `receiverUnitTypes`, hai đơn vị khác nhau, và mỗi bước
+có `unitTypes` chứa ít nhất một trong hai loại đơn vị đó. Sai điều kiện thì
+lệnh dừng với thông báo rõ; bỏ trống thì giữ hành vi cũ. Người dùng nghiệm thu,
+nhóm của người gửi và nhóm từng bước được sinh theo đúng đơn vị và vai trò đọc
+từ gói, và được ghi vào `state-<gói>.json` để `scripts/acceptance-run.mjs`
+dùng lại — không còn đơn vị nào gắn cứng ở bước chạy.
+
 Script không tự đọc, sao chép hay in giá trị `.env`: tiến trình helper chạy
 trong worktree DX-OS và để chính DX-OS nạp môi trường bằng `--env-file=.env`.
 Nó chạy `scripts/dev-stack.sh` và các lệnh `npm run` của DX-OS bằng

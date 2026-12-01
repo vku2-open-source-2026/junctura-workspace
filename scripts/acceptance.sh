@@ -8,6 +8,10 @@
 #   bash scripts/acceptance.sh              full run, then tear every jx- stack down
 #   bash scripts/acceptance.sh --self-check offline validation only; no Docker
 #   KEEP_STACKS=1 bash scripts/acceptance.sh
+#   SENDER_UNIT=tram-y-te-y RECEIVER_UNIT=benh-vien-x bash scripts/acceptance.sh
+#
+# SENDER_UNIT/RECEIVER_UNIT/WORKFLOW_ID override the per-pack sample contract;
+# SENDER_UNIT_<PACK>/RECEIVER_UNIT_<PACK>/WORKFLOW_ID_<PACK> target one pack.
 #
 # The script never prints another repository's .env values. DX-OS is started and
 # operated only through its isolated `scripts/dev-stack.sh` under the shared
@@ -29,6 +33,12 @@ DXOS_PUBLIC_URL=${DXOS_PUBLIC_URL:-http://127.0.0.1:$DXOS_PORT}
 STACK_LOCK=${STACK_LOCK:-/tmp/jx-stack.lock}
 KEEP_STACKS=${KEEP_STACKS:-0}
 FLOCK=${FLOCK:-flock}
+# Optional acceptance contract overrides. The global value applies to every
+# pack; `SENDER_UNIT_<PACK>` (uppercased pack id) targets one pack, so a real
+# pack with its own units can be exercised without changing the sample defaults.
+SENDER_UNIT=${SENDER_UNIT:-}
+RECEIVER_UNIT=${RECEIVER_UNIT:-}
+WORKFLOW_ID=${WORKFLOW_ID:-}
 
 DXOS_UP=0
 WS_UP=0
@@ -39,7 +49,7 @@ if ! command -v python >/dev/null 2>&1; then
 fi
 
 usage() {
-  sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 die() {
@@ -60,6 +70,7 @@ self_check() {
   require_command bash
   bash -n "$ROOT/scripts/acceptance.sh"
   node --check "$ROOT/scripts/acceptance-lib.mjs"
+  node --check "$ROOT/scripts/acceptance-contract.mjs"
   node --check "$ROOT/scripts/acceptance-setup.mjs"
   node --check "$ROOT/scripts/acceptance-run.mjs"
   node --check "$ROOT/scripts/acceptance-report.mjs"
@@ -297,15 +308,34 @@ bootstrap_workspace_app() {
     --portal-origin "$PORTAL_ORIGIN" --dxos-dir "$DXOS_DIR" 2>&1 | tee -a "$EVIDENCE_DIR/setup-bootstrap.log"
 }
 
+# Append the optional contract overrides to the array named by $2.
+pack_contract_args() {
+  local pack=$1
+  local -n out=$2
+  local upper
+  upper=$(printf '%s' "$pack" | tr '[:lower:]-' '[:upper:]_')
+  local sender receiver workflow
+  sender=$(eval "printf '%s' \"\${SENDER_UNIT_${upper}:-$SENDER_UNIT}\"")
+  receiver=$(eval "printf '%s' \"\${RECEIVER_UNIT_${upper}:-$RECEIVER_UNIT}\"")
+  workflow=$(eval "printf '%s' \"\${WORKFLOW_ID_${upper}:-$WORKFLOW_ID}\"")
+  [[ -n "$sender" ]] && out+=(--sender-unit "$sender")
+  [[ -n "$receiver" ]] && out+=(--receiver-unit "$receiver")
+  [[ -n "$workflow" ]] && out+=(--workflow-id "$workflow")
+  return 0
+}
+
 setup_pack() {
   local pack=$1
   local dir=$2
-  note "installing and configuring pack $pack from $dir"
+  local PACK_ARGS=()
+  pack_contract_args "$pack" PACK_ARGS
+  note "installing and configuring pack $pack from $dir${PACK_ARGS[*]:+ (${PACK_ARGS[*]})}"
   dxos_run node --env-file=.env "$ROOT/scripts/acceptance-setup.mjs" \
     --mode pack --run-id "$RUN_ID" --tenant "$TENANT" \
     --base-url "$DXOS_PUBLIC_URL" --state-dir "$EVIDENCE_DIR" --secret-dir "$SECRET_DIR" \
     --pack-name "$pack" --pack-dir "$dir" --portal-env "$SECRET_DIR/portal-api.env" \
-    --portal-origin "$PORTAL_ORIGIN" --dxos-dir "$DXOS_DIR" 2>&1 | tee -a "$EVIDENCE_DIR/setup-$pack.log"
+    --portal-origin "$PORTAL_ORIGIN" --dxos-dir "$DXOS_DIR" "${PACK_ARGS[@]}" 2>&1 \
+    | tee -a "$EVIDENCE_DIR/setup-$pack.log"
 }
 
 cleanup_acceptance_admins() {
@@ -401,11 +431,14 @@ main() {
   fi
 
   note "bumping the Health pack version and keeping the old case data readable"
+  local BUMP_ARGS=()
+  pack_contract_args health BUMP_ARGS
   dxos_run node --env-file=.env "$ROOT/scripts/acceptance-setup.mjs" \
     --mode bump --run-id "$RUN_ID" --tenant "$TENANT" --pack-name health \
     --base-url "$DXOS_PUBLIC_URL" --state-dir "$EVIDENCE_DIR" --secret-dir "$SECRET_DIR" \
     --pack-dir "$ROOT/examples/packs/health" --portal-env "$SECRET_DIR/portal-api.env" \
-    --portal-origin "$PORTAL_ORIGIN" --dxos-dir "$DXOS_DIR" 2>&1 | tee -a "$EVIDENCE_DIR/setup-bump.log"
+    --portal-origin "$PORTAL_ORIGIN" --dxos-dir "$DXOS_DIR" "${BUMP_ARGS[@]}" 2>&1 \
+    | tee -a "$EVIDENCE_DIR/setup-bump.log"
   local bump_dir
   bump_dir=$(node -e 'const fs=require("node:fs"); const s=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); process.stdout.write(s.pack.dir);' "$EVIDENCE_DIR/state-health-bump.json")
   compose down >"$EVIDENCE_DIR/workspace-down-bump.log" 2>&1 || true
