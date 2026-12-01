@@ -18,6 +18,7 @@ import process from "node:process";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { appToken, freshTotp, call, consoleToken, mergeDeploymentUnits, readJsonFile, totp, waitFor, writePrivateJson, writePublicJson } from "./acceptance-lib.mjs";
+import { PACK_CONTRACT, selectContract } from "./acceptance-contract.mjs";
 import { planPackInstall } from "./pack-install.mjs";
 import {
   buildExecutablePlan,
@@ -34,23 +35,7 @@ export const PROVIDER_ORIGIN = "https://workspace-acceptance.invalid";
 export const APP_CLIENT_PREFIX = "app-wsacc-";
 export const AUDIT_PERMISSION = "audit.read";
 
-/** The specific workflow and units this acceptance proves for each fixture pack. */
-export const PACK_CONTRACT = Object.freeze({
-  education: Object.freeze({
-    workflowId: "chuyentruong",
-    recordType: "chuyen-truong",
-    senderUnit: "truong-tieu-hoc-a1",
-    receiverUnit: "phong-giao-duc-huyen-a",
-    publisher: null,
-  }),
-  health: Object.freeze({
-    workflowId: "chuyentuyen",
-    recordType: "chuyen-tuyen",
-    senderUnit: "phong-kham-xa-b",
-    receiverUnit: "benh-vien-huyen-a",
-    publisher: null,
-  }),
-});
+export { PACK_CONTRACT };
 
 const WS_NOTICES_SCHEMA = {
   schema: {
@@ -86,6 +71,9 @@ const OPTIONS = {
   "secret-dir": { type: "string" },
   "pack-name": { type: "string" },
   "pack-dir": { type: "string" },
+  "sender-unit": { type: "string" },
+  "receiver-unit": { type: "string" },
+  "workflow-id": { type: "string" },
   "portal-env": { type: "string" },
   "portal-origin": { type: "string" },
   "dxos-dir": { type: "string" },
@@ -428,18 +416,8 @@ function decisionFor(step, accepted) {
   return (step.decisions ?? []).find(decision => accepted.includes(decision.outcome)) ?? null;
 }
 
-export function deriveScenario(pack, { runId, packName }) {
-  const contract = PACK_CONTRACT[packName];
-  if (!contract) fail(`no acceptance contract for pack ${packName}`);
-  const workflow = pack.manifest.workflows.find(entry => entry.id === contract.workflowId);
-  if (!workflow) fail(`the pack has no workflow ${contract.workflowId}`);
-  if (workflow.recordType !== contract.recordType) fail(`workflow ${workflow.id} does not carry the expected record type`);
-  const units = new Map((pack.units.units ?? []).map(unit => [unit.id, unit]));
-  const sender = units.get(contract.senderUnit);
-  const receiver = units.get(contract.receiverUnit);
-  if (!sender || !receiver) fail("the pack sample units are missing");
-  if (!workflow.senderUnitTypes.includes(sender.unitType) || sender.id === receiver.id) fail("the configured sender unit is not a sender");
-  if (!workflow.receiverUnitTypes.includes(receiver.unitType)) fail("the configured receiver unit is not a receiver");
+export function deriveScenario(pack, { runId, packName, senderUnit, receiverUnit, workflowId }) {
+  const { contract, workflow, sender, receiver } = selectContract(pack, { packName, senderUnit, receiverUnit, workflowId });
 
   const userKeys = new Map();
   const userPlan = [];
@@ -494,7 +472,9 @@ export function deriveScenario(pack, { runId, packName }) {
 
   const openInput = formValues(workflow.open.form?.fields, runId);
   const firstReceiverStep = steps.find(step => step.unit === receiver.id);
+  if (!firstReceiverStep) fail(`no workflow step routes to the receiver unit ${receiver.id}; the receiver would never see the case`);
   return {
+    contract,
     workflow: {
       id: workflow.id,
       name: workflow.name,
@@ -632,8 +612,14 @@ async function setupPack({ stack, tenant, args }) {
   const { pack, contentHash } = await installAndSelect({ stack, tenant, packDir: args["pack-dir"], config });
   operatorToken = await refreshOperator();
   const definitions = await call(stack.base, "/v1/workflows/definitions", { token: operatorToken, expected: [200] });
-  const scenario = deriveScenario(pack, { runId: args["run-id"], packName: pack.manifest.id });
-  const contract = PACK_CONTRACT[pack.manifest.id];
+  const scenario = deriveScenario(pack, {
+    runId: args["run-id"],
+    packName: pack.manifest.id,
+    senderUnit: args["sender-unit"],
+    receiverUnit: args["receiver-unit"],
+    workflowId: args["workflow-id"],
+  });
+  const contract = scenario.contract;
   const definition = definitions.value.items.find(item => item.key === contract.workflowId);
   if (!definition) fail(`the installed definitions do not carry ${contract.workflowId}`);
   const units = (pack.units.units ?? []).map(unit => unit.id);
@@ -767,6 +753,24 @@ async function bumpPack({ stack, tenant, args }) {
     JUNCTURA_OPERATOR_TOKEN: operatorToken,
   });
   const { pack, contentHash } = await installAndSelect({ stack, tenant, packDir: target, config });
+  // A bump keeps the existing scenario and its users, so an override may only
+  // repeat the units the first run already recorded; changing them here would
+  // leave the saved state pointing at units the run never provisioned.
+  if (args["sender-unit"] || args["receiver-unit"] || args["workflow-id"]) {
+    const selected = selectContract(pack, {
+      packName: pack.manifest.id,
+      senderUnit: args["sender-unit"],
+      receiverUnit: args["receiver-unit"],
+      workflowId: args["workflow-id"],
+    });
+    const previousContract = previous.scenario?.contract;
+    if (!previousContract) fail("the saved state has no acceptance contract to compare the bump overrides with");
+    for (const field of ["workflowId", "recordType", "senderUnit", "receiverUnit"]) {
+      if (selected.contract[field] !== previousContract[field]) {
+        fail(`bump override ${field}=${selected.contract[field]} does not match the provisioned ${previousContract[field]}; bump keeps the first run's scenario`);
+      }
+    }
+  }
   const refreshedOperator = await consoleToken(stack.issuer, bootstrap.operator, operator.password, await freshTotp(operator.otpSecret));
   const definitions = await call(stack.base, "/v1/workflows/definitions", { token: refreshedOperator, expected: [200] });
   const definition = definitions.value.items.find(item => item.key === previous.pack.workflowId);
@@ -844,6 +848,7 @@ export async function main(argv = process.argv.slice(2), { env = process.env } =
   const { values } = parseArgs({ args: argv, options: OPTIONS });
   if (values.help) {
     console.log("Usage: node --env-file=.env scripts/acceptance-setup.mjs --mode bootstrap|pack|bump|cleanup ...");
+    console.log("  --sender-unit ID --receiver-unit ID --workflow-id KEY override the per-pack sample contract (pack/bump modes)");
     return 0;
   }
   for (const required of ["mode", "run-id", "state-dir", "secret-dir", "pack-dir", "portal-env", "portal-origin", "dxos-dir"]) {
