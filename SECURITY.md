@@ -18,7 +18,7 @@ Ngoài phạm vi của repo này — hãy báo cáo qua tab **Security** của r
 - Junctura DX-OS (Tầng 1): [vku2-open-source-2026/junctura-dxos](https://github.com/vku2-open-source-2026/junctura-dxos)
 - Junctura Health: [vku2-open-source-2026/junctura-health](https://github.com/vku2-open-source-2026/junctura-health)
 
-Cũng ngoài phạm vi: thử nghiệm từ chối dịch vụ, spam hoặc mọi hành vi gây hại tới hạ tầng demo (ví dụ `health.junctura.studio`). Chỉ kiểm tra trên môi trường tự dựng bằng `compose.yaml` với dữ liệu mẫu.
+Cũng ngoài phạm vi: thử nghiệm từ chối dịch vụ, spam hoặc mọi hành vi gây hại tới hạ tầng demo (ví dụ `workspace.junctura.studio` và các trang `*.junctura.studio`). Chỉ kiểm tra trên môi trường tự dựng bằng `compose.yaml` với dữ liệu mẫu.
 
 ## Cách báo cáo
 
