@@ -95,7 +95,7 @@ Xác thực bằng token người dùng rồi gọi DX-OS thay mặt người đ
 
 - Chạy CI với kiểm tra trung lập, lưu trữ, REUSE và hợp đồng API. Kiểm thử tích hợp trên stack thật, gồm đổi gói và tạo lại container để đối chiếu dữ liệu vẫn ở DX-OS.
 - Kiểm thử ba mức gồm DX-OS, DX-OS với Workspace và hai gói lần lượt, rồi toàn bộ bộ Y tế với registry và các app. Kiểm tra quy trình chuyển tuyến chạy trong Workspace khi tắt Clinic và Hospital.
-- Kiểm tra cài trên máy sạch theo README. Mục tiêu là người mới cài được mỗi mức demo trong ba lệnh và dưới 15 phút. Quét bảo mật trước triển khai và xử lý lỗi mức cao. Hoàn thiện README, CONTRIBUTING, SECURITY và mẫu issue. Môi trường demo Workspace với gói Y tế dùng `health.junctura.studio`, dữ liệu mẫu chuẩn hóa và tài khoản demo chỉ xem.
+- Kiểm tra cài trên máy sạch theo README. Mục tiêu là người mới cài được mỗi mức demo trong ba lệnh và dưới 15 phút. Quét bảo mật trước triển khai và xử lý lỗi mức cao. Hoàn thiện README, CONTRIBUTING, SECURITY và mẫu issue. Môi trường demo Workspace với gói Y tế dùng `workspace.junctura.studio`, dữ liệu mẫu chuẩn hóa và tài khoản demo chỉ xem.
 - Mục tiêu phát hành là Workspace `0.1.0` và `@junctura/ui` `0.1.0`. Gói nguồn, SHA-256, SBOM và release notes đi qua workflow phát hành dùng chung của DX-OS. Cập nhật phiên bản đã kiểm chung trong `junctura-health/suite.json` cho Junctura Suite 2026.12.
 
 Diễn tập cả ba mức demo, chuẩn bị video dự phòng và chạy kiểm thử tích hợp của Junctura Health với đúng các phiên bản ghi trong `suite.json`.
