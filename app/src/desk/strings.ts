@@ -68,6 +68,15 @@ export const deskStrings = {
     formRequired: "Hãy điền các trường bắt buộc của biểu mẫu.",
     stepMissing: "Không tìm thấy bước này trong gói đã cài; chưa thể hoàn tất.",
     completionAccepted: "Đã gửi yêu cầu hoàn tất. Hệ thống đang chuyển bước.",
+    startTitle: "Bắt đầu từ đây",
+    startLead: "Bốn việc để làm quen với không gian làm việc.",
+    startHide: "Ẩn hướng dẫn",
+    startSteps: [
+      { title: "Xem việc đang chờ", text: "Danh sách bên dưới là việc của bạn và nhóm. Bấm Nhận việc để giữ việc." },
+      { title: "Mở hồ sơ mới", text: "Chọn loại hồ sơ, điền biểu mẫu và gửi tới đơn vị kế tiếp." },
+      { title: "Đọc bảng tin", text: "Tin phối hợp gửi tới đơn vị và nhóm của bạn." },
+      { title: "Xem số liệu điều hành", text: "Hồ sơ đang chờ ở đâu, mất bao lâu, kèm nguồn của từng con số." },
+    ],
   },
   notices: {
     title: "Bảng tin",

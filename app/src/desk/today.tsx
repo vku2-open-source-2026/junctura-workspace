@@ -22,6 +22,7 @@ import {
 } from "./data";
 import { DeskPage } from "./layout";
 import { DeskError, DeskLoading } from "./states";
+import { StartHere } from "./start-here";
 import { deskStrings as s } from "./strings";
 
 /** Today's task inbox, running cases and latest notices. */
@@ -34,6 +35,7 @@ export function TodayPage() {
         {s.today.greeting} <span className="font-semibold text-ink">{staff.displayName}</span>
         {" · "}{labelOf(pack)(staff.facility)}
       </p>
+      <StartHere />
       <TodayTasks />
       {sameClient ? <SameClientToday /> : <GatewayToday />}
       <TodayNotices />
