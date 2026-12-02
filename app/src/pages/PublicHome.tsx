@@ -44,20 +44,6 @@ export function PublicHome() {
           {strings.app.note && <p className="mt-5 text-sm text-muted">{strings.app.note}</p>}
         </section>
 
-        <section aria-labelledby="portal-layers-h" className="border-t border-line">
-          <div className="mx-auto max-w-6xl px-5 py-16">
-            <SectionHeading id="portal-layers-h" title={strings.landing.layersTitle} lead={strings.landing.layersLead} />
-            <ul className="mt-10 grid gap-5 lg:grid-cols-3">
-              {strings.landing.layers.map(item => (
-                <li key={item.title} className="rounded-lg border border-line bg-surface p-5 shadow-card">
-                  <h3 className="text-base font-semibold">{item.title}</h3>
-                  <p className="mt-1.5 text-sm text-ink-2">{item.text}</p>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
-
         <section aria-labelledby="portal-benefits-h" className="border-t border-line">
           <div className="mx-auto max-w-6xl px-5 py-16">
             <SectionHeading id="portal-benefits-h" title={strings.landing.benefitsTitle} lead={strings.landing.benefitsLead} />
@@ -139,6 +125,19 @@ export function PublicHome() {
                 </details>
               ))}
             </div>
+          </div>
+        </section>
+        <section aria-labelledby="portal-layers-h" className="border-t border-line">
+          <div className="mx-auto max-w-6xl px-5 py-16">
+            <SectionHeading id="portal-layers-h" title={strings.landing.layersTitle} lead={strings.landing.layersLead} />
+            <ul className="mt-10 grid gap-5 lg:grid-cols-3">
+              {strings.landing.layers.map(item => (
+                <li key={item.title} className="rounded-lg border border-line bg-surface p-5 shadow-card">
+                  <h3 className="text-base font-semibold">{item.title}</h3>
+                  <p className="mt-1.5 text-sm text-ink-2">{item.text}</p>
+                </li>
+              ))}
+            </ul>
           </div>
         </section>
       </main>
