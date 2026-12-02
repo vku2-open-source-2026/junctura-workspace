@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Junctura Contributors
 // SPDX-License-Identifier: Apache-2.0
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { ConfirmDialog, DataTable, EmptyState, ErrorState, Skeleton, Tabs, TextField, ToastProvider, useToast } from "../src";
+import { ConfirmDialog, DataTable, Dialog, EmptyState, ErrorState, Skeleton, TabPanel, Tabs, TextField, ToastProvider, formatDate, formatDateTime, useToast } from "../src";
 
 describe("Tabs", () => {
   it("moves with arrow keys, Home and End", async () => {
@@ -16,6 +16,15 @@ describe("Tabs", () => {
     await userEvent.keyboard("{End}");
     expect(onChange).toHaveBeenLastCalledWith("c");
     expect(first.getAttribute("tabindex")).toBe("0");
+  });
+  it("links TabPanel to its tab with aria-labelledby", () => {
+    render(
+      <>
+        <Tabs idBase="rec" label="Hồ sơ" value="a" onChange={() => {}} items={[{ id: "a", label: "A" }]} />
+        <TabPanel tabsId="rec" id="a">Nội dung A</TabPanel>
+      </>,
+    );
+    expect(screen.getByRole("tabpanel").getAttribute("aria-labelledby")).toBe("rec-a");
   });
 });
 
@@ -31,6 +40,27 @@ describe("DataTable", () => {
   it("shows the empty text", () => {
     render(<DataTable caption="Ds" rows={[]} rowKey={() => "x"} columns={[{ key: "n", header: "N" }]} empty="Trống" />);
     expect(screen.getByText("Trống")).toBeTruthy();
+  });
+  it("ignores clicks on nested interactive controls and avoids nesting buttons in column 0", async () => {
+    const onRowClick = vi.fn();
+    const onCellAction = vi.fn();
+    render(
+      <DataTable
+        caption="Ds"
+        rows={[{ id: "1", name: "An" }]}
+        rowKey={row => row.id}
+        onRowClick={onRowClick}
+        columns={[
+          { key: "name", header: "Tên", render: row => <a href={`#${row.id}`}>{row.name}</a> },
+          { key: "act", header: "Thao tác", render: () => <button type="button" onClick={onCellAction}>Chọn</button> },
+        ]}
+      />,
+    );
+    const link = screen.getByRole("link", { name: "An" });
+    expect(link.closest("button")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Chọn" }));
+    expect(onCellAction).toHaveBeenCalledOnce();
+    expect(onRowClick).not.toHaveBeenCalled();
   });
 });
 
@@ -49,6 +79,30 @@ describe("ConfirmDialog", () => {
     render(<ConfirmDialog open title="Xoá?" description="Không hoàn tác" confirmLabel="Xoá" danger onConfirm={() => {}} onCancel={onCancel} />);
     await userEvent.click(screen.getByRole("button", { name: "Huỷ", hidden: true }));
     expect(onCancel).toHaveBeenCalled();
+  });
+  it("fires onClose once on cancel and ignores programmatic close", () => {
+    const onClose = vi.fn();
+    const { container, rerender } = render(<Dialog open title="Chi tiết" onClose={onClose}>Nội dung</Dialog>);
+    const dialog = container.querySelector("dialog")!;
+    fireEvent(dialog, new Event("cancel", { cancelable: true }));
+    expect(onClose).toHaveBeenCalledOnce();
+    rerender(<Dialog open={false} title="Chi tiết" onClose={onClose}>Nội dung</Dialog>);
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+  it("blocks ConfirmDialog cancel while loading", async () => {
+    const onCancel = vi.fn();
+    const { container } = render(<ConfirmDialog open loading title="Xoá?" description="Chờ" confirmLabel="Xoá" onConfirm={() => {}} onCancel={onCancel} />);
+    expect((screen.getByRole("button", { name: "Huỷ", hidden: true }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent(container.querySelector("dialog")!, new Event("cancel", { cancelable: true }));
+    expect(onCancel).not.toHaveBeenCalled();
+  });
+});
+
+describe("formatDate and formatDateTime", () => {
+  it("formats date-only values directly and shifts UTC timestamps to UTC+7 without double-shifting", () => {
+    expect(formatDate("2026-10-28")).toBe("28/10/2026");
+    expect(formatDate("2026-10-28T18:30:00Z")).toBe("29/10/2026");
+    expect(formatDateTime("2026-10-28T18:30:00Z")).toBe("29/10/2026 01:30");
   });
 });
 

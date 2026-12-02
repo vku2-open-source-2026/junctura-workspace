@@ -36,7 +36,7 @@ export function Tabs({ items, value, onChange, label, idBase, className }: TabsP
         return (
           <button key={item.id} ref={node => { refs.current[index] = node; }} role="tab" type="button" id={`${base}-${item.id}`} aria-selected={selected}
             aria-controls={idBase ? `${base}-${item.id}-panel` : undefined} tabIndex={selected ? 0 : -1} onClick={() => onChange(item.id)} onKeyDown={event => move(event, index)}
-            className={cn("-mb-px min-h-10 shrink-0 border-b-2 px-3.5 text-sm font-medium transition-colors",
+            className={cn("-mb-px min-h-10 shrink-0 cursor-pointer border-b-2 px-3.5 text-sm font-medium transition-colors",
               selected ? "border-brand text-brand" : "border-transparent text-muted hover:text-ink")}>
             {item.label}
             {item.count !== undefined && <span className="ml-1.5 rounded-full bg-surface-2 px-1.5 text-xs text-ink-2">{item.count}</span>}
@@ -48,5 +48,5 @@ export function Tabs({ items, value, onChange, label, idBase, className }: TabsP
 }
 
 export function TabPanel({ tabsId, id, hidden, children }: { tabsId?: string; id: string; hidden?: boolean; children: ReactNode }) {
-  return <div role="tabpanel" id={tabsId ? `${tabsId}-${id}-panel` : undefined} hidden={hidden} tabIndex={0}>{children}</div>;
+  return <div role="tabpanel" id={tabsId ? `${tabsId}-${id}-panel` : undefined} aria-labelledby={tabsId ? `${tabsId}-${id}` : undefined} hidden={hidden} tabIndex={0}>{children}</div>;
 }

@@ -85,6 +85,17 @@ describe("CommandSearch", () => {
     await userEvent.type(screen.getByRole("combobox"), "zz");
     expect(await screen.findByText("Không tìm thấy kết quả")).toBeTruthy();
   });
+  it("ignores a slow response after clearing input below 2 characters", async () => {
+    let release: (value: { id: string; title: string }[]) => void = () => {};
+    const slow = new Promise<{ id: string; title: string }[]>(resolve => { release = resolve; });
+    render(<CommandSearch open onClose={() => {}} onSearch={() => slow} onSelect={() => {}} placeholder="Tìm hồ sơ" />);
+    const input = screen.getByRole("combobox");
+    await userEvent.type(input, "ab");
+    await userEvent.keyboard("{Backspace}");
+    release([{ id: "old", title: "Kết quả trễ" }]);
+    await Promise.resolve();
+    expect(screen.queryByText("Kết quả trễ")).toBeNull();
+  });
 });
 
 describe("Popover", () => {
@@ -102,10 +113,18 @@ describe("Popover", () => {
 describe("SegmentedControl", () => {
   it("selects exactly one option", async () => {
     const onChange = vi.fn();
-    render(<SegmentedControl label="Lọc" value="a" onChange={onChange} options={[{ value: "a", label: "Tất cả" }, { value: "b", label: "Đã gửi" }]} />);
-    expect(screen.getByRole("radio", { name: "Tất cả" }).getAttribute("aria-checked")).toBe("true");
+    render(<SegmentedControl label="Lọc" value="a" onChange={onChange} options={[{ value: "a", label: "Tất cả" }, { value: "b", label: "Đã gửi" }, { value: "c", label: "Hoàn tất" }]} />);
+    const first = screen.getByRole("radio", { name: "Tất cả" });
+    expect(first.getAttribute("aria-checked")).toBe("true");
+    expect(first.getAttribute("tabindex")).toBe("0");
+    expect(screen.getByRole("radio", { name: "Đã gửi" }).getAttribute("tabindex")).toBe("-1");
+    first.focus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(onChange).toHaveBeenLastCalledWith("b");
+    await userEvent.keyboard("{End}");
+    expect(onChange).toHaveBeenLastCalledWith("c");
     await userEvent.click(screen.getByRole("radio", { name: "Đã gửi" }));
-    expect(onChange).toHaveBeenCalledWith("b");
+    expect(onChange).toHaveBeenLastCalledWith("b");
   });
 });
 

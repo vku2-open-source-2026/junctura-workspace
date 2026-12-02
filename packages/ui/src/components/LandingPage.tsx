@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { ArrowRight, ChevronDown, Sparkles } from "lucide-react";
 import type { ReactNode } from "react";
+import { cn } from "../lib/cn";
 import { Badge } from "./Badge";
 import { Button } from "./Button";
 import { PublicControls } from "./DisplayPrefs";
@@ -32,10 +33,10 @@ export interface LandingProps {
 
 const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
 
-function Heading({ title, lead }: { title: string; lead?: string }) {
+function Heading({ id, title, lead }: { id?: string; title: string; lead?: string }) {
   return (
     <>
-      <h2 className="max-w-2xl text-3xl font-bold tracking-tight sm:text-4xl">{title}</h2>
+      <h2 id={id} className="max-w-2xl text-3xl font-bold tracking-tight sm:text-4xl">{title}</h2>
       {lead && <p className="mt-3 max-w-2xl text-lg text-ink-2">{lead}</p>}
     </>
   );
@@ -45,7 +46,7 @@ function CardGrid({ items }: { items: LandingItem[] }) {
   return (
     <ul className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
       {items.map(item => (
-        <li key={item.title} className="rounded-lg border border-line bg-surface p-5 shadow-card">
+        <li key={item.title} className="rounded-xl border border-line bg-surface p-5 shadow-card">
           {item.icon && <span aria-hidden className="grid size-10 place-items-center rounded-md bg-brand-soft text-brand">{item.icon}</span>}
           <h3 className="mt-4 text-base font-semibold">{item.title}</h3>
           <p className="mt-1.5 text-sm text-ink-2">{item.text}</p>
@@ -71,15 +72,15 @@ export function LandingPage({ product, badge, headline, lead, note, signInLabel 
   return (
     <div className="min-h-dvh bg-app text-ink">
       <header className="sticky top-0 z-30 border-b border-line bg-surface/90 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center gap-4 px-5 py-3">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
           <JuncturaMark product={product} size={30} />
           {nav.length > 0 && (
             <nav aria-label="Các phần của trang" className="ml-2 hidden items-center gap-1 md:flex">
-              {nav.map(item => <button key={item.id} type="button" onClick={() => scrollTo(item.id)} className="rounded-md px-3 py-2 text-sm font-medium text-ink-2 hover:bg-surface-2 hover:text-ink">{item.label}</button>)}
+              {nav.map(item => <button key={item.id} type="button" onClick={() => scrollTo(item.id)} className="cursor-pointer rounded-md px-3 py-2 text-sm font-medium text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink">{item.label}</button>)}
             </nav>
           )}
           <div className="ml-auto flex items-center gap-2">
-            <div className="hidden sm:block"><PublicControls /></div>
+            <PublicControls />
             <Button onClick={onSignIn}>{signInLabel}</Button>
           </div>
         </div>
@@ -101,19 +102,19 @@ export function LandingPage({ product, badge, headline, lead, note, signInLabel 
         </section>
 
         {benefits && (
-          <section id="landing-benefits" aria-labelledby="landing-benefits-h" className="border-t border-line">
+          <section id="landing-benefits" aria-labelledby="landing-benefits-h" className="scroll-mt-20 border-t border-line">
             <div className="mx-auto max-w-6xl px-5 py-16">
-              <div id="landing-benefits-h"><Heading title={benefits.title} lead={benefits.lead} /></div>
+              <Heading id="landing-benefits-h" title={benefits.title} lead={benefits.lead} />
               <CardGrid items={benefits.items} />
             </div>
           </section>
         )}
 
         {steps && (
-          <section id="landing-how" className="border-t border-line bg-surface/60">
+          <section id="landing-how" className="scroll-mt-20 border-t border-line bg-surface/60">
             <div className="mx-auto max-w-6xl px-5 py-16">
               <Heading title={steps.title} lead={steps.lead} />
-              <ol className="mt-10 grid gap-8 sm:grid-cols-3">
+              <ol className={cn("mt-10 grid gap-8", steps.items.length === 4 ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3")}>
                 {steps.items.map((step, index) => (
                   <li key={step.title}>
                     <span aria-hidden className="text-4xl font-bold leading-none tracking-tight text-brand">{String(index + 1).padStart(2, "0")}</span>
@@ -127,7 +128,7 @@ export function LandingPage({ product, badge, headline, lead, note, signInLabel 
         )}
 
         {audiences && (
-          <section id="landing-audiences" className="border-t border-line">
+          <section id="landing-audiences" className="scroll-mt-20 border-t border-line">
             <div className="mx-auto max-w-6xl px-5 py-16">
               <Heading title={audiences.title} lead={audiences.lead} />
               <CardGrid items={audiences.items} />
@@ -136,7 +137,7 @@ export function LandingPage({ product, badge, headline, lead, note, signInLabel 
         )}
 
         {trust && (
-          <section id="landing-trust" className="border-t border-line bg-surface/60">
+          <section id="landing-trust" className="scroll-mt-20 border-t border-line bg-surface/60">
             <div className="mx-auto max-w-6xl px-5 py-16">
               <Heading title={trust.title} lead={trust.lead} />
               <CardGrid items={trust.items} />
@@ -145,13 +146,13 @@ export function LandingPage({ product, badge, headline, lead, note, signInLabel 
         )}
 
         {faq && (
-          <section id="landing-faq" className="border-t border-line">
+          <section id="landing-faq" className="scroll-mt-20 border-t border-line">
             <div className="mx-auto max-w-3xl px-5 py-16">
               <Heading title={faq.title} lead={faq.lead} />
-              <div className="mt-8 divide-y divide-line rounded-lg border border-line bg-surface">
+              <div className="mt-8 divide-y divide-line rounded-xl border border-line bg-surface">
                 {faq.items.map(item => (
                   <details key={item.q} className="group px-5 py-4">
-                    <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-semibold">
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-semibold [&::-webkit-details-marker]:hidden">
                       {item.q}
                       <ChevronDown aria-hidden className="size-4 shrink-0 text-muted transition-transform group-open:rotate-180" />
                     </summary>
@@ -170,7 +171,7 @@ export function LandingPage({ product, badge, headline, lead, note, signInLabel 
                 <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">{cta.title}</h2>
                 {cta.lead && <p className="mt-2 max-w-xl text-slate-300 dark:text-ink-2">{cta.lead}</p>}
               </div>
-              <Button size="lg" onClick={onSignIn}>{signInLabel}</Button>
+              <Button size="lg" className="bg-white text-[#172F3D] hover:bg-slate-100 dark:bg-brand dark:text-on-brand dark:hover:bg-brand-hover" onClick={onSignIn}>{signInLabel}</Button>
             </div>
           </section>
         )}

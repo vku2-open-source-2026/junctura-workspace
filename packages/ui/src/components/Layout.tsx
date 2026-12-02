@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Junctura Contributors
 // SPDX-License-Identifier: Apache-2.0
-import type { ReactNode } from "react";
+import { useRef, type KeyboardEvent, type ReactNode } from "react";
 import { cn } from "../lib/cn";
 
 /** Page title with optional status badges, description, meta line and actions. One per screen (the h1). */
@@ -64,7 +64,7 @@ export function StatStrip({ items }: { items: { label: string; value: ReactNode;
   return (
     <dl className="grid grid-cols-2 gap-3 xl:grid-cols-4">
       {items.map(item => (
-        <div key={item.label} className="rounded-lg border border-line bg-surface p-4 shadow-card">
+        <div key={item.label} className="rounded-xl border border-line bg-surface p-4 shadow-card">
           <div className="flex items-start justify-between gap-2">
             <dt className="text-sm text-muted">{item.label}</dt>
             {item.icon && <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-md bg-surface-2 text-ink-2">{item.icon}</span>}
@@ -79,13 +79,25 @@ export function StatStrip({ items }: { items: { label: string; value: ReactNode;
 
 /** Radio-style filter: exactly one option is selected. */
 export function SegmentedControl<T extends string>({ label, value, onChange, options }: { label: string; value: T; onChange: (value: T) => void; options: { value: T; label: string; count?: number }[] }) {
+  const refs = useRef<(HTMLButtonElement | null)[]>([]);
+  const move = (event: KeyboardEvent, index: number) => {
+    const last = options.length - 1;
+    const next = event.key === "ArrowRight" || event.key === "ArrowDown" ? (index + 1) % options.length
+      : event.key === "ArrowLeft" || event.key === "ArrowUp" ? (index - 1 + options.length) % options.length
+      : event.key === "Home" ? 0 : event.key === "End" ? last : -1;
+    if (next < 0) return;
+    event.preventDefault();
+    refs.current[next]?.focus();
+    onChange(options[next].value);
+  };
   return (
     <div role="radiogroup" aria-label={label} className="inline-flex flex-wrap gap-1 rounded-lg bg-surface-2 p-1">
-      {options.map(option => {
+      {options.map((option, index) => {
         const selected = option.value === value;
         return (
-          <button key={option.value} type="button" role="radio" aria-checked={selected} onClick={() => onChange(option.value)}
-            className={cn("min-h-8 rounded-md px-3 text-sm font-medium", selected ? "bg-surface text-ink shadow-card" : "text-muted hover:text-ink")}>
+          <button key={option.value} ref={node => { refs.current[index] = node; }} type="button" role="radio" aria-checked={selected}
+            tabIndex={selected ? 0 : -1} onClick={() => onChange(option.value)} onKeyDown={event => move(event, index)}
+            className={cn("min-h-8 cursor-pointer rounded-md px-3 text-sm font-medium transition-colors", selected ? "bg-surface text-ink shadow-card" : "text-muted hover:text-ink")}>
             {option.label}{option.count !== undefined && <span className="ml-1.5 text-muted">{option.count}</span>}
           </button>
         );

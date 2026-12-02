@@ -2,10 +2,21 @@
 // SPDX-License-Identifier: Apache-2.0
 const DATE = /^(\d{4})-(\d{2})-(\d{2})/;
 
-/** "2026-10-28" or an ISO timestamp -> "28/10/2026"; anything else -> "Chưa rõ". */
-export function formatDate(value: string | null | undefined): string {
-  const match = DATE.exec(value ?? "");
+function formatIsoDatePart(iso: string): string {
+  const match = DATE.exec(iso);
   return match ? `${match[3]}/${match[2]}/${match[1]}` : "Chưa rõ";
+}
+
+/** "2026-10-28" or an ISO timestamp -> "28/10/2026" (timestamps shifted to UTC+7); anything else -> "Chưa rõ". */
+export function formatDate(value: string | null | undefined): string {
+  const raw = value ?? "";
+  if (raw.includes("T")) {
+    const time = Date.parse(raw);
+    if (!Number.isNaN(time)) {
+      return formatIsoDatePart(new Date(time + 7 * 3_600_000).toISOString());
+    }
+  }
+  return formatIsoDatePart(raw);
 }
 
 /** ISO timestamp -> "28/10/2026 09:15" in Vietnam time (UTC+7), 24-hour clock. */
@@ -13,7 +24,7 @@ export function formatDateTime(value: string | null | undefined): string {
   const time = Date.parse(value ?? "");
   if (Number.isNaN(time)) return "Chưa rõ";
   const shifted = new Date(time + 7 * 3_600_000).toISOString();
-  return `${formatDate(shifted)} ${shifted.slice(11, 16)}`;
+  return `${formatIsoDatePart(shifted)} ${shifted.slice(11, 16)}`;
 }
 
 export const formatNumber = (value: number): string => new Intl.NumberFormat("vi-VN").format(value);
