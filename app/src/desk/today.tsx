@@ -68,6 +68,7 @@ function TodayTasks() {
   const [error, setError] = useState<unknown>(null);
   const [claiming, setClaiming] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [view, setView] = useState<"list" | "board">("list");
   const [now, setNow] = useState(Date.now);
   const pending = useRef<Promise<void> | null>(null);
   const needsRefresh = useRef(false);
@@ -189,40 +190,73 @@ function TodayTasks() {
   const isMine = (task: Task) => hasClaim(task, now) && task.claimedBy === staff.displayName;
   const mine = tasks.filter(isMine);
   const group = tasks.filter(task => !isMine(task));
+  const waiting = group.filter(task => !isDue(task, now));
+  const mineActive = mine.filter(task => !isDue(task, now));
+  const overdue = tasks.filter(task => isDue(task, now));
+
+  const column = (tasks: readonly Task[], empty: string, title: string) => (
+    <Card title={`${title} (${tasks.length})`}>
+      {tasks.length === 0 ? (
+        <p className="mt-3 text-sm text-ink-2">{empty}</p>
+      ) : (
+        <ul className="mt-2 divide-y divide-line">
+          {tasks.map(task => (
+            <TaskItem key={task.taskId} task={task} label={label} mine={isMine(task)}
+              now={now} claiming={claiming !== null} onClaim={() => void claim(task)} onCompleted={completed} onRefresh={load} />
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
 
   return (
     <>
       {message && <p role="status" className="mt-2 text-sm text-ink-2">{message}</p>}
 
-      <div className="mt-6 grid gap-4 lg:grid-cols-2">
-        <Card title={s.today.mineTitle}>
-          <p className="text-xs text-muted">{s.today.mineLead}</p>
-          {mine.length === 0 ? (
-            <p className="mt-3 text-sm text-ink-2">{s.today.mineEmpty}</p>
-          ) : (
-            <ul className="mt-2 divide-y divide-line">
-              {mine.map(task => (
-                <TaskItem key={task.taskId} task={task} label={label} mine
-                  now={now} claiming={claiming !== null} onClaim={() => void claim(task)} onCompleted={completed} onRefresh={load} />
-              ))}
-            </ul>
-          )}
-        </Card>
-
-        <Card title={s.today.groupTitle}>
-          <p className="text-xs text-muted">{s.today.groupLead}</p>
-          {group.length === 0 ? (
-            <p className="mt-3 text-sm text-ink-2">{s.today.groupEmpty}</p>
-          ) : (
-            <ul className="mt-2 divide-y divide-line">
-              {group.map(task => (
-                <TaskItem key={task.taskId} task={task} label={label} mine={false}
-                  now={now} claiming={claiming !== null} onClaim={() => void claim(task)} onCompleted={completed} onRefresh={load} />
-              ))}
-            </ul>
-          )}
-        </Card>
+      <div role="group" aria-label={s.today.viewLabel} className="mt-6 flex gap-2">
+        <Button variant={view === "list" ? "primary" : "secondary"} aria-pressed={view === "list"}
+          onClick={() => setView("list")}>{s.today.viewList}</Button>
+        <Button variant={view === "board" ? "primary" : "secondary"} aria-pressed={view === "board"}
+          onClick={() => setView("board")}>{s.today.viewBoard}</Button>
       </div>
+
+      {view === "list" ? (
+        <div className="mt-4 grid gap-4 lg:grid-cols-2">
+          <Card title={s.today.mineTitle}>
+            <p className="text-xs text-muted">{s.today.mineLead}</p>
+            {mine.length === 0 ? (
+              <p className="mt-3 text-sm text-ink-2">{s.today.mineEmpty}</p>
+            ) : (
+              <ul className="mt-2 divide-y divide-line">
+                {mine.map(task => (
+                  <TaskItem key={task.taskId} task={task} label={label} mine
+                    now={now} claiming={claiming !== null} onClaim={() => void claim(task)} onCompleted={completed} onRefresh={load} />
+                ))}
+              </ul>
+            )}
+          </Card>
+
+          <Card title={s.today.groupTitle}>
+            <p className="text-xs text-muted">{s.today.groupLead}</p>
+            {group.length === 0 ? (
+              <p className="mt-3 text-sm text-ink-2">{s.today.groupEmpty}</p>
+            ) : (
+              <ul className="mt-2 divide-y divide-line">
+                {group.map(task => (
+                  <TaskItem key={task.taskId} task={task} label={label} mine={false}
+                    now={now} claiming={claiming !== null} onClaim={() => void claim(task)} onCompleted={completed} onRefresh={load} />
+                ))}
+              </ul>
+            )}
+          </Card>
+        </div>
+      ) : (
+        <div className="mt-4 grid gap-4 lg:grid-cols-3">
+          {column(waiting, s.today.boardEmpty, s.today.boardWaiting)}
+          {column(mineActive, s.today.boardEmpty, s.today.boardMine)}
+          {column(overdue, s.today.boardEmpty, s.today.boardOverdue)}
+        </div>
+      )}
     </>
   );
 }

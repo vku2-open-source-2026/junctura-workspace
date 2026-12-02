@@ -12,7 +12,6 @@ import { DirectoryPage } from "./directory";
 import { DocumentsPage } from "./documents";
 import { SearchPage } from "./search";
 import { AssistantPage } from "./assistant";
-import { PersonalPage } from "./personal";
 import { DeskPage } from "./layout";
 import { deskStrings as s } from "./strings";
 
@@ -62,7 +61,6 @@ export function deskPageFor(route: string): ReactNode | null {
   if (route === "/lam-viec/tai-lieu") return <DocumentsPage />;
   if (route === "/lam-viec/tim-kiem") return <SearchPage />;
   if (route === "/lam-viec/tro-ly") return <AssistantPage />;
-  if (route === "/lam-viec/ca-nhan") return <PersonalPage />;
   if (route === "/ho-so") return <ExecutionsPage />;
   if (route === "/ho-so/mo") return <OpenCasePage />;
   const detail = CASE_DETAIL.exec(route);
