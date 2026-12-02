@@ -76,6 +76,7 @@ export const deskStrings = {
     boardEmpty: "Không có việc nào.",
     startTitle: "Bắt đầu từ đây",
     startLead: "Bốn việc để làm quen với không gian làm việc.",
+    startLeadFiltered: "Các việc chính để làm quen với không gian làm việc.",
     startHide: "Ẩn hướng dẫn",
     startSteps: [
       { title: "Xem việc đang chờ", text: "Danh sách bên dưới là việc của bạn và nhóm. Bấm Nhận việc để giữ việc." },

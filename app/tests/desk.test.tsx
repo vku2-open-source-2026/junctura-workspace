@@ -12,6 +12,7 @@ import {
   isDeskRoute,
   type DeskApi,
 } from "../src/desk";
+import { navFor } from "../src/desk/layout";
 import { deskStrings as s } from "../src/desk/strings";
 import { REFERENCE_PATTERN, generateReference } from "../src/pack/data";
 import { EDUCATION_PACK, HEALTH_PACK, EDUCATION_OFFICER, HEALTH_NURSE, fieldLabel, renderDeskPack, staffOf } from "./helpers";
@@ -149,6 +150,43 @@ describe("space navigation", () => {
     for (const space of DESK_ROUTES) expect(space.label).not.toMatch(/^[HPD] ·/);
     expect(DESK_ROUTES[0].children.map(child => child.label)).toEqual([s.nav.today, s.nav.notices, s.nav.directory, s.nav.documents, s.nav.search]);
     expect(DESK_ROUTES[1].children.map(child => child.label)).toEqual([s.nav.caseList, s.nav.openCase]);
+  });
+
+  it("hides operations and unreachable open-case items from unit staff, while showing specialists only authorized operations", () => {
+    const unitViewer = staffOf("truong", []);
+    const viewerNav = navFor(unitViewer, EDUCATION_PACK);
+    expect(viewerNav.map(group => group.label)).toEqual([s.nav.work, s.nav.profile]);
+    expect(viewerNav[1].items.map(item => item.id)).toEqual(["/ho-so"]);
+
+    const openerNav = navFor(EDUCATION_OFFICER, EDUCATION_PACK);
+    expect(openerNav.map(group => group.label)).toEqual([s.nav.work, s.nav.profile]);
+    expect(openerNav[1].items.map(item => item.id)).toEqual(["/ho-so", "/ho-so/mo"]);
+
+    const auditor = {
+      ...staffOf("phong-giao-duc", ["/phong-giao-duc/lanh-dao"]),
+      capabilities: { operations: false, audit: true, accessReview: false, dataMap: false },
+    };
+    const auditorNav = navFor(auditor, EDUCATION_PACK);
+    expect(auditorNav.map(group => group.label)).toEqual([s.nav.work, s.nav.profile, s.nav.operate]);
+    expect(auditorNav[2].items.map(item => item.id)).toEqual([
+      "/dieu-hanh/doi-soat",
+      "/dieu-hanh/trao-doi",
+      "/dieu-hanh/chia-se",
+    ]);
+
+    const specialist = {
+      ...staffOf("phong-giao-duc", ["/phong-giao-duc/lanh-dao"]),
+      capabilities: { operations: true, audit: true, accessReview: true, dataMap: true },
+    };
+    const specialistNav = navFor(specialist, EDUCATION_PACK);
+    expect(specialistNav[2].items.map(item => item.id)).toEqual([
+      "/dieu-hanh",
+      "/dieu-hanh/doi-soat",
+      "/dieu-hanh/hau-kiem",
+      "/dieu-hanh/trao-doi",
+      "/dieu-hanh/du-lieu",
+      "/dieu-hanh/chia-se",
+    ]);
   });
 
   it("tells desk routes apart from public routes", () => {

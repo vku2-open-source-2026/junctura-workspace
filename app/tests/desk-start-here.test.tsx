@@ -20,4 +20,12 @@ describe("start-here card", () => {
     fireEvent.click(screen.getByRole("button", { name: s.today.startHide }));
     expect(screen.queryByText(s.today.startTitle)).toBeNull();
   });
+
+  it("omits open-case and operations pointers when the account lacks those capabilities", () => {
+    render(<StartHere canOpen={false} canOperate={false} />);
+    const links = screen.getAllByRole("link");
+    expect(links.map(link => link.getAttribute("href"))).toEqual(["#/lam-viec", "#/lam-viec/bang-tin"]);
+    expect(links[0].textContent).toContain(`1. ${s.today.startSteps[0].title}`);
+    expect(links[1].textContent).toContain(`2. ${s.today.startSteps[2].title}`);
+  });
 });

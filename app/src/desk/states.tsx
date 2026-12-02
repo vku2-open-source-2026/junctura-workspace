@@ -28,6 +28,6 @@ export function DeskLoading({ lines = 4 }: { lines?: number }) {
 }
 
 /** Full-page empty placeholder with an optional action button. */
-export function DeskEmpty({ title, action }: { title: string; action?: React.ReactNode }) {
-  return <EmptyState title={title} action={action} />;
+export function DeskEmpty({ title, action, className }: { title: string; action?: React.ReactNode; className?: string }) {
+  return <EmptyState title={title} action={action} className={className} />;
 }

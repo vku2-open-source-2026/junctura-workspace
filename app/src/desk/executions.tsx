@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Badge, Button, formatDateTime, type Tone } from "@junctura/ui";
-import { labelOf, recordTypeOf, usePack } from "../pack/data";
+import { labelOf, openableWorkflows, recordTypeOf, usePack } from "../pack/data";
 import { useDesk } from "./context";
 import { isPackKey, waitsForStaff, type CaseListPage, type CaseSummary, type ExecutionItem, type ExecutionList } from "./data";
 import { DeskPage } from "./layout";
@@ -70,21 +70,24 @@ function GatewayCasesPage() {
 
   const label = labelOf(pack);
   const shown = (items ?? []).filter(item => !mineOnly || waitsForStaff(item, staff));
+  const canOpen = openableWorkflows(pack, staff).length > 0;
 
   return (
     <DeskPage title={s.cases.title} lead={s.cases.lead} current="/ho-so">
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3 shadow-card">
         <StatusFilters status={status} onStatus={setStatus} />
-        <label className="ml-auto flex items-center gap-2 text-sm font-medium">
+        <label className="ml-auto flex cursor-pointer items-center gap-2 text-sm font-medium text-ink-2">
           <input type="checkbox" checked={mineOnly} onChange={event => setMineOnly(event.target.checked)} className="size-4 accent-[var(--color-brand)]" />
           {s.cases.mineOnly}
         </label>
-        <a
-          href="#/ho-so/mo"
-          className="inline-flex items-center rounded-lg border border-control bg-surface px-3.5 py-2 text-sm font-medium text-ink transition-colors hover:bg-surface-2"
-        >
-          {s.cases.openCase}
-        </a>
+        {canOpen && (
+          <a
+            href="#/ho-so/mo"
+            className="inline-flex min-h-9 items-center rounded-lg bg-brand px-3.5 py-2 text-sm font-medium text-on-brand transition-colors hover:bg-brand-hover"
+          >
+            {s.cases.openCase}
+          </a>
+        )}
       </div>
 
       {error ? (
@@ -92,9 +95,9 @@ function GatewayCasesPage() {
       ) : items === null ? (
         <div className="mt-8"><DeskLoading lines={6} /></div>
       ) : shown.length === 0 ? (
-        <div className="mt-8"><DeskEmpty title={s.cases.none} /></div>
+        <div className="mt-6"><DeskEmpty title={s.cases.none} className="max-w-none" /></div>
       ) : (
-        <div className="mt-6 overflow-x-auto rounded-lg border border-line bg-surface shadow-card">
+        <div className="mt-6 overflow-x-auto rounded-xl border border-line bg-surface shadow-card">
           <table className="w-full min-w-[48rem] text-left text-sm">
             <thead className="border-b border-line bg-surface-2 text-xs uppercase tracking-wide text-muted">
               <tr>
@@ -209,21 +212,24 @@ function SameClientCasesPage() {
 
   const shown = (items ?? []).filter(item => !mineOnly || item.senderUnit === staff.facility);
   const label = labelOf(pack);
+  const canOpen = openableWorkflows(pack, staff).length > 0;
 
   return (
     <DeskPage title={s.cases.title} lead={s.cases.sameClientLead} current="/ho-so">
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3 shadow-card">
         <StatusFilters status={status} onStatus={changeStatus} />
-        <label className="ml-auto flex items-center gap-2 text-sm font-medium">
+        <label className="ml-auto flex cursor-pointer items-center gap-2 text-sm font-medium text-ink-2">
           <input type="checkbox" checked={mineOnly} onChange={event => setMineOnly(event.target.checked)} className="size-4 accent-[var(--color-brand)]" />
           {s.cases.sentByMyUnit}
         </label>
-        <a
-          href="#/ho-so/mo"
-          className="inline-flex items-center rounded-lg border border-control bg-surface px-3.5 py-2 text-sm font-medium text-ink transition-colors hover:bg-surface-2"
-        >
-          {s.cases.openCase}
-        </a>
+        {canOpen && (
+          <a
+            href="#/ho-so/mo"
+            className="inline-flex min-h-9 items-center rounded-lg bg-brand px-3.5 py-2 text-sm font-medium text-on-brand transition-colors hover:bg-brand-hover"
+          >
+            {s.cases.openCase}
+          </a>
+        )}
       </div>
 
       {error ? (
@@ -231,10 +237,10 @@ function SameClientCasesPage() {
       ) : items === null ? (
         <div className="mt-8"><DeskLoading lines={6} /></div>
       ) : shown.length === 0 && nextCursor === null ? (
-        <div className="mt-8"><DeskEmpty title={s.cases.none} /></div>
+        <div className="mt-6"><DeskEmpty title={s.cases.none} className="max-w-none" /></div>
       ) : (
         <>
-          <div className="mt-6 overflow-x-auto rounded-lg border border-line bg-surface shadow-card">
+          <div className="mt-6 overflow-x-auto rounded-xl border border-line bg-surface shadow-card">
             <table className="w-full min-w-[48rem] text-left text-sm">
               <thead className="border-b border-line bg-surface-2 text-xs uppercase tracking-wide text-muted">
                 <tr>

@@ -335,6 +335,42 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
     return response;
   }
 
+  /**
+   * Read-only authority probe against DX-OS using the caller's own bearer.
+   * Never grants access on its own — DX-OS remains the sole authority — and
+   * fails closed (`false`) on refusal or upstream error so `/api/me` never
+   * breaks and never advertises unreachable operations pages.
+   */
+  async function probeCore(token, path) {
+    if (typeof core !== "function") return false;
+    try {
+      const response = await core(token, path);
+      const ok = Boolean(response && response.ok);
+      try { await response?.body?.cancel(); } catch { /* ignore body cancel errors */ }
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Resolves which operations surfaces DX-OS authorizes for this caller's bearer. */
+  async function resolveCapabilities({ token, staff }) {
+    const hasUnitGroup = staff.groups.some(group => group.startsWith(`/${staff.facility}/`));
+    const [workflowsSummary, appStats, audit, accessReviewOk, dataMap] = await Promise.all([
+      probeCore(token, "/v1/workflows/summary"),
+      probeCore(token, "/v1/applications/stats"),
+      probeCore(token, "/v1/audit-events?limit=1"),
+      accessReview && hasUnitGroup ? probeCore(token, "/v1/exceptional-accesses") : Promise.resolve(false),
+      probeCore(token, "/v1/storage/summary"),
+    ]);
+    return {
+      operations: workflowsSummary && appStats,
+      audit,
+      accessReview: accessReviewOk,
+      dataMap,
+    };
+  }
+
   /** A JSON DX-OS answer with the caller's authority; authorization and input errors pass through. */
   async function readCoreJson(token, path, init) {
     const response = await coreResponse(token, path, init);
@@ -831,6 +867,7 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
         groups: staff.groups,
         canPublish: staff.canPublish,
         features: { assistant: assistant !== null },
+        capabilities: await resolveCapabilities(caller),
       }];
     }
 

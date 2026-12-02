@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Button, ErrorState, SelectField, TextAreaField, TextField } from "@junctura/ui";
-import { generateReference, referencePrefix, unitGroupIds, usePackState, type PackWorkflow } from "../pack/data";
+import { ShieldAlert } from "lucide-react";
+import { Button, Card, ErrorState, SelectField, TextAreaField, TextField } from "@junctura/ui";
+import { generateReference, labelOf, referencePrefix, unitGroupIds, usePack, usePackState, type PackWorkflow } from "../pack/data";
 import type { PackFormField } from "../pack/types";
 import { isDeskApiError, useDesk } from "./context";
 import { latestDefinitionBy, type CaseDetail, type CaseOptions, type DefinitionItem } from "./data";
@@ -60,6 +61,40 @@ function PackOpenFields({ fields, values, onChange }: {
         </p>
       )}
     </>
+  );
+}
+
+/** Contextual side panel for opening a case: workflow steps preview and privacy notice. */
+function OpenCaseAside({ workflow }: { workflow?: PackWorkflow }) {
+  const pack = usePack();
+  const label = labelOf(pack);
+  return (
+    <aside className="space-y-4">
+      <div className="flex items-start gap-3 rounded-xl border border-warn-line bg-warn-soft p-4 text-sm text-ink">
+        <ShieldAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-warn" />
+        <p className="leading-relaxed text-ink-2">{s.openCase.noSensitiveNote}</p>
+      </div>
+      {workflow && (
+        <Card title={workflow.name}>
+          {workflow.description && <p className="text-sm leading-relaxed text-ink-2">{workflow.description}</p>}
+          {workflow.steps.length > 0 && (
+            <ol className="mt-4 space-y-2.5 border-t border-line pt-4">
+              {workflow.steps.map((step, index) => (
+                <li key={step.id} className="flex items-start gap-2.5 text-sm">
+                  <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full bg-brand-soft text-xs font-semibold text-brand tabular-nums">
+                    {index + 1}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="font-medium text-ink">{step.name}</p>
+                    <p className="text-xs text-muted">{label(step.role)}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          )}
+        </Card>
+      )}
+    </aside>
   );
 }
 
@@ -182,37 +217,43 @@ function LegacyOpenForm({ definitions, openable }: {
 
   return (
     <DeskPage title={s.openCase.title} lead={s.openCase.lead} current="/ho-so/mo">
-      <form
-        noValidate
-        className="max-w-xl space-y-5 rounded-lg border border-line bg-surface p-5 shadow-card"
-        onSubmit={event => { event.preventDefault(); void submit(); }}
-      >
-        <SelectField
-          label={s.openCase.workflow}
-          value={workflow.id}
-          onChange={event => changeWorkflow(event.target.value)}
-          options={openable.map(option => ({ value: option.id, label: option.name }))}
-        />
-        <TextField
-          label={s.openCase.reference}
-          hint={s.openCase.referenceHint}
-          error={formError === s.openCase.referenceInvalid ? formError : undefined}
-          value={reference}
-          onChange={event => { setReference(event.target.value); setFormError(null); }}
-          className="font-mono uppercase"
-        />
-        <PackOpenFields
-          fields={workflow.open.form.fields}
-          values={values}
-          onChange={(id, value) => { setValues(current => ({ ...current, [id]: value })); setFormError(null); }}
-        />
-        {formError && formError !== s.openCase.referenceInvalid && (
-          <p role="alert" className="text-sm font-medium text-danger">{formError}</p>
-        )}
-        {apiError ? <DeskError error={apiError} onRetry={() => void submit()} /> : null}
-        <Button type="submit" size="lg" loading={submitting}>{submitting ? s.openCase.submitting : s.openCase.submit}</Button>
-        <p className="rounded-lg border border-dashed border-line bg-surface-2 px-4 py-3 text-sm text-ink-2">{s.openCase.noSensitiveNote}</p>
-      </form>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+        <Card>
+          <form
+            noValidate
+            className="space-y-5"
+            onSubmit={event => { event.preventDefault(); void submit(); }}
+          >
+            <SelectField
+              label={s.openCase.workflow}
+              value={workflow.id}
+              onChange={event => changeWorkflow(event.target.value)}
+              options={openable.map(option => ({ value: option.id, label: option.name }))}
+            />
+            <TextField
+              label={s.openCase.reference}
+              hint={s.openCase.referenceHint}
+              error={formError === s.openCase.referenceInvalid ? formError : undefined}
+              value={reference}
+              onChange={event => { setReference(event.target.value); setFormError(null); }}
+              className="font-mono uppercase"
+            />
+            <PackOpenFields
+              fields={workflow.open.form.fields}
+              values={values}
+              onChange={(id, value) => { setValues(current => ({ ...current, [id]: value })); setFormError(null); }}
+            />
+            {formError && formError !== s.openCase.referenceInvalid && (
+              <p role="alert" className="text-sm font-medium text-danger">{formError}</p>
+            )}
+            {apiError ? <DeskError error={apiError} onRetry={() => void submit()} /> : null}
+            <div className="border-t border-line pt-4">
+              <Button type="submit" size="lg" loading={submitting}>{submitting ? s.openCase.submitting : s.openCase.submit}</Button>
+            </div>
+          </form>
+        </Card>
+        <OpenCaseAside workflow={workflow} />
+      </div>
     </DeskPage>
   );
 }
@@ -259,6 +300,7 @@ function SameClientOpenPage() {
 
 function SameClientOpenForm({ options }: { options: CaseOptions }) {
   const { api } = useDesk();
+  const pack = usePack();
   const [workflow, setWorkflow] = useState(options.workflows[0]);
   const [subject, setSubject] = useState("");
   const [receiver, setReceiver] = useState<string | null>(options.workflows[0].receiverUnits[0]?.id ?? null);
@@ -333,51 +375,63 @@ function SameClientOpenForm({ options }: { options: CaseOptions }) {
     }
   };
 
+  const packWorkflow = pack?.workflows.find(candidate => candidate.id === workflow.id);
+
   return (
     <DeskPage title={s.openCase.title} lead={s.openCase.lead} current="/ho-so/mo">
-      <form
-        noValidate
-        className="max-w-xl space-y-5 rounded-lg border border-line bg-surface p-5 shadow-card"
-        onSubmit={event => { event.preventDefault(); void submit(); }}
-      >
-        <SelectField
-          label={s.openCase.workflow}
-          value={workflow.id}
-          onChange={event => changeWorkflow(event.target.value)}
-          options={options.workflows.map(option => ({ value: option.id, label: option.name }))}
-        />
-        <TextField
-          label={s.openCase.subject}
-          hint={s.openCase.subjectHint}
-          required
-          value={subject}
-          onChange={event => { setSubject(event.target.value); setFormError(null); }}
-        />
-        {workflow.receiverUnits.length === 0 ? (
-          <p className="text-sm text-danger">{s.openCase.noReceiver}</p>
-        ) : (
-          <SelectField
-            label={s.openCase.receiver}
-            required
-            value={receiver ?? ""}
-            onChange={event => { setReceiver(event.target.value); setFormError(null); }}
-            options={workflow.receiverUnits.map(unit => ({ value: unit.id, label: unit.name }))}
-          />
-        )}
-        <PackOpenFields
-          fields={workflow.openForm.fields}
-          values={values}
-          onChange={(id, value) => { setValues(current => ({ ...current, [id]: value })); setFormError(null); }}
-        />
-        {formError && (
-          <p role="alert" className="text-sm font-medium text-danger">{formError}</p>
-        )}
-        {apiError ? <DeskError error={apiError} onRetry={() => void submit()} /> : null}
-        <Button type="submit" size="lg" loading={submitting} disabled={workflow.receiverUnits.length === 0}>
-          {submitting ? s.openCase.submitting : s.openCase.submit}
-        </Button>
-        <p className="rounded-lg border border-dashed border-line bg-surface-2 px-4 py-3 text-sm text-ink-2">{s.openCase.noSensitiveNote}</p>
-      </form>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+        <Card>
+          <form
+            noValidate
+            className="space-y-5"
+            onSubmit={event => { event.preventDefault(); void submit(); }}
+          >
+            <div className="grid gap-4 sm:grid-cols-2">
+              <SelectField
+                label={s.openCase.workflow}
+                value={workflow.id}
+                onChange={event => changeWorkflow(event.target.value)}
+                options={options.workflows.map(option => ({ value: option.id, label: option.name }))}
+              />
+              {workflow.receiverUnits.length === 0 ? (
+                <div className="flex items-end">
+                  <p className="text-sm text-danger">{s.openCase.noReceiver}</p>
+                </div>
+              ) : (
+                <SelectField
+                  label={s.openCase.receiver}
+                  required
+                  value={receiver ?? ""}
+                  onChange={event => { setReceiver(event.target.value); setFormError(null); }}
+                  options={workflow.receiverUnits.map(unit => ({ value: unit.id, label: unit.name }))}
+                />
+              )}
+            </div>
+            <TextField
+              label={s.openCase.subject}
+              hint={s.openCase.subjectHint}
+              required
+              value={subject}
+              onChange={event => { setSubject(event.target.value); setFormError(null); }}
+            />
+            <PackOpenFields
+              fields={workflow.openForm.fields}
+              values={values}
+              onChange={(id, value) => { setValues(current => ({ ...current, [id]: value })); setFormError(null); }}
+            />
+            {formError && (
+              <p role="alert" className="text-sm font-medium text-danger">{formError}</p>
+            )}
+            {apiError ? <DeskError error={apiError} onRetry={() => void submit()} /> : null}
+            <div className="border-t border-line pt-4">
+              <Button type="submit" size="lg" loading={submitting} disabled={workflow.receiverUnits.length === 0}>
+                {submitting ? s.openCase.submitting : s.openCase.submit}
+              </Button>
+            </div>
+          </form>
+        </Card>
+        <OpenCaseAside workflow={packWorkflow} />
+      </div>
     </DeskPage>
   );
 }
