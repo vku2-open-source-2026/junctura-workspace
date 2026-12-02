@@ -4,7 +4,7 @@
 import { useMemo, type ReactNode } from "react";
 import { AppShell, type NavGroup, type SearchResult } from "@junctura/ui";
 import {
-  ArrowLeftRight, BookUser, ClipboardList, Database, FilePlus2, FolderOpen, LayoutDashboard, Megaphone, MessageCircle, Network, Search, ShieldAlert, ShieldCheck, Sun, UserRound,
+  ArrowLeftRight, BookUser, ClipboardList, Database, FilePlus2, FolderOpen, LayoutDashboard, Megaphone, MessageCircle, Network, Search, ShieldAlert, ShieldCheck, Sun,
 } from "lucide-react";
 import type { SearchPage as SearchApiPage } from "./data";
 import { searchTargetPath } from "./data";
@@ -20,7 +20,6 @@ const ICONS: Record<string, ReactNode> = {
   "/lam-viec/tai-lieu": <FolderOpen className="size-4" />,
   "/lam-viec/tim-kiem": <Search className="size-4" />,
   [ASSISTANT_ROUTE]: <MessageCircle className="size-4" />,
-  "/lam-viec/ca-nhan": <UserRound className="size-4" />,
   "/ho-so": <ClipboardList className="size-4" />,
   "/ho-so/mo": <FilePlus2 className="size-4" />,
   "/dieu-hanh": <LayoutDashboard className="size-4" />,

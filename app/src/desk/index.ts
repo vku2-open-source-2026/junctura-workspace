@@ -18,7 +18,6 @@ export { DirectoryPage } from "./directory";
 export { DocumentsPage } from "./documents";
 export { SearchPage } from "./search";
 export { AssistantPage } from "./assistant";
-export { PersonalPage } from "./personal";
 export { ExecutionsPage } from "./executions";
 export { OpenCasePage } from "./open";
 export { CaseDetailPage } from "./detail";

@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+- Add a Kanban view to Today (waiting for the group, in progress by me, overdue) next to the list view.
+- Remove the personal data-rights page (`#/lam-viec/ca-nhan`, `/api/me/*` consent and access routes): the Workspace serves people inside the organisation, and data subjects manage consents in their own Tier 3 application.
 - Rewrite the public landing for staff and leaders (what they can do, where data is stored), move the three-layer explanation to an "About Junctura" section, and add a hideable "Start here" card with four steps on the Today page.
 - Add model-free assistant answers and DX-OS audit events for answered turns, with the Workspace registering the app-wide `assistant.asked` audit catalog desired-state before the first event.
 - Add `--sender-unit`, `--receiver-unit` and `--workflow-id` (and the `SENDER_UNIT`/`RECEIVER_UNIT`/`WORKFLOW_ID` plus per-pack `*_<PACK>` environment overrides in `scripts/acceptance.sh`) to the acceptance pack/bump modes, validated against the pack's `units.json` and workflow open/receive rules, so a real pack with different units can be accepted; the sample defaults are unchanged and the runner keeps using the recorded scenario.
