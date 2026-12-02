@@ -74,7 +74,6 @@ Báo cáo Điều hành đếm từ aggregate workflow execution (`GET /v1/workf
 | Đối soát audit | Tìm được lượt mở hồ sơ theo đơn vị, hành động và đối tượng. Xem kết quả xác minh và tải NDJSON kèm đầu chuỗi băm | Quyền đọc, xác minh và xuất audit |
 | API cho Tầng 3 | Test hợp đồng và tài liệu `docs/API.md` xanh | Hồ sơ liên đơn vị và hoàn tất bước kèm ghi bản ghi |
 | Tìm kiếm toàn văn | Tìm hồ sơ, bảng tin và tài liệu trong phạm vi quyền đọc | API tìm kiếm DX-OS |
-| Cổng cá nhân chủ dữ liệu | Quản lý đồng thuận, xem ai đã xem, phản hồi truy cập khẩn cấp và đánh dấu lượt lạ | API `/v1/me/*` |
 | Hậu kiểm truy cập khẩn cấp | Đơn vị quản lý xem và kết luận từng lần | API truy cập khẩn cấp và phản hồi |
 | Trợ lý hỏi đáp trên bảng tin và tài liệu | Tắt mặc định. Khi bật, câu trả lời luôn dẫn nguồn | Tìm kiếm theo quyền và endpoint mô hình cấu hình được |
 
