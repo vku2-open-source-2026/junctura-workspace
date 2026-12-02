@@ -48,10 +48,10 @@ const SIZES: { id: TextSize; label: string; aria: string; cls: string }[] = [
 export function TextSizeSelector() {
   const { textSize, setTextSize } = useDisplayPrefs();
   return (
-    <div role="group" aria-label="Cỡ chữ" className="inline-flex overflow-hidden rounded-lg border border-control">
+    <div role="group" aria-label="Cỡ chữ" className="inline-flex rounded-lg border border-control">
       {SIZES.map(size => (
         <button key={size.id} type="button" aria-label={size.aria} aria-pressed={textSize === size.id} onClick={() => setTextSize(size.id)}
-          className={cn("grid size-9 place-items-center font-semibold", size.cls, textSize === size.id ? "bg-brand text-on-brand" : "bg-surface text-ink hover:bg-surface-2")}>
+          className={cn("grid size-9 cursor-pointer place-items-center font-semibold transition-colors first:rounded-l-[7px] last:rounded-r-[7px] focus-visible:relative focus-visible:z-10", size.cls, textSize === size.id ? "bg-brand text-on-brand" : "bg-surface text-ink hover:bg-surface-2")}>
           {size.label}
         </button>
       ))}
@@ -64,7 +64,7 @@ export function ThemeToggle() {
   const dark = theme === "dark";
   return (
     <button type="button" aria-pressed={dark} aria-label="Giao diện tối" onClick={() => setTheme(dark ? "light" : "dark")}
-      className="grid size-9 place-items-center rounded-full border border-line bg-surface text-ink hover:border-brand">
+      className="grid size-9 cursor-pointer place-items-center rounded-full border border-line bg-surface text-ink transition-colors hover:border-brand">
       {dark ? <Moon aria-hidden className="size-4" /> : <Sun aria-hidden className="size-4" />}
     </button>
   );

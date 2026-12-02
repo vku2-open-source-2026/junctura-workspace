@@ -40,7 +40,7 @@ export function DataTable<Row>({ caption, columns, rows, rowKey, onRowClick, emp
   const toggle = (key: string) => setSort(current => (current?.key === key ? (current.dir === 1 ? { key, dir: -1 } : null) : { key, dir: 1 }));
 
   return (
-    <div className={cn("overflow-x-auto rounded-lg border border-line bg-surface shadow-card", className)}>
+    <div className={cn("overflow-x-auto rounded-xl border border-line bg-surface shadow-card", className)}>
       <table className="min-w-full text-left text-sm">
         <caption className="sr-only">{caption}</caption>
         <thead className="border-b border-line bg-surface-2 text-xs uppercase tracking-wide text-muted">
@@ -51,7 +51,7 @@ export function DataTable<Row>({ caption, columns, rows, rowKey, onRowClick, emp
                 <th key={column.key} scope="col" aria-sort={active ? (sort.dir === 1 ? "ascending" : "descending") : column.sortValue ? "none" : undefined}
                   className={cn("px-4 py-3 font-medium", column.align === "right" && "text-right")}>
                   {column.sortValue ? (
-                    <button type="button" onClick={() => toggle(column.key)} className="inline-flex items-center gap-1 uppercase tracking-wide hover:text-ink">
+                    <button type="button" onClick={() => toggle(column.key)} className="inline-flex cursor-pointer items-center gap-1 uppercase tracking-wide hover:text-ink">
                       {column.header}
                       {active && (sort.dir === 1 ? <ArrowUp aria-hidden className="size-3.5" /> : <ArrowDown aria-hidden className="size-3.5" />)}
                     </button>
@@ -63,13 +63,20 @@ export function DataTable<Row>({ caption, columns, rows, rowKey, onRowClick, emp
         </thead>
         <tbody className="divide-y divide-line">
           {sorted.map(row => (
-            <tr key={rowKey(row)} onClick={onRowClick && (() => onRowClick(row))} className={cn(onRowClick && "cursor-pointer", "hover:bg-brand-soft")}>
+            <tr key={rowKey(row)}
+              onClick={onRowClick ? event => {
+                const target = event.target as HTMLElement | null;
+                if (target?.closest("a,button,input,select,textarea,[role='button'],[role='link']")) return;
+                onRowClick(row);
+              } : undefined}
+              className={cn(onRowClick && "cursor-pointer hover:bg-brand-soft")}>
               {columns.map((column, index) => {
                 const content = column.render ? column.render(row) : String((row as Record<string, unknown>)[column.key] ?? "");
+                const wrapFirstCell = Boolean(onRowClick && index === 0 && (typeof content === "string" || typeof content === "number"));
                 return (
                   <td key={column.key} className={cn("px-4 py-3", column.align === "right" && "text-right", column.mono && "font-mono text-xs")}>
-                    {onRowClick && index === 0
-                      ? <button type="button" onClick={event => { event.stopPropagation(); onRowClick(row); }} className="text-left font-medium text-brand underline-offset-2 hover:underline">{content}</button>
+                    {wrapFirstCell
+                      ? <button type="button" onClick={event => { event.stopPropagation(); onRowClick?.(row); }} className="cursor-pointer text-left font-medium text-brand underline-offset-2 hover:underline">{content}</button>
                       : content}
                   </td>
                 );

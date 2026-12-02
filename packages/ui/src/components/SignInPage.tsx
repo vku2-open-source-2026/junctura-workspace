@@ -49,7 +49,7 @@ export function SignInPage({ product, title = "Đăng nhập", subtitle, signInL
         <div className="absolute -right-20 bottom-1/4 size-80 rounded-full bg-sand/10 blur-3xl" />
       </div>
       <main className="relative w-full max-w-md">
-        <div className="overflow-hidden rounded-lg border border-line bg-surface shadow-pop">
+        <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-pop">
           <div className="px-6 pb-6 pt-8 text-center sm:px-8">
             <div className="flex justify-center"><JuncturaMark product={product} size={40} /></div>
             <h1 className="mt-4 text-2xl font-bold tracking-tight">{title}</h1>
@@ -57,13 +57,13 @@ export function SignInPage({ product, title = "Đăng nhập", subtitle, signInL
             <div className="mt-6 space-y-4 text-left">
               {banner}
               <Button size="lg" className="w-full" onClick={onSignIn} icon={<ShieldCheck aria-hidden className="size-5" />}>{signInLabel}</Button>
-              {note && <p className="text-center text-sm text-muted">{note}</p>}
+              {note && <div className="text-center text-sm text-muted">{note}</div>}
             </div>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-surface-2/60 px-4 py-3">
             <PublicControls />
             {onBack && (
-              <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium text-muted hover:bg-surface hover:text-brand">
+              <button type="button" onClick={onBack} className="inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium text-muted transition-colors hover:bg-surface hover:text-brand">
                 <ArrowLeft aria-hidden className="size-3.5" />Về trang giới thiệu
               </button>
             )}

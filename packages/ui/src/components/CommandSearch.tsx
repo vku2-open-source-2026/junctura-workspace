@@ -27,10 +27,10 @@ export function CommandSearch({ open, onClose, onSearch, onSelect, placeholder =
   const ticket = useRef(0);
   const listId = useId();
 
-  useEffect(() => { if (!open) { setQuery(""); setResults([]); setActive(0); } }, [open]);
+  useEffect(() => { if (!open) { ticket.current++; setQuery(""); setResults([]); setActive(0); setLoading(false); } }, [open]);
   useEffect(() => {
     if (!open) return;
-    if (query.trim().length < 2) { setResults([]); setLoading(false); return; }
+    if (query.trim().length < 2) { ticket.current++; setResults([]); setLoading(false); return; }
     const mine = ++ticket.current;
     setLoading(true);
     Promise.resolve(onSearch(query.trim())).then(found => { if (mine === ticket.current) { setResults(found); setActive(0); setLoading(false); } },
@@ -39,7 +39,7 @@ export function CommandSearch({ open, onClose, onSearch, onSelect, placeholder =
 
   const choose = (result: SearchResult | undefined) => { if (result) { onSelect(result); onClose(); } };
   const onKeyDown = (event: React.KeyboardEvent) => {
-    if (event.key === "ArrowDown") { event.preventDefault(); setActive(index => Math.min(index + 1, results.length - 1)); }
+    if (event.key === "ArrowDown") { event.preventDefault(); setActive(index => Math.min(index + 1, Math.max(0, results.length - 1))); }
     else if (event.key === "ArrowUp") { event.preventDefault(); setActive(index => Math.max(index - 1, 0)); }
     else if (event.key === "Enter") { event.preventDefault(); choose(results[active]); }
   };

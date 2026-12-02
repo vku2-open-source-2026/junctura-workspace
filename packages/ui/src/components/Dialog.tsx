@@ -14,6 +14,8 @@ export interface DialogProps {
 /** Native <dialog>: focus trap, Esc and inert background come from the browser. */
 export function Dialog({ open, title, onClose, children, footer }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
+  const openRef = useRef(open);
+  openRef.current = open;
   const titleId = useId();
   useEffect(() => {
     const node = ref.current;
@@ -22,8 +24,10 @@ export function Dialog({ open, title, onClose, children, footer }: DialogProps) 
     if (!open && node.open) node.close();
   }, [open]);
   return (
-    <dialog ref={ref} aria-labelledby={titleId} onClose={onClose} onCancel={onClose}
-      className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-lg border border-line bg-surface p-0 text-ink shadow-pop backdrop:bg-ink/50">
+    <dialog ref={ref} aria-labelledby={titleId}
+      onClose={() => { if (openRef.current) onClose(); }}
+      onCancel={event => { event.preventDefault(); onClose(); }}
+      className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-xl border border-line bg-surface p-0 text-ink shadow-pop backdrop:bg-ink/50">
       <div className="space-y-3 p-5">
         <h2 id={titleId} className="text-lg font-semibold">{title}</h2>
         <div className="text-sm text-ink-2">{children}</div>
@@ -38,9 +42,9 @@ export function ConfirmDialog({ open, title, description, confirmLabel, cancelLa
   open: boolean; title: string; description: ReactNode; confirmLabel: string; cancelLabel?: string; danger?: boolean; loading?: boolean; onConfirm: () => void; onCancel: () => void;
 }) {
   return (
-    <Dialog open={open} title={title} onClose={onCancel}
+    <Dialog open={open} title={title} onClose={() => { if (!loading) onCancel(); }}
       footer={<>
-        <Button variant="secondary" onClick={onCancel} autoFocus>{cancelLabel}</Button>
+        <Button variant="secondary" disabled={loading} onClick={onCancel} autoFocus>{cancelLabel}</Button>
         <Button variant={danger ? "danger" : "primary"} loading={loading} onClick={onConfirm}>{confirmLabel}</Button>
       </>}>
       {description}
