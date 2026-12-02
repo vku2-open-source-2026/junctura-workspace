@@ -106,49 +106,60 @@ export function DataExchangePage() {
       <p className="text-xs text-muted">{d.exchange.sourceNote}</p>
 
       <fieldset className="mt-4 flex flex-wrap items-center gap-3">
-        <legend className="text-sm font-medium">{d.exchange.rangeLabel}</legend>
-        {EXCHANGE_RANGES.map(candidate => (
-          <label key={candidate} className="flex items-center gap-1 text-sm">
-            <input
-              type="radio"
-              name="khoang-thoi-gian"
-              checked={candidate === range}
-              onChange={() => setRange(candidate)}
-            />
-            {rangeLabels[candidate]}
-          </label>
-        ))}
+        <legend className="sr-only">{d.exchange.rangeLabel}</legend>
+        <span aria-hidden className="text-sm font-medium text-ink-2">{d.exchange.rangeLabel}</span>
+        <div className="inline-flex flex-wrap gap-1 rounded-lg border border-line bg-surface p-1 shadow-card">
+          {EXCHANGE_RANGES.map(candidate => (
+            <label
+              key={candidate}
+              className={candidate === range
+                ? "cursor-pointer rounded-md bg-brand px-3 py-1.5 text-sm font-medium text-on-brand transition-colors"
+                : "cursor-pointer rounded-md px-3 py-1.5 text-sm font-medium text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink"}
+            >
+              <input
+                type="radio"
+                name="khoang-thoi-gian"
+                className="sr-only"
+                checked={candidate === range}
+                onChange={() => setRange(candidate)}
+              />
+              {rangeLabels[candidate]}
+            </label>
+          ))}
+        </div>
       </fieldset>
 
-      <Card title={d.exchange.countsTitle} className="mt-6">
-        {families.length === 0 ? (
-          <p className="text-sm text-ink-2">{d.exchange.countsNone}</p>
-        ) : (
-          <ul className="divide-y divide-line">
-            {families.map(entry => (
-              <li key={entry.family} className="flex items-baseline justify-between gap-x-4 py-2.5">
-                <span className="font-medium">{eventLabel(`${entry.family}.x`)}</span>
-                <span className="text-sm font-semibold tabular-nums">{formatNumber(entry.count)}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
+      <div className="mt-6 grid gap-4 lg:grid-cols-2">
+        <Card title={d.exchange.countsTitle}>
+          {families.length === 0 ? (
+            <p className="text-sm text-ink-2">{d.exchange.countsNone}</p>
+          ) : (
+            <ul className="divide-y divide-line">
+              {families.map(entry => (
+                <li key={entry.family} className="flex items-baseline justify-between gap-x-4 py-2.5">
+                  <span className="font-medium">{eventLabel(`${entry.family}.x`)}</span>
+                  <span className="text-sm font-semibold tabular-nums">{formatNumber(entry.count)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
 
-      <Card title={d.exchange.emergencyTitle} className="mt-4">
-        <p className="text-xs text-muted">{d.exchange.emergencyHint}</p>
-        {emergencies.length === 0 ? (
-          <p className="mt-3 text-sm text-ink-2">{d.exchange.emergencyNone}</p>
-        ) : (
-          <ul className="mt-3 divide-y divide-line">
-            {emergencies.map(item => <EventRow key={item.eventId} item={item} names={names} />)}
-          </ul>
-        )}
-      </Card>
+        <Card title={d.exchange.emergencyTitle}>
+          <p className="text-xs text-muted">{d.exchange.emergencyHint}</p>
+          {emergencies.length === 0 ? (
+            <p className="mt-3 text-sm text-ink-2">{d.exchange.emergencyNone}</p>
+          ) : (
+            <ul className="mt-3 divide-y divide-line">
+              {emergencies.map(item => <EventRow key={item.eventId} item={item} names={names} />)}
+            </ul>
+          )}
+        </Card>
+      </div>
 
       <Card title={d.exchange.recentTitle} count={events.length} className="mt-4">
         {events.length === 0 ? (
-          <DeskEmpty title={d.exchange.recentNone} />
+          <DeskEmpty title={d.exchange.recentNone} className="max-w-none" />
         ) : (
           <ul className="divide-y divide-line">
             {events.slice(0, 30).map(item => <EventRow key={item.eventId} item={item} names={names} />)}

@@ -126,7 +126,7 @@ export function DirectoryPage() {
   return (
     <DeskPage title={s.directory.title} lead={s.directory.lead} current="/lam-viec/danh-ba">
       <Card title={s.directory.search}>
-        <form className="grid gap-4 sm:grid-cols-2" onSubmit={submit}>
+        <form className="grid items-start gap-4 sm:grid-cols-2" onSubmit={submit}>
           <SelectField
             label={s.directory.typeLabel}
             options={TYPE_OPTIONS}
@@ -154,7 +154,7 @@ export function DirectoryPage() {
               onChange={event => setDraft(current => ({ ...current, unit: event.target.value }))}
             />
           )}
-          <div className="self-end">
+          <div className="border-t border-line pt-3 sm:col-span-2">
             <Button type="submit">{s.directory.search}</Button>
           </div>
         </form>
@@ -163,16 +163,16 @@ export function DirectoryPage() {
       {error ? (
         <div className="mt-6">
           {isDeskApiError(error) && error.status === 403
-            ? <PermissionState title={s.directory.forbiddenTitle}>{s.directory.forbidden}</PermissionState>
+            ? <PermissionState title={s.directory.forbiddenTitle} className="max-w-none">{s.directory.forbidden}</PermissionState>
             : <DeskError error={error} onRetry={() => search(filters)} />}
         </div>
       ) : entries === null ? (
         <div className="mt-6"><DeskLoading lines={5} /></div>
       ) : entries.length === 0 ? (
-        !nextCursor && <div className="mt-6"><DeskEmpty title={s.directory.empty} /></div>
+        !nextCursor && <div className="mt-6"><DeskEmpty title={s.directory.empty} className="max-w-none" /></div>
       ) : (
         <>
-          <ul className="mt-6 divide-y divide-line rounded-lg border border-line bg-surface shadow-card">
+          <ul className="mt-6 divide-y divide-line rounded-xl border border-line bg-surface shadow-card">
             {entries.map((entry, index) => (
               <li key={`${entry.kind}-${entry.unit ?? ""}-${entry.group ?? entry.unitType ?? entry.subject ?? index}`} className="px-5 py-3">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">

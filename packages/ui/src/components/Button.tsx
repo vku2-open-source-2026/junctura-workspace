@@ -15,15 +15,15 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const VARIANT: Record<ButtonVariant, string> = {
-  primary: "bg-brand text-on-brand hover:bg-brand-hover border-transparent",
-  secondary: "bg-surface text-ink border-control hover:bg-surface-2",
+  primary: "bg-brand text-on-brand hover:bg-brand-hover active:brightness-95 border-transparent shadow-[0_1px_2px_0_rgb(23_47_61_/_0.12)]",
+  secondary: "bg-surface text-ink border-control hover:border-ink-2 hover:bg-surface-2 shadow-[0_1px_2px_0_rgb(23_47_61_/_0.04)]",
   ghost: "bg-transparent text-brand border-transparent hover:bg-brand-soft",
-  danger: "bg-danger text-on-danger border-transparent hover:opacity-90",
+  danger: "bg-danger text-on-danger border-transparent hover:opacity-90 shadow-[0_1px_2px_0_rgb(23_47_61_/_0.12)]",
 };
 
 const SIZE: Record<ButtonSize, string> = {
-  md: "min-h-9 px-3.5 text-sm",
-  lg: "min-h-11 px-5 text-base",
+  md: "min-h-10 px-4 text-sm",
+  lg: "min-h-11 px-5 text-sm font-semibold",
 };
 
 /** Native button; `loading` disables it and announces the busy state. */
@@ -34,7 +34,7 @@ export function Button({ variant = "primary", size = "md", loading = false, icon
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       className={cn(
-        "inline-flex items-center justify-center gap-2 rounded-lg border font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60",
+        "inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border font-medium transition-[background-color,border-color,box-shadow,opacity] duration-150 disabled:cursor-not-allowed disabled:opacity-55",
         VARIANT[variant], SIZE[size], className,
       )}
       {...rest}

@@ -83,22 +83,24 @@ export function SearchPage({ focus = null }: { focus?: string | null }) {
 
   return (
     <DeskPage title={s.search.title} lead={s.search.lead} current="/lam-viec/tim-kiem">
-      <form className="flex max-w-2xl flex-wrap items-end gap-2" onSubmit={submit}>
-        <div className="min-w-64 flex-1">
+      <form className="rounded-xl border border-line bg-surface p-4 shadow-card" onSubmit={submit}>
+        <div className="max-w-2xl">
           <TextField
             label={s.search.label}
             hint={s.search.hint}
             value={draft}
             maxLength={256}
             onChange={event => setDraft(event.target.value)}
+            inlineAction={
+              <Button
+                type="submit"
+                loading={items === null && error === null && Boolean(query.trim())}
+              >
+                {items === null && error === null && query.trim() ? s.search.searching : s.search.submit}
+              </Button>
+            }
           />
         </div>
-        <Button
-          type="submit"
-          loading={items === null && error === null && Boolean(query.trim())}
-        >
-          {items === null && error === null && query.trim() ? s.search.searching : s.search.submit}
-        </Button>
       </form>
 
       <Tabs
@@ -117,16 +119,16 @@ export function SearchPage({ focus = null }: { focus?: string | null }) {
       {error ? (
         <DeskError error={error} onRetry={() => setAttempt(value => value + 1)} />
       ) : !query.trim() ? (
-        <DeskEmpty title={s.search.start} />
+        <DeskEmpty title={s.search.start} className="max-w-none" />
       ) : items === null ? (
         <DeskLoading lines={4} />
       ) : items.length === 0 ? (
-        <DeskEmpty title={s.search.empty} />
+        <DeskEmpty title={s.search.empty} className="max-w-none" />
       ) : (
-        <ul className="divide-y divide-line rounded-lg border border-line bg-surface shadow-card">
+        <ul className="divide-y divide-line rounded-xl border border-line bg-surface shadow-card">
           {items.map(item => (
             <li key={`${item.type}:${item.id}`}>
-              <a href={`#${searchTargetPath(item.target)}`} className="block px-5 py-4 hover:bg-surface-2">
+              <a href={`#${searchTargetPath(item.target)}`} className="block px-5 py-4 transition-colors hover:bg-surface-2">
                 <span className="flex flex-wrap items-center gap-2">
                   <Badge tone={typeTone(item.type)}>{s.search.types[item.type]}</Badge>
                   <span className="min-w-0 break-all font-semibold text-ink">{item.title}</span>

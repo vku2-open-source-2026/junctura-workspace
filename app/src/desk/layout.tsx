@@ -8,10 +8,10 @@ import {
 } from "lucide-react";
 import type { SearchPage as SearchApiPage } from "./data";
 import { searchTargetPath } from "./data";
-import { labelOf, usePack } from "../pack/data";
+import { labelOf, openableWorkflows, usePack, type PackProjection } from "../pack/data";
 import { ASSISTANT_ROUTE, DESK_ROUTES } from "./routes";
 import { deskStrings as s } from "./strings";
-import { useDesk } from "./context";
+import { useDesk, type DeskStaff } from "./context";
 
 const ICONS: Record<string, ReactNode> = {
   "/lam-viec": <Sun className="size-4" />,
@@ -30,34 +30,62 @@ const ICONS: Record<string, ReactNode> = {
   "/dieu-hanh/chia-se": <Network className="size-4" />,
 };
 
-/** The menu groups of one session; the assistant page appears only when the backend enables it. */
-function navFor(assistant: boolean): NavGroup[] {
-  return DESK_ROUTES.map(group => {
-    const children = group.path === "/lam-viec" && assistant
-      ? [...group.children.slice(0, 5), { path: ASSISTANT_ROUTE, label: s.nav.assistant }, ...group.children.slice(5)]
-      : group.children;
-    return {
+/** Whether an operations menu item is authorized for the signed-in caller. */
+function canSeeOperateRoute(path: string, capabilities: DeskStaff["capabilities"]): boolean {
+  if (!capabilities) return false;
+  switch (path) {
+    case "/dieu-hanh": return capabilities.operations;
+    case "/dieu-hanh/doi-soat": return capabilities.audit;
+    case "/dieu-hanh/hau-kiem": return capabilities.accessReview;
+    case "/dieu-hanh/trao-doi": return capabilities.audit;
+    case "/dieu-hanh/du-lieu": return capabilities.dataMap;
+    case "/dieu-hanh/chia-se":
+      return capabilities.operations || capabilities.audit || capabilities.accessReview || capabilities.dataMap;
+    default: return false;
+  }
+}
+
+/**
+ * The menu groups of one session: opt-in assistant appears only when enabled,
+ * open-case appears only when the caller's verified groups can open a pack
+ * workflow, and each operations page appears only when DX-OS authorizes it.
+ */
+export function navFor(staff: DeskStaff, pack: PackProjection | null): NavGroup[] {
+  const assistant = staff.features?.assistant === true;
+  const canOpen = openableWorkflows(pack, staff).length > 0;
+  return DESK_ROUTES.flatMap(group => {
+    let children = group.children;
+    if (group.path === "/lam-viec" && assistant) {
+      children = [...children.slice(0, 5), { path: ASSISTANT_ROUTE, label: s.nav.assistant }, ...children.slice(5)];
+    } else if (group.path === "/ho-so" && !canOpen) {
+      children = children.filter(child => child.path !== "/ho-so/mo");
+    } else if (group.path === "/dieu-hanh") {
+      children = children.filter(child => canSeeOperateRoute(child.path, staff.capabilities));
+    }
+    if (children.length === 0) return [];
+    return [{
       label: group.label,
       items: children.map(child => ({ id: child.path, label: child.label, icon: ICONS[child.path] })),
-    };
+    }];
   });
 }
 
 /** The menu item a page belongs to: its own path, or the closest parent (a case detail sits under the case list). */
 function menuItemFor(current: string | undefined, itemIds: readonly string[]): string {
-  if (!current) return itemIds[0];
+  if (!current) return itemIds[0] ?? "";
   if (itemIds.includes(current)) return current;
-  return [...itemIds].sort((a, b) => b.length - a.length).find(id => current.startsWith(`${id}/`)) ?? itemIds[0];
+  return [...itemIds].sort((a, b) => b.length - a.length).find(id => current.startsWith(`${id}/`)) ?? "";
 }
 
 /**
- * Frame of every signed-in page: the shared app shell (side menu in three groups, breadcrumbs,
- * account menu with text size and theme, bottom bar on phones), then the page title and content.
+ * Frame of every signed-in page: the shared app shell (side menu scoped to the
+ * caller's authority, breadcrumbs, account menu with text size and theme,
+ * bottom bar on phones), then the page title and content.
  */
 export function DeskPage({ title, lead, current, children }: { title: string; lead?: string; current?: string; children: ReactNode }) {
   const { api, staff, signOut } = useDesk();
   const pack = usePack();
-  const nav = useMemo(() => navFor(staff.features?.assistant === true), [staff.features?.assistant]);
+  const nav = useMemo(() => navFor(staff, pack), [staff, pack]);
   const itemIds = useMemo(() => nav.flatMap(group => group.items.map(entry => entry.id)), [nav]);
   const item = menuItemFor(current && current.split("?")[0], itemIds);
   const extra = current && current !== item ? [title] : undefined;
