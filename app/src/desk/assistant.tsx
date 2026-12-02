@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { useState, type FormEvent } from "react";
-import { Badge, Button, TextAreaField } from "@junctura/ui";
+import { BookOpenCheck, Send } from "lucide-react";
+import { Badge, Button, Card, TextAreaField } from "@junctura/ui";
 import { useDesk, isDeskApiError } from "./context";
 import type { AssistantAnswer } from "./data";
 import { DeskPage } from "./layout";
@@ -43,52 +44,73 @@ export function AssistantPage() {
       .finally(() => setAsking(false));
   };
 
+  const count = [...question].length;
+
   return (
     <DeskPage title={s.assistant.title} lead={s.assistant.lead} current="/lam-viec/tro-ly">
-      <form className="max-w-2xl" onSubmit={submit}>
-        <TextAreaField
-          label={s.assistant.label}
-          hint={s.assistant.hint}
-          placeholder={s.assistant.placeholder}
-          value={question}
-          maxLength={MAX_QUESTION}
-          rows={3}
-          onChange={event => setQuestion(event.target.value)}
-        />
-        <p className="mt-3">
-          <Button type="submit" loading={asking} disabled={!question.trim()}>
-            {asking ? s.assistant.asking : s.assistant.submit}
-          </Button>
-        </p>
-      </form>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
+        <div className="space-y-5">
+          <Card>
+            <form className="space-y-4" onSubmit={submit}>
+              <TextAreaField
+                label={s.assistant.label}
+                hint={s.assistant.hint}
+                placeholder={s.assistant.placeholder}
+                value={question}
+                maxLength={MAX_QUESTION}
+                rows={4}
+                onChange={event => setQuestion(event.target.value)}
+              />
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+                <span className="text-xs text-muted tabular-nums">{count}/{MAX_QUESTION}</span>
+                <Button type="submit" loading={asking} disabled={!question.trim()} icon={<Send aria-hidden className="size-4" />}>
+                  {asking ? s.assistant.asking : s.assistant.submit}
+                </Button>
+              </div>
+            </form>
+          </Card>
 
-      {error ? (
-        <p role="alert" className="mt-6 max-w-2xl rounded-lg border border-danger/40 bg-surface px-4 py-3 text-sm font-medium text-danger">
-          {errorText(error)}
-        </p>
-      ) : null}
+          {error ? (
+            <p role="alert" className="rounded-xl border border-danger-line bg-danger-soft px-4 py-3 text-sm font-medium text-danger">
+              {errorText(error)}
+            </p>
+          ) : null}
 
-      {answer ? (
-        <section aria-live="polite" className="mt-6 max-w-2xl rounded-lg border border-line bg-surface p-5 shadow-card">
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">{s.assistant.answerTitle}</h2>
-          <p className="mt-2 whitespace-pre-wrap text-ink">{answer.answer}</p>
-          <h3 className="mt-5 text-sm font-semibold uppercase tracking-wider text-muted">{s.assistant.sourcesTitle}</h3>
-          {answer.sources.length === 0 ? (
-            <p className="mt-2 text-sm text-ink-2">{s.assistant.noSources}</p>
-          ) : (
-            <ul className="mt-2 divide-y divide-line rounded-lg border border-line">
-              {answer.sources.map(source => (
-                <li key={`${source.kind}:${source.id}`}>
-                  <a href={source.url} className="flex flex-wrap items-center gap-2 px-3 py-2 hover:bg-surface-2">
-                    <Badge tone={source.kind === "notice" ? "neutral" : "ok"}>{s.search.types[source.kind]}</Badge>
-                    <span className="min-w-0 break-all font-medium text-ink">{source.title}</span>
-                  </a>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      ) : null}
+          {answer ? (
+            <section aria-live="polite" className="rounded-xl border border-line bg-surface p-5 shadow-card">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-muted">{s.assistant.answerTitle}</h2>
+              <p className="mt-2.5 whitespace-pre-wrap text-sm leading-relaxed text-ink">{answer.answer}</p>
+              <h3 className="mt-5 border-t border-line pt-4 text-xs font-semibold uppercase tracking-wider text-muted">{s.assistant.sourcesTitle}</h3>
+              {answer.sources.length === 0 ? (
+                <p className="mt-2 text-sm text-ink-2">{s.assistant.noSources}</p>
+              ) : (
+                <ul className="mt-2.5 divide-y divide-line rounded-lg border border-line">
+                  {answer.sources.map(source => (
+                    <li key={`${source.kind}:${source.id}`}>
+                      <a href={source.url} className="flex flex-wrap items-center gap-2.5 px-3.5 py-2.5 transition-colors hover:bg-surface-2">
+                        <Badge tone={source.kind === "notice" ? "neutral" : "ok"}>{s.search.types[source.kind]}</Badge>
+                        <span className="min-w-0 break-all text-sm font-medium text-ink">{source.title}</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          ) : null}
+        </div>
+
+        <aside className="rounded-xl border border-line bg-surface p-4 shadow-card">
+          <div className="flex items-start gap-3">
+            <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand">
+              <BookOpenCheck className="size-4" />
+            </span>
+            <div className="min-w-0 space-y-1.5 text-sm">
+              <h2 className="font-semibold text-ink">{s.assistant.sourcesTitle}</h2>
+              <p className="text-xs leading-relaxed text-ink-2">{s.assistant.hint}</p>
+            </div>
+          </div>
+        </aside>
+      </div>
     </DeskPage>
   );
 }

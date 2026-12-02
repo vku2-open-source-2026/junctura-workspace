@@ -30,7 +30,7 @@ export function Tabs({ items, value, onChange, label, idBase, className }: TabsP
     onChange(items[next].id);
   };
   return (
-    <div role="tablist" aria-label={label} className={cn("flex gap-1 overflow-x-auto border-b border-line", className)}>
+    <div role="tablist" aria-label={label} className={cn("flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line", className)}>
       {items.map((item, index) => {
         const selected = item.id === value;
         return (

@@ -230,38 +230,42 @@ function DocumentForm({ onUploaded }: { onUploaded: () => void }) {
   };
 
   return (
-    <Card title={s.documents.formTitle} className="mb-8">
-      <form className="max-w-xl space-y-4" onSubmit={event => void submit(event)}>
+    <Card title={s.documents.formTitle} className="mb-6">
+      <form className="space-y-4" onSubmit={event => void submit(event)}>
         <label className="block">
-          <span className="text-sm font-medium">{s.documents.choose}</span>
+          <span className="text-sm font-medium text-ink">{s.documents.choose}</span>
           <input
             ref={input}
             type="file"
             accept="application/pdf,image/png,image/jpeg"
             onChange={event => { setFile(event.target.files?.[0] ?? null); setMessage(null); setUploaded(false); }}
-            className="mt-1 block w-full rounded-lg border border-control bg-surface px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-brand-soft file:px-3 file:py-1 file:text-sm file:font-medium file:text-brand"
+            className="mt-1.5 block w-full cursor-pointer rounded-lg border border-control bg-surface px-3 py-2 text-sm text-ink shadow-[0_1px_2px_0_rgb(23_47_61_/_0.04)] transition-colors hover:border-ink-2 file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-brand-soft file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-brand hover:file:bg-brand-line/60"
           />
         </label>
-        <TextField
-          label={s.documents.labelsLabel}
-          hint={s.documents.labelsHint}
-          value={labels}
-          maxLength={300}
-          onChange={event => { setLabels(event.target.value); setMessage(null); }}
-        />
-        {sameClient && (
-          <SelectField
-            label={s.documents.recordLabel}
-            hint={s.documents.recordHint}
-            placeholder={s.documents.noRecord}
-            value={caseId}
-            options={cases.map(item => ({ value: item.caseId, label: `${item.subject} · ${item.caseId.slice(0, 8)}` }))}
-            onChange={event => setCaseId(event.target.value)}
+        <div className={sameClient ? "grid gap-4 md:grid-cols-2" : "max-w-xl"}>
+          <TextField
+            label={s.documents.labelsLabel}
+            hint={s.documents.labelsHint}
+            value={labels}
+            maxLength={300}
+            onChange={event => { setLabels(event.target.value); setMessage(null); }}
           />
-        )}
-        {message && <p role="alert" className="text-sm text-danger">{message}</p>}
-        {uploaded && <p role="status" className="text-sm text-ok">{s.documents.uploaded}</p>}
-        <Button type="submit" loading={busy}>{busy ? s.documents.submitting : s.documents.submit}</Button>
+          {sameClient && (
+            <SelectField
+              label={s.documents.recordLabel}
+              hint={s.documents.recordHint}
+              placeholder={s.documents.noRecord}
+              value={caseId}
+              options={cases.map(item => ({ value: item.caseId, label: `${item.subject} · ${item.caseId.slice(0, 8)}` }))}
+              onChange={event => setCaseId(event.target.value)}
+            />
+          )}
+        </div>
+        {message && <p role="alert" className="text-sm font-medium text-danger">{message}</p>}
+        {uploaded && <p role="status" className="text-sm font-medium text-ok">{s.documents.uploaded}</p>}
+        <div className="border-t border-line pt-4">
+          <Button type="submit" loading={busy}>{busy ? s.documents.submitting : s.documents.submit}</Button>
+        </div>
       </form>
     </Card>
   );
@@ -350,35 +354,39 @@ export function DocumentsPage({ focusId = null }: { focusId?: string | null }) {
 
       {tab === "owned" && <DocumentForm onUploaded={() => void load()} />}
 
-      <form className="mb-5 flex max-w-xl flex-wrap items-end gap-2" onSubmit={applyFilter}>
-        <div className="min-w-56 flex-1">
+      <form className="mb-6 rounded-xl border border-line bg-surface p-4 shadow-card" onSubmit={applyFilter}>
+        <div className="max-w-2xl">
           <TextField
             label={s.documents.labelFilter}
             hint={s.documents.labelHint}
+            error={filterError ?? undefined}
             value={filter}
             maxLength={64}
             onChange={event => { setFilter(event.target.value); setFilterError(null); }}
+            inlineAction={
+              <>
+                <Button type="submit" variant="secondary">{s.documents.filter}</Button>
+                {applied && <Button type="button" variant="ghost" onClick={clearFilter}>{s.documents.clearFilter}</Button>}
+              </>
+            }
           />
         </div>
-        <Button type="submit" variant="secondary">{s.documents.filter}</Button>
-        {applied && <Button type="button" variant="ghost" onClick={clearFilter}>{s.documents.clearFilter}</Button>}
       </form>
-      {filterError && <p role="alert" className="mb-4 text-sm text-danger">{filterError}</p>}
 
       {error ? (
         <DeskError error={error} onRetry={() => void load()} />
       ) : documents === null ? (
         <DeskLoading lines={4} />
       ) : documents.length === 0 && !focused ? (
-        <DeskEmpty title={tab === "shared" ? s.documents.emptyShared : s.documents.empty} />
+        <DeskEmpty title={tab === "shared" ? s.documents.emptyShared : s.documents.empty} className="max-w-none" />
       ) : (
         <>
           {focused && (
-            <ul className="mb-4 divide-y divide-line rounded-lg border border-brand bg-surface shadow-card">
+            <ul className="mb-4 divide-y divide-line rounded-xl border border-brand bg-surface shadow-card">
               <DocumentItem key={focused.id} document={focused} onChanged={next => setFocused(next)} />
             </ul>
           )}
-          <ul className="divide-y divide-line rounded-lg border border-line bg-surface shadow-card">
+          <ul className="divide-y divide-line rounded-xl border border-line bg-surface shadow-card">
             {documents.filter(document => document.id !== focused?.id)
               .map(document => <DocumentItem key={document.id} document={document} onChanged={update} />)}
           </ul>

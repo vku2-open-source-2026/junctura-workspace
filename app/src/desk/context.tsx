@@ -10,6 +10,13 @@ import { createContext, useContext, useMemo, type ReactNode } from "react";
  * There is no client-side unit vocabulary — labels of units and role groups
  * come from the pack, and the ids are whatever the Directory verifies.
  */
+export interface DeskCapabilities {
+  operations: boolean;
+  audit: boolean;
+  accessReview: boolean;
+  dataMap: boolean;
+}
+
 export interface DeskStaff {
   username: string;
   displayName: string;
@@ -18,6 +25,8 @@ export interface DeskStaff {
   canPublish: boolean;
   /** Optional server-enabled features; absent means every opt-in feature is off. */
   features?: { assistant: boolean };
+  /** Caller-verified operations capabilities from `/api/me`; absent hides operations items. */
+  capabilities?: DeskCapabilities;
 }
 
 /** Thin transport for the space pages; wiring lives in the app shell, not here. */

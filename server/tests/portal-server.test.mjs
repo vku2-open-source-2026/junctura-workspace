@@ -247,6 +247,7 @@ test("several verified units fail closed unless the caller names one the members
 });
 
 test("GET /api/me answers the staff identity of the token, groups included", async () => {
+  const noCaps = { operations: false, audit: false, accessReview: false, dataMap: false };
   await withServer(deps(), async base => {
     const response = await get(base, "/api/me");
     assert.equal(response.status, 200);
@@ -257,15 +258,59 @@ test("GET /api/me answers the staff identity of the token, groups included", asy
       groups: [`/so-y-te/${BOARD_GROUP}`],
       canPublish: true,
       features: { assistant: false },
+      capabilities: noCaps,
     });
   });
   await withServer(deps({ units: ["tram-y-te", "so-y-te"], groups: [], preferredUsername: null }), async base => {
     const response = await get(base, "/api/me?unit=tram-y-te");
     assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), { username: ADMIN.username, displayName: ADMIN.username, facility: "tram-y-te", groups: [], canPublish: false, features: { assistant: false } });
+    assert.deepEqual(await response.json(), {
+      username: ADMIN.username,
+      displayName: ADMIN.username,
+      facility: "tram-y-te",
+      groups: [],
+      canPublish: false,
+      features: { assistant: false },
+      capabilities: noCaps,
+    });
     assert.equal((await get(base, "/api/me")).status, 403, "several units without an explicit choice fail closed");
     assert.equal((await get(base, "/api/me?unit=benh-vien")).status, 403, "selection outside the verified membership");
     assert.equal((await get(base, "/api/me?unit=Ban_Dieu_Hanh")).status, 400);
+  });
+});
+
+test("GET /api/me probes DX-OS capabilities with the caller bearer and fails closed on 403", async () => {
+  const probed = [];
+  const core = async (token, path) => {
+    probed.push({ token, path });
+    if (path === "/v1/audit-events?limit=1") return Response.json({ items: [], nextCursor: null });
+    if (path === "/v1/exceptional-accesses") return Response.json({ tasks: [] });
+    if (path === "/v1/workflows/summary") return Response.json({ definitions: [], totals: {} });
+    if (path === "/v1/applications/stats") return Response.json({ applications: [], totals: {} });
+    return new Response(null, { status: 403 });
+  };
+  await withServer({ ...deps(), core, accessReview: { list: async () => ({ items: [] }) } }, async base => {
+    const response = await get(base, "/api/me");
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.deepEqual(body.capabilities, {
+      operations: true,
+      audit: true,
+      accessReview: true,
+      dataMap: false,
+    });
+    assert.ok(probed.every(entry => entry.token === "good"), "every probe carries the caller's own bearer");
+  });
+  await withServer({ ...deps({ groups: [] }), core: async () => new Response(null, { status: 403 }) }, async base => {
+    const response = await get(base, "/api/me");
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.deepEqual(body.capabilities, {
+      operations: false,
+      audit: false,
+      accessReview: false,
+      dataMap: false,
+    });
   });
 });
 

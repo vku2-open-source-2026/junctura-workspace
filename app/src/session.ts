@@ -9,6 +9,14 @@
  * the ones the portal works with.
  */
 
+/** Operations surfaces DX-OS authorizes for the signed-in caller. */
+export interface StaffCapabilities {
+  operations: boolean;
+  audit: boolean;
+  accessReview: boolean;
+  dataMap: boolean;
+}
+
 export interface Staff {
   username: string;
   displayName: string;
@@ -20,23 +28,42 @@ export interface Staff {
   canPublish: boolean;
   /** Server-enabled opt-in features; absent means all of them are off. */
   features?: { assistant: boolean };
+  /** Caller-verified operations capabilities; absent fails closed in the menu. */
+  capabilities?: StaffCapabilities;
 }
 
 const isText = (value: unknown): value is string => typeof value === "string" && value.length > 0;
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === "object" && !Array.isArray(value);
 
 /** Validates a `/api/me` answer; anything else is unusable and means "not staff". */
 export function staffFromMe(value: unknown): Staff | null {
-  if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
-  const { username, displayName, facility, groups, canPublish, features } = value as Record<string, unknown>;
+  if (!isRecord(value)) return null;
+  const { username, displayName, facility, groups, canPublish, features, capabilities } = value;
   if (!isText(username) || !isText(displayName) || !isText(facility)) return null;
   if (!Array.isArray(groups) || !groups.every(isText)) return null;
   if (typeof canPublish !== "boolean") return null;
+  const staff: Staff = { username, displayName, facility, groups, canPublish };
   if (features !== undefined) {
-    if (features === null || typeof features !== "object" || Array.isArray(features)) return null;
-    if (typeof (features as Record<string, unknown>).assistant !== "boolean") return null;
-    return { username, displayName, facility, groups, canPublish, features: { assistant: (features as { assistant: boolean }).assistant } };
+    if (!isRecord(features) || typeof features.assistant !== "boolean") return null;
+    staff.features = { assistant: features.assistant };
   }
-  return { username, displayName, facility, groups, canPublish };
+  if (capabilities !== undefined) {
+    if (
+      !isRecord(capabilities)
+      || typeof capabilities.operations !== "boolean"
+      || typeof capabilities.audit !== "boolean"
+      || typeof capabilities.accessReview !== "boolean"
+      || typeof capabilities.dataMap !== "boolean"
+    ) return null;
+    staff.capabilities = {
+      operations: capabilities.operations,
+      audit: capabilities.audit,
+      accessReview: capabilities.accessReview,
+      dataMap: capabilities.dataMap,
+    };
+  }
+  return staff;
 }
 
 /**

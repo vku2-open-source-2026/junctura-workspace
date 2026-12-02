@@ -44,9 +44,9 @@ const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(-2).m
 function NavButton({ item, active, collapsed, onClick }: { item: NavItem; active: boolean; collapsed: boolean; onClick: () => void }) {
   return (
     <button type="button" aria-current={active ? "page" : undefined} onClick={onClick} title={collapsed ? item.label : undefined}
-      className={cn("relative flex min-h-10 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-medium", collapsed && "justify-center px-0",
-        active ? "bg-brand-soft font-semibold text-brand before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-brand before:content-['']" : "text-ink-2 hover:bg-brand-soft/60")}>
-      {item.icon && <span aria-hidden className="shrink-0">{item.icon}</span>}
+      className={cn("relative flex min-h-9 w-full cursor-pointer items-center gap-3 rounded-lg px-3 text-left text-sm font-medium transition-colors duration-150", collapsed && "justify-center px-0",
+        active ? "bg-brand-soft font-semibold text-brand before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-brand before:content-['']" : "text-ink-2 hover:bg-surface-2 hover:text-ink")}>
+      {item.icon && <span aria-hidden className={cn("shrink-0", active ? "text-brand" : "text-muted")}>{item.icon}</span>}
       <span className={cn("min-w-0 flex-1 truncate", collapsed && "sr-only")}>{item.label}</span>
       {item.count !== undefined && item.count > 0 && <span className={cn("rounded-full bg-surface-2 px-1.5 text-xs tabular-nums", collapsed && "sr-only")}>{item.count}</span>}
     </button>
@@ -90,9 +90,9 @@ function StationSwitcher({ unit, collapsed }: { unit: NonNullable<AppShellProps[
 function UserMenu({ user, onSignOut, collapsed, side }: { user: NonNullable<AppShellProps["user"]>; onSignOut?: () => void; collapsed?: boolean; side: "top" | "bottom" }) {
   return (
     <Popover label="Tài khoản và hiển thị" side={side} align={side === "top" ? "start" : "end"} panelClassName="w-72" triggerLabel={`Tài khoản ${user.name}`}
-      triggerClassName="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left hover:bg-surface-2"
+      triggerClassName="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-surface-2"
       trigger={<>
-        <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-surface-2 text-xs font-semibold text-ink-2">{initials(user.name)}</span>
+        <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-brand-soft text-xs font-semibold text-brand">{initials(user.name)}</span>
         <span className={cn("min-w-0 flex-1", collapsed && "sr-only")}>
           <span className="block truncate text-sm font-medium text-ink">{user.name}</span>
           <span className="block truncate text-xs text-muted">{[user.role, user.unit].filter(Boolean).join(" · ")}</span>
@@ -168,15 +168,15 @@ export function AppShell({ product, nav, current, onNavigate, unit, user, onSign
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-brand focus:px-3 focus:py-2 focus:text-on-brand">Bỏ qua điều hướng</a>
       {banner}
       <div className="hidden md:block">
-        <aside aria-label="Điều hướng" className={cn("fixed inset-y-3 left-3 z-40 flex select-none flex-col rounded-lg border border-line bg-surface shadow-pop transition-[width] duration-300", collapsed ? "w-[4.5rem]" : "w-64")}>
-          <div className={cn("flex items-center border-b border-line p-3", collapsed ? "justify-center" : "justify-between")}>
+        <aside aria-label="Điều hướng" className={cn("fixed inset-y-3 left-3 z-40 flex select-none flex-col rounded-xl border border-line bg-surface shadow-card transition-[width] duration-200", collapsed ? "w-[4.5rem]" : "w-64")}>
+          <div className={cn("flex items-center border-b border-line px-3 py-3", collapsed ? "justify-center" : "justify-between")}>
             <JuncturaMark product={product} size={30} showText={!collapsed} />
           </div>
-          <nav aria-label="Chức năng chính" className="flex-1 space-y-4 overflow-y-auto p-2">
+          <nav aria-label="Chức năng chính" className="flex-1 space-y-3 overflow-y-auto px-2 py-2.5">
             {unit && <StationSwitcher unit={unit} collapsed={collapsed} />}
             {groups.map((group, index) => (
               <div key={group.label ?? index} className="space-y-0.5">
-                {group.label && !collapsed && <p className="px-3 pb-1 pt-1 text-xs font-semibold uppercase tracking-wider text-muted">{group.label}</p>}
+                {group.label && !collapsed && <p className="px-3 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted">{group.label}</p>}
                 {group.items.map(item => <NavButton key={item.id} item={item} active={item.id === current} collapsed={collapsed} onClick={() => onNavigate(item.id)} />)}
               </div>
             ))}
@@ -184,7 +184,7 @@ export function AppShell({ product, nav, current, onNavigate, unit, user, onSign
           <div className="space-y-1 border-t border-line p-2">
             {user && <UserMenu user={user} onSignOut={onSignOut} collapsed={collapsed} side="top" />}
             <button type="button" onClick={() => setCollapsed(value => !value)} aria-pressed={collapsed} title={collapsed ? "Mở rộng thanh bên" : "Thu gọn thanh bên"}
-              className="flex min-h-9 w-full items-center gap-3 rounded-lg px-3 text-sm text-muted hover:bg-surface-2">
+              className="flex min-h-9 w-full cursor-pointer items-center gap-3 rounded-lg px-3 text-sm text-muted transition-colors hover:bg-surface-2 hover:text-ink">
               {collapsed ? <PanelLeftOpen aria-hidden className="mx-auto size-4" /> : <><PanelLeftClose aria-hidden className="size-4" /><span>Thu gọn</span></>}
               <span className="sr-only">{collapsed ? "Mở rộng thanh bên" : "Thu gọn thanh bên"}</span>
             </button>
@@ -192,8 +192,8 @@ export function AppShell({ product, nav, current, onNavigate, unit, user, onSign
         </aside>
       </div>
 
-      <div className={cn("min-w-0 transition-[padding] duration-300", collapsed ? "md:pl-[5.5rem]" : "md:pl-[17.5rem]")}>
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 bg-app/90 px-4 backdrop-blur-sm md:px-8">
+      <div className={cn("min-w-0 transition-[padding] duration-200", collapsed ? "md:pl-[5.5rem]" : "md:pl-[17.5rem]")}>
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-line/70 bg-app/90 px-4 backdrop-blur-sm md:px-8">
           <span className="md:hidden"><JuncturaMark size={28} showText={false} product={product} /></span>
           <nav aria-label="Vị trí hiện tại" className="hidden min-w-0 flex-1 items-center gap-1.5 overflow-hidden text-sm text-muted md:flex">
             <span className="truncate">{product}</span>

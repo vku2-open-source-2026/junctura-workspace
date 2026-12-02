@@ -29,13 +29,21 @@ import { deskStrings as s } from "./strings";
 export function TodayPage() {
   const pack = usePack();
   const { sameClient, staff } = useDesk();
+  const canOpen = openableWorkflows(pack, staff).length > 0;
+  const canOperate = staff.capabilities?.operations === true;
   return (
     <DeskPage title={s.today.title} lead={s.today.lead} current="/lam-viec">
-      <p className="text-lg text-ink-2">
-        {s.today.greeting} <span className="font-semibold text-ink">{staff.displayName}</span>
-        {" · "}{labelOf(pack)(staff.facility)}
-      </p>
-      <StartHere />
+      <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-line bg-surface px-3.5 py-1.5 text-sm text-ink-2 shadow-card">
+        <span>{s.today.greeting}</span>
+        <span className="font-semibold text-ink">{staff.displayName}</span>
+        <span aria-hidden className="text-muted">·</span>
+        <span className="text-muted">{labelOf(pack)(staff.facility)}</span>
+      </div>
+      <StartHere
+        canOpen={canOpen}
+        canOperate={canOperate}
+        storageKey={`junctura.start-here.hidden:${staff.username}`}
+      />
       <TodayTasks />
       {sameClient ? <SameClientToday /> : <GatewayToday />}
       <TodayNotices />
@@ -213,11 +221,27 @@ function TodayTasks() {
     <>
       {message && <p role="status" className="mt-2 text-sm text-ink-2">{message}</p>}
 
-      <div role="group" aria-label={s.today.viewLabel} className="mt-6 flex gap-2">
-        <Button variant={view === "list" ? "primary" : "secondary"} aria-pressed={view === "list"}
-          onClick={() => setView("list")}>{s.today.viewList}</Button>
-        <Button variant={view === "board" ? "primary" : "secondary"} aria-pressed={view === "board"}
-          onClick={() => setView("board")}>{s.today.viewBoard}</Button>
+      <div role="group" aria-label={s.today.viewLabel} className="mt-6 inline-flex rounded-lg border border-line bg-surface p-1 shadow-card">
+        <button
+          type="button"
+          aria-pressed={view === "list"}
+          onClick={() => setView("list")}
+          className={view === "list"
+            ? "cursor-pointer rounded-md bg-brand px-3.5 py-1.5 text-sm font-medium text-on-brand transition-colors"
+            : "cursor-pointer rounded-md px-3.5 py-1.5 text-sm font-medium text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink"}
+        >
+          {s.today.viewList}
+        </button>
+        <button
+          type="button"
+          aria-pressed={view === "board"}
+          onClick={() => setView("board")}
+          className={view === "board"
+            ? "cursor-pointer rounded-md bg-brand px-3.5 py-1.5 text-sm font-medium text-on-brand transition-colors"
+            : "cursor-pointer rounded-md px-3.5 py-1.5 text-sm font-medium text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink"}
+        >
+          {s.today.viewBoard}
+        </button>
       </div>
 
       {view === "list" ? (

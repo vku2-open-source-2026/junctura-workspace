@@ -78,11 +78,11 @@ export function NoticesPage({ focusId = null }: { focusId?: string | null }) {
       ) : notices === null ? (
         <div className="mt-8"><DeskLoading lines={4} /></div>
       ) : notices.length === 0 && !focused ? (
-        <div className="mt-8"><DeskEmpty title={s.notices.empty} /></div>
+        <div className="mt-6"><DeskEmpty title={s.notices.empty} className="max-w-none" /></div>
       ) : (
         <>
           {focused && (
-            <ul className="mt-8 divide-y divide-line rounded-lg border border-brand bg-surface shadow-card">
+            <ul className="mt-6 divide-y divide-line rounded-xl border border-brand bg-surface shadow-card">
               <li id={`notice-${focused.id}`} className="px-5 py-4">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                   <h2 className="flex flex-wrap items-center gap-2 text-base font-semibold">
@@ -98,7 +98,7 @@ export function NoticesPage({ focusId = null }: { focusId?: string | null }) {
               </li>
             </ul>
           )}
-          <ul className="mt-8 divide-y divide-line rounded-lg border border-line bg-surface shadow-card">
+          <ul className="mt-6 divide-y divide-line rounded-xl border border-line bg-surface shadow-card">
             {notices.filter(notice => notice.id !== focused?.id).map(notice => (
               <li key={notice.id} id={`notice-${notice.id}`} className="px-5 py-4">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">

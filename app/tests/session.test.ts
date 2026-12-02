@@ -14,6 +14,12 @@ const me = {
 describe("staffFromMe", () => {
   it("accepts the verified identity the backend answers for the caller", () => {
     expect(staffFromMe(me)).toEqual(me);
+    const withCaps = {
+      ...me,
+      features: { assistant: true },
+      capabilities: { operations: true, audit: true, accessReview: false, dataMap: true },
+    };
+    expect(staffFromMe(withCaps)).toEqual(withCaps);
   });
 
   it("refuses anything that is not a well-formed staff answer", () => {
@@ -25,6 +31,8 @@ describe("staffFromMe", () => {
       { ...me, groups: "truong/hoc-vu" },
       { ...me, groups: ["/truong/hoc-vu", 42] },
       { ...me, canPublish: "no" },
+      { ...me, capabilities: { operations: true } },
+      { ...me, capabilities: "all" },
       { username: "nv-truong", displayName: "Nguyễn Văn A", facility: "truong", groups: [] },
     ]) {
       expect(staffFromMe(broken)).toBeNull();
