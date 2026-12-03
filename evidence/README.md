@@ -20,3 +20,7 @@ một thư mục con `<YYYYMMDDTHHMMSSZ>/`:
 Không commit token, mật khẩu, khóa hay `.env`. Thư mục bằng chứng chỉ chứa dữ
 liệu tổng hợp và mã định danh của stack tạm; credential của lần chạy nằm trong
 `.junctura/acceptance/`, đã bị Git bỏ qua.
+
+Đường dẫn máy của người chạy được thay bằng `<WORKSPACE_DIR>` (thư mục repo
+này) và `<DXOS_DIR>` (worktree DX-OS dùng một lần) để bằng chứng không gắn với
+một máy cụ thể.

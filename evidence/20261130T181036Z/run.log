@@ -1,10 +1,10 @@
-Level 1: starting DX-OS from /home/nguyen/jx-acc-dxos
+Level 1: starting DX-OS from <DXOS_DIR>
 provisioning the demo Directory and the operator/approver accounts
 bootstrapping the Workspace application client and portal environment
-installing and configuring pack education from /home/nguyen/jx-ws-27/examples/packs/education
+installing and configuring pack education from <WORKSPACE_DIR>/examples/packs/education
 starting the Workspace Compose project jx-ws27-acc for pack education
-installing and configuring pack health from /home/nguyen/jx-ws-27/examples/packs/health
+installing and configuring pack health from <WORKSPACE_DIR>/examples/packs/health
 starting the Workspace Compose project jx-ws27-acc for pack health
 recreating the Workspace containers while keeping DX-OS
 bumping the Health pack version and keeping the old case data readable
-acceptance finished: evidence in /home/nguyen/jx-ws-27/evidence/20261130T181036Z
+acceptance finished: evidence in <WORKSPACE_DIR>/evidence/20261130T181036Z

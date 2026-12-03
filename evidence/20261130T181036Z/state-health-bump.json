@@ -13,7 +13,7 @@
     "id": "health",
     "version": "0.1.1",
     "contentHash": "44029b0ba1849216fd6edd05e5efed0c9f2edb1a58f77564f4466b0669ea6d81",
-    "dir": "/home/nguyen/jx-ws-27/evidence/20261130T181036Z/packs/health-0.1.1",
+    "dir": "<WORKSPACE_DIR>/evidence/20261130T181036Z/packs/health-0.1.1",
     "definitionId": "chuyentuyen:1:403fee65-ecea-11f1-a1ee-4e7cd6829bf9",
     "workflowId": "chuyentuyen"
   },

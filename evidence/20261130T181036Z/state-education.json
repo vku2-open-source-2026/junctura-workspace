@@ -13,7 +13,7 @@
     "id": "education",
     "version": "0.2.0",
     "contentHash": "0b37550fe676ad6a3bc90637838fa1ed29e7a815262fbc55f389a14fd3535315",
-    "dir": "/home/nguyen/jx-ws-27/examples/packs/education",
+    "dir": "<WORKSPACE_DIR>/examples/packs/education",
     "definitionId": "chuyentruong:1:f7595def-ece9-11f1-a1ee-4e7cd6829bf9",
     "workflowId": "chuyentruong"
   },
