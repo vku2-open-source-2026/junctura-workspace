@@ -44,7 +44,7 @@ Ma trận áp dụng cho một hồ sơ cụ thể. Quyền đọc của bên nh
 | Suite tích hợp thượng nguồn `integration/workflow-delegated.mjs` của DX-OS | Chạy Keycloak và Flowable thật: token người gửi và người nhận tổng hợp, đồng nghiệp cùng đơn vị không tham gia, khác app, tenant lạ, thu hồi, phát lại, tra cứu đúng UUID, phân trang |
 | Xác minh độc lập trên bản #116 đã rà (bằng chứng cục bộ thượng nguồn, ghi nhận cho #43) | 588 unit test và 118 phản hồi sống khớp hợp đồng Foundation trên 17 thao tác |
 | Hợp đồng pinned `.junctura/dxos-reference/` (commit `3e0ce51…`, docs/API.md đối chiếu) | Khoảng trống #1 trước đây "không có lệnh liệt kê execution" — cơ sở của D4 |
-| `.junctura-health-version` = `53b0a404…` và `.junctura-health/pack/pack.json` | Gói Y tế ghim hiện hành: `chuyentuyen` (Trạm Y tế xã Y → Bệnh viện X, nhóm `y-ta`) — một trong hai quy trình kiểm chứng |
+| `.junctura-health-version` = `a8917031…` và `.junctura-health/pack/pack.json` | Gói Y tế ghim hiện hành: `chuyentuyen` (Trạm Y tế xã Y → Bệnh viện X, nhóm `y-ta`) — một trong hai quy trình kiểm chứng |
 | `examples/packs/education/pack.json` (bản chạy được, v0.2.0) | `chuyentruong` (Tiểu học A1 → Phòng Giáo dục Huyện A, nhóm `hoc-vu` → `van-thu`) — quy trình kia |
 | `scripts/check-health-pack.mjs` + CI | Xác minh ghim (full SHA, HEAD đúng bản ghim, tệp gói không có sửa cục bộ, khóa `chuyentuyen`/`thanhtoan` không trôi) trước khi dùng gói thật |
 
