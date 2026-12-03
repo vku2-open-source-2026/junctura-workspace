@@ -53,6 +53,10 @@ Backend Cổng (`/api`, cùng origin, Node 24, `node:http` và `@junctura/server
 | `JUNCTURA_ASSISTANT_MODEL` | Bắt buộc khi bật trợ lý: tên mô hình gửi tới endpoint. |
 | `JUNCTURA_ASSISTANT_API_KEY` | Tuỳ chọn khi bật: khoá gửi tới endpoint mô hình; không ghi log, không trả về trình duyệt. |
 | `JUNCTURA_ASSISTANT_TIMEOUT_MS` | Tuỳ chọn khi bật: thời gian chờ endpoint mô hình, mặc định 15000 ms (1–120000). Lỗi hoặc hết giờ trả 503 `assistant_unavailable`, không có câu trả lời một nửa. |
+| `JUNCTURA_TRUST_PROXY` | Tuỳ chọn, mặc định `false`. Đặt `true` khi API chạy sau reverse proxy (Caddy): giới hạn tần suất theo địa chỉ lấy hop cuối của `X-Forwarded-For` do proxy tự thêm. Không đặt khi API mở thẳng ra Internet, vì client có thể giả header. |
+| `JUNCTURA_RATE_LIMIT_SESSION` | Tuỳ chọn, mặc định 600: số yêu cầu mỗi phút cho một phiên (băm của bearer token, không lưu token). |
+| `JUNCTURA_RATE_LIMIT_ADDRESS` | Tuỳ chọn, mặc định 300: số yêu cầu mỗi phút cho một địa chỉ khi chưa có token (ví dụ `/api/pack`). |
+| `JUNCTURA_RATE_LIMIT_FAILURES` | Tuỳ chọn, mặc định 60: số lần xác thực thất bại mỗi phút từ một địa chỉ trước khi bị khóa tạm. Vượt giới hạn trả 429 `rate_limited` kèm `Retry-After`. |
 | `OIDC_ISSUER` | Issuer mà token phải mang trong `iss` (mặc định lấy `JUNCTURA_ISSUER`) |
 | `OIDC_KEYS_URL` | Tuỳ chọn: nơi lấy JWKS khi issuer không truy cập được từ trong container |
 

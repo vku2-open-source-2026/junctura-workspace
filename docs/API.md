@@ -93,7 +93,7 @@ Mọi lỗi đều là JSON `{ "error": "<code>", "requestId": "<uuid>?" }`, kh�
 | 422 | `idempotency_key_reused` | `Idempotency-Key` còn hạn đã bị gán cho yêu cầu khác |
 | 422 | `invalid_input` | DX-OS từ chối nội dung bản ghi trong lệnh hoàn tất |
 | 422 | `malware_detected` | Tệp không qua quét mã độc; không bao giờ được công bố |
-| 429 | `rate_limited` | DX-OS giới hạn tần suất cho họ `/v1/me/*`; thử lại sau |
+| 429 | `rate_limited` | API Workspace giới hạn tần suất theo phiên hoặc địa chỉ (xem `JUNCTURA_RATE_LIMIT_*` trong `PORTAL.md`), hoặc DX-OS giới hạn họ `/v1/me/*`; đọc `Retry-After` rồi thử lại |
 | 503 | `junctura_unavailable` | DX-OS không trả lời được hoặc hết giờ; với lệnh ghi, kết quả có thể **không xác định** khi lõi đã nhận lệnh trước khi mất kết nối — xem ngay dưới bảng |
 | 503 | `assistant_unavailable` | Endpoint mô hình của trợ lý hỏi đáp lỗi, hết giờ hoặc trả nội dung không dùng được; không có câu trả lời một nửa |
 
@@ -103,7 +103,7 @@ Mọi thao tác phụ thuộc lệnh gọi DX-OS dùng chung phản hồi 503 `j
 
 ## Idempotency
 
-Các lệnh tạo hoặc hoàn tất hồ sơ nhận `Idempotency-Key` (UUID chữ thường). Key bắt buộc với `POST /api/cases`, `POST /api/tasks/{taskId}/complete` và `POST /api/tasks/{taskId}/files`, tùy chọn với `POST /api/cases/{caseId}/files`, `POST /api/cases/{caseId}/notes`, `POST /api/documents` và `POST /api/notices`. Với lệnh đăng tin, Workspace tạo một key DX-OS mới cho mỗi yêu cầu thiếu key. Ứng dụng phải gửi key của mình để phát lại sau lỗi kết nối.
+Các lệnh tạo hoặc hoàn tất hồ sơ nhận `Idempotency-Key` (UUID chữ thường). Key bắt buộc với `POST /api/cases`, `POST /api/tasks/{taskId}/complete` và `POST /api/tasks/{taskId}/files`, tùy chọn với `POST /api/cases/{caseId}/files`, `POST /api/cases/{caseId}/notes`, `POST /api/documents` và `POST /api/notices`. Với lệnh đăng tin, ghi chú và tải tệp hồ sơ của bảng tin, Workspace dùng `Idempotency-Key` của yêu cầu khi có (sai định dạng trả 400 `invalid_input`) và tạo một key DX-OS mới khi thiếu. Ứng dụng phải gửi key của mình để phát lại sau lỗi kết nối.
 
 - **Gửi lại đúng**: cùng key, cùng thân yêu cầu — trả lại đúng phản hồi đầu tiên trong cửa sổ phát lại, kể cả khi bước đã hoàn tất từ lần đầu. Không nhân đôi hồ sơ, không hoàn tất bước hai lần, không tạo bản ghi thứ hai.
 - **Gửi lại lệch**: cùng key nhưng khác thân yêu cầu — `422 idempotency_key_reused`; dữ liệu cũ giữ nguyên.
