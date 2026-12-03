@@ -3,8 +3,6 @@
 # Reviewed gitleaks false positives in history (commit:file:rule:line). Each is an
 # Idempotency-Key or record UUID in an API example, an acceptance evidence file or a
 # test fixture, not a credential. Add a line only after review.
-b7ec6780948d53dc23bdaf7d99edc20eb80c44c9:server/tests/portal-server.test.mjs:generic-api-key:432
-4b91d88b5377a2c197aa8e5d4f30c2f8c2f0807b:server/tests/portal-server.test.mjs:generic-api-key:432
 95d198e4d99d5657753d38a3bcc5d5c7feb2a517:evidence/20261130T181036Z/session-education.json:generic-api-key:15
 95d198e4d99d5657753d38a3bcc5d5c7feb2a517:evidence/20261130T181036Z/session-education.json:generic-api-key:21
 95d198e4d99d5657753d38a3bcc5d5c7feb2a517:evidence/20261130T181036Z/session-health.json:generic-api-key:15
@@ -19,3 +17,4 @@ b7ec6780948d53dc23bdaf7d99edc20eb80c44c9:server/tests/portal-server.test.mjs:gen
 13b4dbae02831df696a9e3180021982a37979664:examples/api/createCase.forbidden.json:generic-api-key:6
 13b4dbae02831df696a9e3180021982a37979664:examples/api/createCase.success.json:generic-api-key:6
 9f633b0a3edc227f9267ef41d991062896eac931:server/tests/same-client-cases.test.mjs:generic-api-key:27
+a67cdad9f3670080abf32882e0cfa435adc1ab37:server/tests/portal-server.test.mjs:generic-api-key:432
