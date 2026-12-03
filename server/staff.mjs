@@ -25,12 +25,12 @@ const UNIT_PATH = /^\/[a-z][a-z0-9-]{0,62}\/[a-z][a-z0-9-]{1,63}$/;
 const GROUP_PATH = /^\/[a-z][a-z0-9-]{1,63}\/[a-z][a-z0-9-]{1,63}$/;
 
 /**
- * Publication right of the board: the verified group `ban-tin` of the
- * selected unit `so-y-te`, so mere membership of `so-y-te` is not enough to
- * write (provisioning grants it deliberately). Kept exactly as issue #9
- * defined it; any broader board policy is separate work.
+ * Publication right of the board: the verified group `boardGroup` of the
+ * selected unit `boardUnit`, so mere membership of the unit is not enough to
+ * write (provisioning grants it deliberately). Both come from deployment
+ * configuration (`JUNCTURA_BOARD_UNIT`, `JUNCTURA_BOARD_GROUP`); with neither
+ * set nobody can publish and the board stays read-only.
  */
-export const BOARD_GROUP = "ban-tin";
 
 const fail = (status, code) => ({ ok: false, status, code });
 const isText = value => typeof value === "string" && value.length > 0;
@@ -69,8 +69,10 @@ export function isVerifiedIdentity(identity) {
  * are the verified token claims: a nonempty `sub` bound exactly to the
  * response `subject` is required before any membership is granted.
  */
-export function createStaffFor({ expectedTenant, fetchIdentity, facilities = null, boardGroup = BOARD_GROUP } = {}) {
+export function createStaffFor({ expectedTenant, fetchIdentity, facilities = null, boardUnit = null, boardGroup = null } = {}) {
   if (!isText(expectedTenant) || typeof fetchIdentity !== "function") throw new TypeError("expectedTenant and fetchIdentity are required");
+  if ((boardUnit === null) !== (boardGroup === null)) throw new TypeError("boardUnit and boardGroup are set together");
+  if (boardUnit !== null && !(UNIT.test(boardUnit) && UNIT.test(boardGroup))) throw new TypeError("boardUnit and boardGroup must be unit identifiers");
   return async function staffFor(token, claims, requestedUnit = null) {
     const sub = isText(claims?.sub) ? claims.sub : null;
     if (!sub) return fail(403, "forbidden");
@@ -106,7 +108,7 @@ export function createStaffFor({ expectedTenant, fetchIdentity, facilities = nul
         // which matches their last segment against the role groups of the
         // installed pack (`groups[].id`).
         groups: [...identity.groups],
-        canPublish: facility === "so-y-te" && identity.groups.includes(`/${facility}/${boardGroup}`),
+        canPublish: boardUnit !== null && facility === boardUnit && identity.groups.includes(`/${boardUnit}/${boardGroup}`),
       },
     };
   };
