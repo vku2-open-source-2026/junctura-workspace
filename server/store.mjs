@@ -11,6 +11,20 @@ import { randomUUID } from "node:crypto";
 
 export const COLLECTIONS = Object.freeze({ notices: "bang-tin", notes: "ghi-chu", files: "tep-dinh-kem" });
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+
+/**
+ * Creates are sent with an `Idempotency-Key`, which Core requires when it runs
+ * with `STRICT_RECORD_WRITES=true`. A caller that retries passes the same key
+ * (the `Idempotency-Key` request header) and gets the first record back; without
+ * one the write still carries a fresh key.
+ */
+export const idempotencyKeyOf = value => {
+  if (value === undefined || value === null || value === "") return randomUUID();
+  if (typeof value !== "string" || !UUID.test(value)) throw new TypeError("invalid idempotency key");
+  return value;
+};
+
 // The npm SDK release does not know `listRecords(order, cursor)` yet, so listing
 // goes through `request()` directly, matching the /v2/data list contract.
 const MAX_PAGES = 5;
@@ -80,13 +94,15 @@ export async function filesForExecution(junctura, executionId) {
   return items;
 }
 
-export async function createNotice(junctura, { title, body, author, createdAt }) {
-  const record = await junctura.createRecord(COLLECTIONS.notices, { title, body, author, createdAt });
+export async function createNotice(junctura, { title, body, author, createdAt, idempotencyKey }) {
+  const { record } = await junctura.createVersionedRecord(COLLECTIONS.notices, { title, body, author, createdAt },
+    { idempotencyKey: idempotencyKeyOf(idempotencyKey) });
   return { id: record.id, title, body, author, createdAt };
 }
 
-export async function createNote(junctura, { executionId, text: note, author, createdAt }) {
-  const record = await junctura.createRecord(COLLECTIONS.notes, { executionId, text: note, author, createdAt });
+export async function createNote(junctura, { executionId, text: note, author, createdAt, idempotencyKey }) {
+  const { record } = await junctura.createVersionedRecord(COLLECTIONS.notes, { executionId, text: note, author, createdAt },
+    { idempotencyKey: idempotencyKeyOf(idempotencyKey) });
   return { id: record.id, executionId, text: note, author, createdAt };
 }
 
@@ -95,11 +111,12 @@ export async function createNote(junctura, { executionId, text: note, author, cr
  * (including the original file name) as a record; the record id is the fileId
  * the API hands out.
  */
-export async function createFile(junctura, { executionId, name, type, bytes, author, createdAt }) {
+export async function createFile(junctura, { executionId, name, type, bytes, author, createdAt, idempotencyKey }) {
+  const key = idempotencyKeyOf(idempotencyKey);
   const objectId = randomUUID();
   await junctura.putObject(objectId, bytes);
-  const record = await junctura.createRecord(COLLECTIONS.files,
-    { executionId, objectId, name, type, bytes: bytes.length, author, createdAt });
+  const { record } = await junctura.createVersionedRecord(COLLECTIONS.files,
+    { executionId, objectId, name, type, bytes: bytes.length, author, createdAt }, { idempotencyKey: key });
   return { id: record.id, executionId, name, type, bytes: bytes.length, author, createdAt };
 }
 
