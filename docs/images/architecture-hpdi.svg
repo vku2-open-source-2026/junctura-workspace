@@ -13,7 +13,7 @@
 <text x="60" y="117" font-size="12" fill="#4B5B63" font-weight="400" text-anchor="start">Trình duyệt · nhân viên các đơn vị · đăng nhập OIDC + PKCE</text>
 <rect x="510" y="76" width="450" height="52" rx="10" fill="#FFFFFF" stroke="#B7C4CA" stroke-width="1.5"/>
 <text x="530" y="98" font-size="13.5" fill="#1B2A31" font-weight="700" text-anchor="start">Ứng dụng Tầng 3 (gọi API Workspace)</text>
-<text x="530" y="117" font-size="12" fill="#4B5B63" font-weight="400" text-anchor="start">Clinic · Hospital · Pharmacy · Insurance · MyHealth</text>
+<text x="530" y="117" font-size="12" fill="#4B5B63" font-weight="400" text-anchor="start">Các ứng dụng ngành, mỗi ứng dụng một repo riêng</text>
 <line x1="265" y1="128" x2="265" y2="168" stroke="#4B5B63" stroke-width="2" marker-end="url(#ar)"/>
 <line x1="735" y1="128" x2="735" y2="168" stroke="#4B5B63" stroke-width="2" marker-end="url(#ar)"/>
 <rect x="30" y="170" width="940" height="520" rx="14" fill="#E8F4F7" stroke="#176B80" stroke-width="2.5"/>

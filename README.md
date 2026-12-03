@@ -35,7 +35,7 @@ Workspace đi theo thang bốn chiều **H–P–D–I**:
 
 ### Ví dụ
 
-Trạm y tế mở một hồ sơ chuyển tuyến gửi bệnh viện. Bệnh viện thấy việc "Tiếp nhận" trong **Việc hôm nay**, bác sĩ khám và chỉ định, rồi kết quả quay về trạm; cả hai đơn vị cùng thấy một dòng thời gian, mỗi bước đều có người thực hiện và nhật ký. Đổi sang cấu hình ngành giáo dục thì cùng mã nguồn chạy quy trình chuyển trường, không sửa dòng nào.
+Đơn vị A mở một hồ sơ theo biểu mẫu của cấu hình ngành và gửi cho đơn vị B. Đơn vị B thấy việc "Tiếp nhận" trong **Việc hôm nay**, xử lý từng bước, rồi kết quả quay về đơn vị A; cả hai đơn vị cùng thấy một dòng thời gian, mỗi bước đều có người thực hiện và nhật ký. Với cấu hình mẫu Y tế, A là trạm y tế và B là bệnh viện (chuyển tuyến); với cấu hình mẫu Giáo dục, đó là chuyển trường. Cùng một mã nguồn, không sửa dòng nào.
 
 ## Tính năng nổi bật
 
