@@ -5,7 +5,7 @@
 # packages/ui and the app in app/. The pack it presents is fetched at runtime
 # from the backend's public /api/pack route, so one image can serve any pack
 # the backend is configured with (JUNCTURA_PACK_DIR).
-FROM node:25-alpine@sha256:bdf2cca6fe3dabd014ea60163eca3f0f7015fbd5c7ee1b0e9ccb4ced6eb02ef4 AS build
+FROM node:24-alpine@sha256:da569d43a16b0fb87cfd57abdbf55e8bf7175a19683ebca4328bbddb68061a4c AS build
 WORKDIR /workspace
 COPY packages/ui/package.json packages/ui/package-lock.json packages/ui/
 RUN npm --prefix packages/ui ci --ignore-scripts
