@@ -9,4 +9,5 @@ coverage/
 release/
 .env
 .env.*
+!.env.example
 config.json

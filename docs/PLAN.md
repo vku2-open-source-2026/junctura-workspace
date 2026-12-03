@@ -3,23 +3,23 @@
 
 # Kế hoạch triển khai Tầng 2 Junctura Workspace
 
-Workspace là không gian làm việc chung cho các tổ chức nhiều đơn vị. Biểu mẫu, vai trò, danh xưng và quy trình nghiệp vụ đến từ gói ngành. DX-OS giữ bản ghi, tệp, quy trình, định danh và audit. Workspace gọi DX-OS qua `@junctura/server-client` bằng định danh app hoặc thay mặt người dùng. Các app Tầng 3 dùng API Workspace để xử lý hồ sơ và công việc liên đơn vị. [Junctura DX-OS](https://github.com/vku2-open-source-2026/junctura-dxos) · [Junctura Health](https://github.com/vku2-open-source-2026/junctura-health)
+Workspace là không gian làm việc chung cho các tổ chức nhiều đơn vị. Biểu mẫu, vai trò, danh xưng và quy trình nghiệp vụ đến từ cấu hình ngành. DX-OS giữ bản ghi, tệp, quy trình, định danh và audit. Workspace gọi DX-OS qua `@junctura/server-client` bằng định danh app hoặc thay mặt người dùng. Các app Tầng 3 dùng API Workspace để xử lý hồ sơ và công việc liên đơn vị. [Junctura DX-OS](https://github.com/vku2-open-source-2026/junctura-dxos) · [Junctura Health](https://github.com/vku2-open-source-2026/junctura-health)
 
 ## Điểm bắt đầu
 
 - Repo Workspace đã public, dùng Apache-2.0, có Issues và bảo vệ `main`.
 - Nhánh [`import/health-portal`](https://github.com/vku2-open-source-2026/junctura-workspace/tree/import/health-portal) giữ lịch sử `junctura-health/portal` tách bằng `git subtree split`. Việc đầu tiên là đưa cổng vào cấu trúc Workspace và kiểm lại các luồng hiện có.
-- Có thể đặc tả định dạng gói và viết test hợp đồng trước. Dùng bộ giả `createMemoryCore()` của SDK khi có. Nghiệm thu luồng tích hợp trên DX-OS `v0.3.0` đã cập nhật deploy. [Điều kiện phát hành Tầng 1](https://github.com/vku2-open-source-2026/junctura-dxos/issues/50)
+- Có thể đặc tả định dạng cấu hình ngành và viết test hợp đồng trước. Dùng bộ giả `createMemoryCore()` của SDK khi có. Nghiệm thu luồng tích hợp trên DX-OS `v0.3.0` đã cập nhật deploy. [Điều kiện phát hành Tầng 1](https://github.com/vku2-open-source-2026/junctura-dxos/issues/50)
 
 ## Nền tảng Workspace
 
 | Việc | Tệp chính | Xong khi |
 | --- | --- | --- |
 | Chuyển cổng từ Junctura Health và giữ lịch sử | `app/`, `server/`, Compose, Dockerfile và CI | Các luồng hiện có của cổng chạy được và CI, REUSE xanh |
-| Đặc tả định dạng gói | `docs/PACK_FORMAT.md`, `schemas/pack.schema.json` | Gói Y tế và Giáo dục bản nháp đều qua schema |
-| Tách giao diện dùng chung | `packages/ui/` | `@junctura/ui@0.1.0` có 21 thành phần, token, font và style. `@junctura/health-ui` build được với gói này |
-| Trung lập hóa nội dung, phiên và dữ liệu | `app/src/`, cấu hình Vite | Nhãn ngành, danh sách app, hợp đồng và quy trình lấy từ gói đã cài. `check:neutral` xanh |
-| Thêm bộ đọc gói và lệnh `pack:install` | `server/packs.mjs`, `scripts/pack-install.mjs` | Sau khi định dạng gói và API danh bạ, workflow sẵn sàng, cài được gói Giáo dục nháp trên stack trống |
+| Đặc tả định dạng cấu hình ngành | `docs/PACK_FORMAT.md`, `schemas/pack.schema.json` | Cấu hình Y tế và Giáo dục bản nháp đều qua schema |
+| Tách giao diện dùng chung | `packages/ui/` | `@junctura/ui@0.1.0` có 21 thành phần, token, font và style. `@junctura/health-ui` build được với cấu hình ngành này |
+| Trung lập hóa nội dung, phiên và dữ liệu | `app/src/`, cấu hình Vite | Nhãn ngành, danh sách app, hợp đồng và quy trình lấy từ cấu hình ngành đã cài. `check:neutral` xanh |
+| Thêm bộ đọc cấu hình ngành và lệnh `pack:install` | `server/packs.mjs`, `scripts/pack-install.mjs` | Sau khi định dạng cấu hình ngành và API danh bạ, workflow sẵn sàng, cài được cấu hình Giáo dục nháp trên stack trống |
 | Thêm kiểm tra trung lập và lưu trữ | `scripts/`, CI | `check:neutral` và `check:storage` chạy trong CI |
 | Đọc nhân sự qua danh bạ DX-OS | `server/staff.mjs` | Danh sách nhân sự lấy từ directory sau khi API sẵn sàng. `check:storage` xanh |
 
@@ -40,17 +40,17 @@ junctura-workspace/
 
 Khung repo gồm Compose, Dockerfile, LICENSE, LICENSES, NOTICE, REUSE, README, CHANGELOG, CONTRIBUTING, SECURITY và mẫu issue.
 
-## Gói ngành và dữ liệu
+## Cấu hình ngành và dữ liệu
 
-Gói gồm `pack.json`, BPMN và `units.json`. Manifest mô tả nhãn, loại đơn vị, loại hồ sơ, nhóm gửi và nhận, hạn xử lý, biểu mẫu và lựa chọn quyết định của từng bước. `pack:install` tạo loại đơn vị, nhóm và đơn vị mẫu qua API DX-OS, nạp BPMN và ghi `ws_packs`.
+Cấu hình ngành gồm `pack.json`, BPMN và `units.json`. Manifest mô tả nhãn, loại đơn vị, loại hồ sơ, nhóm gửi và nhận, hạn xử lý, biểu mẫu và lựa chọn quyết định của từng bước. `pack:install` tạo loại đơn vị, nhóm và đơn vị mẫu qua API DX-OS, nạp BPMN và ghi `ws_packs`.
 
-- Gói Giáo dục ở `examples/packs/education/` có hai trường, một phòng giáo dục và hai loại hồ sơ **chuyển trường** và **cấp bản sao học bạ**. Luồng chạy với DX-OS và Workspace.
-- Gói Y tế ở `junctura-health/pack/` có quy trình **chuyển tuyến** và **thanh toán**. Dùng cả hai gói để kiểm chứng cài, nâng phiên bản, gỡ và đổi gói bằng cấu hình. Workspace ghim bản Health mang gói trong `.junctura-health-version` (bản ghim hiện hành: Health PR #47, `a8917031…`) và CI kiểm gói thật bằng `readPack` qua `scripts/check-health-pack.mjs`.
+- Cấu hình Giáo dục ở `examples/packs/education/` có hai trường, một phòng giáo dục và hai loại hồ sơ **chuyển trường** và **cấp bản sao học bạ**. Luồng chạy với DX-OS và Workspace.
+- Cấu hình Y tế ở `junctura-health/pack/` có quy trình **chuyển tuyến** và **thanh toán**. Dùng cả hai cấu hình ngành để kiểm chứng cài, nâng phiên bản, gỡ và đổi cấu hình ngành bằng cấu hình. Workspace ghim bản Health mang cấu hình ngành trong `.junctura-health-version` (bản ghim hiện hành: Health PR #47, `a8917031…`) và CI kiểm cấu hình ngành thật bằng `readPack` qua `scripts/check-health-pack.mjs`.
 
 | Dữ liệu Workspace | Lưu ở DX-OS |
 | --- | --- |
 | Đơn vị, loại đơn vị, thành viên, nhóm | Directory và Keycloak groups |
-| Gói đã cài | `ws_packs` và workflow definitions |
+| Cấu hình ngành đã cài | `ws_packs` và workflow definitions |
 | Hồ sơ | Workflow execution (execution là bản ghi hồ sơ; không có `ws_cases` cho same-client/Tầng 3) |
 | Bước xử lý, quyết định, lý do | Lịch sử workflow |
 | Ghi chú và tệp | `ws_case_notes`, `/v2/objects` gắn `recordRef` |
@@ -67,9 +67,9 @@ Báo cáo Điều hành đếm từ aggregate workflow execution (`GET /v1/workf
 | Bảng tin | Đăng, ghim và lọc người nhận qua `ws_notices` | Lọc bản ghi theo trường chỉ mục |
 | Danh bạ | Tìm đơn vị và người theo tên từ danh bạ DX-OS | Directory |
 | Tài liệu đơn vị | Tải lên, quét mã độc và liệt kê theo nhãn | Object storage, nhãn và liên kết bản ghi |
-| Hồ sơ liên đơn vị | Mở theo biểu mẫu gói, quyết định kèm lý do, tệp, ghi chú và dòng thời gian. Chạy được luồng chuyển tuyến trong Workspace | Hoàn tất bước, quyền nhóm, lịch sử workflow và tệp |
-| Thư viện loại hồ sơ | Xem sơ đồ, biểu mẫu, nhóm và hạn của cả hai gói | Bộ đọc gói |
-| Quản lý gói | Cài, nâng phiên bản, gỡ. Đổi Giáo dục ↔ Y tế bằng cấu hình | Lệnh cài gói và hai gói mẫu |
+| Hồ sơ liên đơn vị | Mở theo biểu mẫu cấu hình ngành, quyết định kèm lý do, tệp, ghi chú và dòng thời gian. Chạy được luồng chuyển tuyến trong Workspace | Hoàn tất bước, quyền nhóm, lịch sử workflow và tệp |
+| Thư viện loại hồ sơ | Xem sơ đồ, biểu mẫu, nhóm và hạn của cả hai cấu hình ngành | Bộ đọc cấu hình ngành |
+| Quản lý cấu hình ngành | Cài, nâng phiên bản, gỡ. Đổi Giáo dục ↔ Y tế bằng cấu hình | Lệnh cài cấu hình ngành và hai cấu hình mẫu |
 | Điều hành và CSV | Số theo trạng thái, loại, đơn vị và ngày khớp dữ liệu. CSV mở được bằng bảng tính | API tổng hợp, hộp việc và hạn xử lý |
 | Đối soát audit | Tìm được lượt mở hồ sơ theo đơn vị, hành động và đối tượng. Xem kết quả xác minh và tải NDJSON kèm đầu chuỗi băm | Quyền đọc, xác minh và xuất audit |
 | API cho Tầng 3 | Test hợp đồng và tài liệu `docs/API.md` xanh | Hồ sơ liên đơn vị và hoàn tất bước kèm ghi bản ghi |
@@ -92,10 +92,10 @@ Xác thực bằng token người dùng rồi gọi DX-OS thay mặt người đ
 
 ## Phát hành và demo
 
-- Chạy CI với kiểm tra trung lập, lưu trữ, REUSE và hợp đồng API. Kiểm thử tích hợp trên stack thật, gồm đổi gói và tạo lại container để đối chiếu dữ liệu vẫn ở DX-OS.
-- Kiểm thử ba mức gồm DX-OS, DX-OS với Workspace và hai gói lần lượt, rồi toàn bộ bộ Y tế với registry và các app. Kiểm tra quy trình chuyển tuyến chạy trong Workspace khi tắt Clinic và Hospital.
-- Kiểm tra cài trên máy sạch theo README. Mục tiêu là người mới cài được mỗi mức demo trong ba lệnh và dưới 15 phút. Quét bảo mật trước triển khai và xử lý lỗi mức cao. Hoàn thiện README, CONTRIBUTING, SECURITY và mẫu issue. Môi trường demo Workspace với gói Y tế dùng `workspace.junctura.studio`, dữ liệu mẫu chuẩn hóa và tài khoản demo chỉ xem.
-- Mục tiêu phát hành là Workspace `0.1.0` và `@junctura/ui` `0.1.0`. Gói nguồn, SHA-256, SBOM và release notes đi qua workflow phát hành dùng chung của DX-OS. Cập nhật phiên bản đã kiểm chung trong `junctura-health/suite.json` cho Junctura Suite 2026.12.
+- Chạy CI với kiểm tra trung lập, lưu trữ, REUSE và hợp đồng API. Kiểm thử tích hợp trên stack thật, gồm đổi cấu hình ngành và tạo lại container để đối chiếu dữ liệu vẫn ở DX-OS.
+- Kiểm thử ba mức gồm DX-OS, DX-OS với Workspace và hai cấu hình ngành lần lượt, rồi toàn bộ bộ Y tế với registry và các app. Kiểm tra quy trình chuyển tuyến chạy trong Workspace khi tắt Clinic và Hospital.
+- Kiểm tra cài trên máy sạch theo README. Mục tiêu là người mới cài được mỗi mức demo trong ba lệnh và dưới 15 phút. Quét bảo mật trước triển khai và xử lý lỗi mức cao. Hoàn thiện README, CONTRIBUTING, SECURITY và mẫu issue. Môi trường demo Workspace với cấu hình Y tế dùng `workspace.junctura.studio`, dữ liệu mẫu chuẩn hóa và tài khoản demo chỉ xem.
+- Mục tiêu phát hành là Workspace `0.1.0` và `@junctura/ui` `0.1.0`. tệp nguồn phát hành, SHA-256, SBOM và release notes đi qua workflow phát hành dùng chung của DX-OS. Cập nhật phiên bản đã kiểm chung trong `junctura-health/suite.json` cho Junctura Suite 2026.12.
 
 Diễn tập cả ba mức demo, chuẩn bị video dự phòng và chạy kiểm thử tích hợp của Junctura Health với đúng các phiên bản ghi trong `suite.json`.
 
