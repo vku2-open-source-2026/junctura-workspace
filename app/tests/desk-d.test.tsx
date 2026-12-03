@@ -240,7 +240,7 @@ describe("processing time", () => {
 describe("audit classification", () => {
   it("labels the known execution events and counts by family", () => {
     expect(eventLabel("execution.subject_accessed")).toBe("Thực thi năng lực (chủ dữ liệu bị truy cập)");
-    expect(eventLabel("execution.emergency_access")).toBe("Truy cập cấp cứu");
+    expect(eventLabel("execution.emergency_access")).toBe("Truy cập khẩn cấp");
     expect(eventLabel("grant.activated")).toBe("Cấp quyền");
     expect(eventFamilyCounts(AUDIT.items)).toEqual([
       { family: "execution", count: 2 },

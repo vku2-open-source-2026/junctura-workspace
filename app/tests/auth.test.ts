@@ -130,7 +130,7 @@ describe("portal config", () => {
     await expect(loadConfig(fetchJson(base))).resolves.toEqual(base);
     await expect(loadConfig(fetchJson({ ...base, oidcMode: "same-client" }))).resolves.toEqual({ ...base, oidcMode: "same-client" });
     expect(fallbackConfig("https://workspace.junctura.studio")).toEqual({
-      juncturaUrl: "", issuer: "https://workspace.junctura.studio/identity/realms/junctura", clientId: "health-portal-web",
+      juncturaUrl: "", issuer: "https://workspace.junctura.studio/identity/realms/junctura", clientId: "workspace-portal-web",
     });
   });
   it("falls back to the default when the mode is malformed", async () => {

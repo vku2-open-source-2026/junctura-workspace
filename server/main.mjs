@@ -11,7 +11,6 @@
 //                           address is not reachable from here (like `keysBase` of the demo servers)
 //   PORT / HOST             listen address, default 127.0.0.1:5190
 import { createServer } from "node:http";
-import { fileURLToPath } from "node:url";
 import { createJuncturaClient } from "@junctura/server-client";
 import { createAccessReviewService } from "./access-review.mjs";
 import { createApp } from "./app.mjs";
@@ -28,7 +27,6 @@ import { createTaskCore, createTaskReferences } from "./tasks.mjs";
 import { createTokenRedemption } from "./oidc-token.mjs";
 import { createWorkspace } from "./workspace-api.mjs";
 
-const WEB_CLIENT_ID = "health-portal-web";
 const DEFAULT_PORT = 5190;
 
 const env = process.env;
@@ -93,19 +91,18 @@ if (portalMode === "same-client") {
   }
   verifier = createVerifier({ issuer, keysBase, clientId: backendClientId });
 } else {
-  verifier = createVerifier({ issuer, keysBase, clientId: WEB_CLIENT_ID });
+  verifier = createVerifier({ issuer, keysBase, clientId: required("OIDC_WEB_CLIENT_ID") });
 }
 
 // The pack the portal presents: one industry pack directory on disk, read with
 // the shared preflight reader. Deployment chooses the pack by configuration
-// (JUNCTURA_PACK_DIR, a fixture pack under examples/packs/); the default is
-// the sample pack in that directory. A missing or malformed pack stops the
+// (JUNCTURA_PACK_DIR is required, for instance a fixture pack under
+// examples/packs/); there is no default pack. A missing or malformed pack stops the
 // backend before it serves. The public projection is what `GET /api/pack`
 // serves; the same read also keeps the pack's own unit fixtures for the
 // same-client case routes, which resolve receiver units and step routing
 // server-side (they never reach the public projection).
-const packDir = env.JUNCTURA_PACK_DIR
-  ?? fileURLToPath(new URL("../examples/packs/health", import.meta.url));
+const packDir = required("JUNCTURA_PACK_DIR");
 
 let pack;
 try {
@@ -138,7 +135,17 @@ const fetchIdentity = async token => {
 
 /** Staff identity from the Directory: verified membership of the caller, no fallback. */
 const expectedTenant = required("JUNCTURA_TENANT");
-const staffFor = createStaffFor({ expectedTenant, fetchIdentity });
+// The board's publication right is a deployment choice: a unit and one of its
+// groups. Leave both unset to keep the board read-only.
+const boardUnit = env.JUNCTURA_BOARD_UNIT || null;
+const boardGroup = env.JUNCTURA_BOARD_GROUP || null;
+let staffFor;
+try {
+  staffFor = createStaffFor({ expectedTenant, fetchIdentity, boardUnit, boardGroup });
+} catch (error) {
+  console.error(`JUNCTURA_BOARD_UNIT and JUNCTURA_BOARD_GROUP must be set together, as unit identifiers: ${error.message}`);
+  process.exit(1);
+}
 
 /** Profile existence on Layer 1, with the caller's own token; never logged. */
 const fetchExecution = async (executionId, token) => {
