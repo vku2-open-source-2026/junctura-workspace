@@ -7,6 +7,7 @@ import { Badge } from "./Badge";
 import { Button } from "./Button";
 import { PublicControls } from "./DisplayPrefs";
 import { JuncturaMark } from "./JuncturaMark";
+import { SkipLink } from "./Safety";
 
 export interface LandingItem { icon?: ReactNode; title: string; text: string }
 export interface LandingBlock<T = LandingItem> { title: string; lead?: string; items: T[] }
@@ -71,6 +72,7 @@ export function LandingPage({ product, badge, headline, lead, note, signInLabel 
 
   return (
     <div className="min-h-dvh bg-app text-ink">
+      <SkipLink />
       <header className="sticky top-0 z-30 border-b border-line bg-surface/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
           <JuncturaMark product={product} size={30} />
@@ -86,7 +88,7 @@ export function LandingPage({ product, badge, headline, lead, note, signInLabel 
         </div>
       </header>
 
-      <main>
+      <main id="main" tabIndex={-1} className="outline-none">
         <section className="mx-auto grid max-w-6xl items-center gap-12 px-5 py-14 lg:grid-cols-[5fr_6fr] lg:py-20">
           <div>
             {badge && <Badge tone="ok" className="mb-5" icon={<Sparkles aria-hidden className="size-3.5" />}>{badge}</Badge>}
