@@ -70,7 +70,7 @@ Thiết lập cho người vận hành (không đưa credential vào trình duy�
 
 ## Chạy dev
 
-Từ thư mục gốc Workspace, dùng Node 24 (phiên bản CI nằm trong `.node-version`). Giao diện build được **chỉ từ kho này** (`packages/ui` + `app`): không cần checkout Junctura Health để chạy cổng. Checkout Health ghim (`.junctura-health-version`, hiện là Health PR #47 `53b0a404…`) chỉ còn là đầu vào của CI để kiểm gói Y tế thật qua `scripts/check-health-pack.mjs`.
+Từ thư mục gốc Workspace, dùng Node 24 (phiên bản CI nằm trong `.node-version`). Giao diện build được **chỉ từ kho này** (`packages/ui` + `app`): không cần checkout Junctura Health để chạy cổng. Checkout Health ghim (`.junctura-health-version`, hiện là Health PR #47 `a8917031…`) chỉ còn là đầu vào của CI để kiểm gói Y tế thật qua `scripts/check-health-pack.mjs`.
 
 ```sh
 npm --prefix packages/ui ci

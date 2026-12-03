@@ -1,7 +1,7 @@
 {
   "pack": "health",
   "recordType": "chuyen-tuyen",
-  "description": "Quy trình chuyển tuyến của gói Y tế ghim (.junctura-health/pack tại .junctura-health-version 53b0a404…): y tá nhóm y-ta của Trạm Y tế xã Y mở hồ sơ với Idempotency-Key, định tuyến về Bệnh viện X (đơn vị định tuyến mặc định lưu lúc mở), với taskUnits ghi đè bước phản hồi phan-hoi-ket-qua về chính trạm gửi (BPMN kết thúc tại trạm); trạm liệt kê execution trong tư cách gửi, bệnh viện tra cứu đúng caseId dưới token của mình và thấy cùng một execution; phát lại cùng key cùng thân trả lại biên nhận gốc với đúng một execution. Biên nhận trong fixture là tập khẳng định rút gọn caseId/dueAt của biên nhận ủy quyền.",
+  "description": "Quy trình chuyển tuyến của gói Y tế ghim (.junctura-health/pack tại .junctura-health-version a8917031…): y tá nhóm y-ta của Trạm Y tế xã Y mở hồ sơ với Idempotency-Key, định tuyến về Bệnh viện X (đơn vị định tuyến mặc định lưu lúc mở), với taskUnits ghi đè bước phản hồi phan-hoi-ket-qua về chính trạm gửi (BPMN kết thúc tại trạm); trạm liệt kê execution trong tư cách gửi, bệnh viện tra cứu đúng caseId dưới token của mình và thấy cùng một execution; phát lại cùng key cùng thân trả lại biên nhận gốc với đúng một execution. Biên nhận trong fixture là tập khẳng định rút gọn caseId/dueAt của biên nhận ủy quyền.",
   "open": {
     "request": {
       "headers": { "Idempotency-Key": "4f2b6d81-0a3c-4e7f-9b5d-2c8e1a6f4d90" },
