@@ -13,11 +13,20 @@ import { test } from "node:test";
 import { createApp } from "../app.mjs";
 import { AuthError, createVerifier } from "../jwt.mjs";
 import { createStaffFor, isVerifiedIdentity } from "../staff.mjs";
+import { createRoleService } from "../roles.mjs";
+import { fakeBackend } from "./fake-grants.mjs";
 
-// The board right is deployment configuration; the tests configure one board.
-const BOARD_UNIT = "so-y-te";
+// The right to publish is a stored Workspace role, not a Directory group: the
+// tests hand `createStaffFor` a role lookup in which every account of Sở Y tế
+// is a publisher except the member `nhanvien.soyte`.
 const BOARD_GROUP = "ban-tin";
-const BOARD = { boardUnit: BOARD_UNIT, boardGroup: BOARD_GROUP };
+const PUBLISHER = {
+  roles: [{ id: "publisher", name: "Người đăng thông báo", permissions: ["notices.publish"] }],
+  permissions: ["notices.publish"],
+};
+const NO_ROLE = { roles: [], permissions: [] };
+const BOARD = { rolesFor: async ({ username, facility }) => facility === "so-y-te" && username !== "nhanvien.soyte" ? PUBLISHER : NO_ROLE };
+const MEMBER = { username: "nhanvien.soyte", displayName: "Nhân viên Sở Y tế", facility: "so-y-te" };
 const NOW = () => new Date("2026-11-19T01:02:03.000Z");
 const STAMP = "2026-11-19T01:02:03.000Z";
 const EXEC = "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0";
@@ -161,7 +170,7 @@ test("staff identity is the caller's verified Directory identity, unit by unit",
   });
   const outcome = await staffFor("tok", { sub: "login-42", preferred_username: "ysi.tramyte" }, null);
   assert.ok(outcome.ok);
-  assert.deepEqual(outcome.staff, { username: "ysi.tramyte", displayName: "Y sĩ Lê Thị Hoa", facility: "tram-y-te", groups: [], canPublish: false });
+  assert.deepEqual(outcome.staff, { username: "ysi.tramyte", displayName: "Y sĩ Lê Thị Hoa", facility: "tram-y-te", groups: [], roles: [], permissions: [], canPublish: false });
   assert.deepEqual(seen, ["tok"], "the caller's own token, nothing else");
   const coordinator = createStaffFor({ ...BOARD, expectedTenant: TENANT, fetchIdentity: async () => ({ status: 200, body: identityBody() }) });
   assert.ok((await coordinator("t", { sub: "login-42", preferred_username: "quantri.soyte" }, null)).staff.canPublish, "the verified board group carries the publication right");
@@ -240,7 +249,7 @@ test("several verified units fail closed unless the caller names one the members
     fetchIdentity: async () => ({ status: 200, body: identityBody({ units, groups, preferredUsername: undefined }) }),
   });
   assert.deepEqual(await staffFor("t", { sub: "login-42", preferred_username: "ysi" }, null), { ok: false, status: 403, code: "forbidden" }, "several units without an explicit choice fail closed, whatever the order");
-  assert.deepEqual((await staffFor("t", { sub: "login-42", preferred_username: "ysi" }, "benh-vien")).staff, { username: "ysi", displayName: "Quản trị Sở Y tế", facility: "benh-vien", groups: [`/so-y-te/${BOARD_GROUP}`], canPublish: false }, "an explicit unit of the verified membership is honoured");
+  assert.deepEqual((await staffFor("t", { sub: "login-42", preferred_username: "ysi" }, "benh-vien")).staff, { username: "ysi", displayName: "Quản trị Sở Y tế", facility: "benh-vien", groups: [`/so-y-te/${BOARD_GROUP}`], roles: [], permissions: [], canPublish: false }, "an explicit unit of the verified membership is honoured");
   assert.deepEqual((await staffFor("t", { sub: "login-42", preferred_username: "ysi" }, "so-y-te")).staff.canPublish, true, "the group right travels with the selected unit");
   assert.deepEqual(await staffFor("t", { sub: "login-42", preferred_username: "ysi" }, "nha-thuoc"), { ok: false, status: 403, code: "forbidden" }, "a unit outside the verified membership is refused");
   assert.deepEqual(await staffFor("t", { sub: "login-42", preferred_username: "ysi" }, "So_YTe"), { ok: false, status: 400, code: "invalid_input" }, "a malformed unit name is bad input");
@@ -273,6 +282,8 @@ test("GET /api/me answers the staff identity of the token, groups included", asy
       facility: "so-y-te",
       groups: [`/so-y-te/${BOARD_GROUP}`],
       canPublish: true,
+      roles: [{ id: "publisher", name: "Người đăng thông báo" }],
+      permissions: ["notices.publish"],
       features: { assistant: false },
       capabilities: noCaps,
     });
@@ -286,6 +297,8 @@ test("GET /api/me answers the staff identity of the token, groups included", asy
       facility: "tram-y-te",
       groups: [],
       canPublish: false,
+      roles: [],
+      permissions: [],
       features: { assistant: false },
       capabilities: noCaps,
     });
@@ -487,30 +500,29 @@ test("repeated failed sign-ins lock one address out, not the others", async () =
   });
 });
 
-test("the board right follows the configured unit and group, and is off when none is configured", async () => {
-  const staffOf = (options, units, groups) => createStaffFor({
-    ...options,
+test("the publication right is the stored role of the account on its selected unit", async () => {
+  const staffOf = rolesFor => createStaffFor({
     expectedTenant: TENANT,
-    fetchIdentity: async () => ({ status: 200, body: identityBody({ units, groups }) }),
+    ...(rolesFor ? { rolesFor } : {}),
+    fetchIdentity: async () => ({ status: 200, body: identityBody({ units: ["so-y-te"], groups: [] }) }),
   });
   const claims = { sub: "login-42", preferred_username: "nv" };
-  const configured = staffOf({ boardUnit: "ban-dieu-hanh", boardGroup: "dang-tin" }, ["ban-dieu-hanh"], ["/ban-dieu-hanh/dang-tin"]);
-  assert.equal((await configured("t", claims)).staff.canPublish, true, "any unit and group pair can be the board");
-  const otherGroup = staffOf({ boardUnit: "ban-dieu-hanh", boardGroup: "dang-tin" }, ["ban-dieu-hanh"], ["/ban-dieu-hanh/khac"]);
-  assert.equal((await otherGroup("t", claims)).staff.canPublish, false, "membership of the unit without the group is not enough");
-  const otherUnit = staffOf({ boardUnit: "ban-dieu-hanh", boardGroup: "dang-tin" }, ["so-y-te"], ["/so-y-te/dang-tin"]);
-  assert.equal((await otherUnit("t", claims)).staff.canPublish, false, "the group of another unit is not enough");
-  const unconfigured = staffOf({}, ["so-y-te"], ["/so-y-te/ban-tin"]);
-  assert.equal((await unconfigured("t", claims)).staff.canPublish, false, "no configured board, no publication right");
-  for (const options of [{ boardUnit: "ban-dieu-hanh" }, { boardGroup: "dang-tin" }, { boardUnit: "Bad Unit", boardGroup: "dang-tin" }]) {
-    assert.throws(() => staffOf(options, [], []), TypeError, JSON.stringify(options));
-  }
+  const seen = [];
+  const publisher = staffOf(async details => { seen.push(details); return PUBLISHER; });
+  const outcome = await publisher("t", claims);
+  assert.equal(outcome.staff.canPublish, true, "the publisher role carries notices.publish");
+  assert.deepEqual(outcome.staff.permissions, ["notices.publish"]);
+  assert.deepEqual(seen, [{ username: "nv", facility: "so-y-te" }], "the lookup gets the login and the selected unit, nothing else");
+  assert.equal((await staffOf(async () => NO_ROLE)("t", claims)).staff.canPublish, false, "no role, no publication right");
+  assert.equal((await staffOf(async () => ({ roles: [{ id: "workspace-admin", name: "Quản trị Workspace", permissions: ["roles.manage"] }], permissions: ["roles.manage"] }))("t", claims)).staff.canPublish, false, "another permission does not publish");
+  assert.equal((await staffOf()("t", claims)).staff.canPublish, false, "without a role lookup nobody publishes");
+  assert.throws(() => staffOf("not a function"), TypeError);
 });
 
-test("the board write right is the verified group of Sở Y tế, not mere membership", async () => {
-  await withServer(deps({ groups: [] }), async (base, provided) => {
+test("the board write right is a stored role, not mere membership of Sở Y tế", async () => {
+  await withServer(deps({ staff: MEMBER }), async (base, provided) => {
     const response = await post(base, "/api/bang-tin", JSON.stringify({ title: "x", body: "y" }), { ...AUTH, "content-type": "application/json" });
-    assert.equal(response.status, 403, "a so-y-te member without the board group may not publish");
+    assert.equal(response.status, 403, "a so-y-te member without the publisher role may not publish");
     assert.equal(provided.records.size, 0);
   });
   await withServer(deps(), async base => {
@@ -728,5 +740,78 @@ test("the token broker receives only the exact absolute route", async () => {
     await fetch(new URL("/api/auth/token?next=1", base), { method: "POST" });
     await fetch(new URL("/api/auth/token/", base), { method: "POST", headers: AUTH });
     assert.deepEqual(calls, ["/api/auth/token?next=1"]);
+  });
+});
+
+/** The app with the real role service over an in-memory grants store; `admin` holds roles.manage. */
+function rolesOf(admins = [ADMIN.username]) {
+  const backend = fakeBackend();
+  const roles = createRoleService({ junctura: backend, admins });
+  const staffFor = createStaffFor({ expectedTenant: TENANT, fetchIdentity: async token => token === "good" ? { status: 200, body: identityBody() } : { status: 401 }, rolesFor: details => roles.permissionsFor(details) });
+  return { backend, roles, staffFor };
+}
+
+async function withRoles(options, run) {
+  const { backend, roles, staffFor } = rolesOf(options?.admins);
+  const provided = { ...deps({ staff: options?.staff ?? ADMIN }), roles, staffFor };
+  const server = createServer(createApp(provided));
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  try {
+    await run(`http://127.0.0.1:${server.address().port}`, backend, roles);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
+}
+
+const JSON_AUTH = { ...AUTH, "content-type": "application/json" };
+
+test("an administrator reads the roles, grants one and revokes it", async () => {
+  await withRoles({}, async (base, backend) => {
+    const me = await (await get(base, "/api/me")).json();
+    assert.deepEqual(me.permissions, ["roles.manage"]);
+    assert.deepEqual(me.roles, [{ id: "workspace-admin", name: "Quản trị Workspace" }]);
+    const list = await (await get(base, "/api/roles")).json();
+    assert.deepEqual(list.permissions, ["notices.publish", "roles.manage"]);
+    assert.deepEqual(list.roles.map(role => role.id), ["workspace-admin", "publisher"]);
+    assert.deepEqual(list.grants, []);
+    const granted = await post(base, "/api/role-grants", JSON.stringify({ username: "lanhdao.bv", unit: "benh-vien-x", role: "publisher" }), JSON_AUTH);
+    assert.equal(granted.status, 201);
+    const grant = await granted.json();
+    assert.equal(grant.grantedBy, ADMIN.username);
+    assert.equal((await (await get(base, "/api/roles")).json()).grants.length, 1);
+    const revoked = await post(base, `/api/role-grants/${grant.id}/revoke`, "{}", JSON_AUTH);
+    assert.equal(revoked.status, 200);
+    assert.equal((await revoked.json()).active, false);
+    assert.equal([...backend.records.values()][0].data.revokedBy, ADMIN.username);
+  });
+});
+
+test("an account without roles.manage cannot read or change roles", async () => {
+  await withRoles({ admins: [] }, async base => {
+    assert.equal((await get(base, "/api/roles")).status, 403);
+    assert.equal((await post(base, "/api/role-grants", JSON.stringify({ username: "x", unit: "so-y-te", role: "publisher" }), JSON_AUTH)).status, 403);
+    assert.equal((await post(base, `/api/role-grants/${EXEC}/revoke`, "{}", JSON_AUTH)).status, 403);
+  });
+});
+
+test("role grants reject unknown fields, unknown roles and bad identifiers", async () => {
+  await withRoles({}, async base => {
+    for (const body of [{ username: "a", unit: "so-y-te", role: "boss" }, { username: "a", unit: "Bad Unit", role: "publisher" }, { username: "a", unit: "so-y-te", role: "publisher", extra: 1 }, { unit: "so-y-te", role: "publisher" }]) {
+      assert.equal((await post(base, "/api/role-grants", JSON.stringify(body), JSON_AUTH)).status, 400, JSON.stringify(body));
+    }
+    assert.equal((await post(base, `/api/role-grants/${EXEC}/revoke`, '{"x":1}', JSON_AUTH)).status, 400);
+    assert.equal((await post(base, "/api/role-grants/not-a-uuid/revoke", "{}", JSON_AUTH)).status, 400);
+    assert.equal((await post(base, `/api/role-grants/${EXEC}/revoke`, "{}", JSON_AUTH)).status, 404);
+  });
+});
+
+test("a granted publisher can then publish, and the author line names the role", async () => {
+  await withRoles({ admins: [], staff: MEMBER }, async (base, backend, roles) => {
+    assert.equal((await post(base, "/api/bang-tin", JSON.stringify({ title: "x", body: "y" }), JSON_AUTH)).status, 403, "no role yet");
+    await roles.grant({ username: MEMBER.username, unit: "so-y-te", role: "publisher", by: "quantri" });
+    const me = await (await get(base, "/api/me")).json();
+    assert.equal(me.canPublish, true);
+    assert.deepEqual(me.permissions, ["notices.publish"]);
+    assert.equal(backend.records.size, 1);
   });
 });

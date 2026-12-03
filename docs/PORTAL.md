@@ -49,7 +49,7 @@ Backend Cổng (`/api`, cùng origin, Node 24, `node:http` và `@junctura/server
 | `JUNCTURA_TENANT` | Tenant mà danh tính đã xác minh phải thuộc (tệp env do `demo:setup` tạo đã mang sẵn) |
 | `JUNCTURA_PACK_DIR` | **Bắt buộc**, không có mặc định: thư mục cấu hình ngành đã cài để phục vụ `GET /api/pack`, ví dụ `examples/packs/education` hoặc `examples/packs/health` (hoặc cấu hình ngành khác theo đặc tả). Thiếu biến hoặc cấu hình ngành hỏng làm backend dừng. |
 | `OIDC_WEB_CLIENT_ID` | Bắt buộc ở chế độ public client mặc định (không đặt `OIDC_PORTAL_MODE`): `azp` mà token của trình duyệt phải mang. Không dùng ở `same-client`, nơi client ứng dụng tự là client công khai. |
-| `JUNCTURA_BOARD_UNIT`, `JUNCTURA_BOARD_GROUP` | Tuỳ chọn, đặt cùng nhau: đơn vị và nhóm có quyền đăng bảng tin. Người dùng chỉ đăng được khi chọn đơn vị này và có nhóm đã xác minh `/{đơn vị}/{nhóm}`; thành viên đơn vị chưa đủ. Không đặt thì bảng tin chỉ đọc (`POST /api/notices` trả 403). Đặt một biến thiếu biến kia làm backend dừng. |
+| `JUNCTURA_WORKSPACE_ADMINS` | Tuỳ chọn: tên đăng nhập của những người quản trị Workspace đầu tiên, cách nhau bằng dấu phẩy. Họ có quyền `roles.manage` để cấp vai trò (xem [ROLES.md](ROLES.md)); quyền đăng bảng tin đi theo vai trò đã cấp, không còn theo đơn vị và nhóm cấu hình. Không đặt và chưa cấp vai trò nào thì bảng tin chỉ đọc (`POST /api/notices` trả 403). |
 | `JUNCTURA_ASSISTANT_ENABLED` | Tuỳ chọn, mặc định tắt: chỉ `true` mới bật trợ lý hỏi đáp; `false` hoặc bỏ hẳn là tắt. Giá trị khác làm backend dừng. Khi tắt, `POST /api/assistant/ask` trả 404 `feature_disabled`, giao diện ẩn trang và menu. |
 | `JUNCTURA_ASSISTANT_URL` | Bắt buộc khi bật trợ lý: endpoint chat-completions tương thích OpenAI do người vận hành cấu hình; trình duyệt không bao giờ nhận hay gửi URL này. |
 | `JUNCTURA_ASSISTANT_MODEL` | Bắt buộc khi bật trợ lý: tên mô hình gửi tới endpoint. |
@@ -116,7 +116,7 @@ Cấu hình giả này không dùng để triển khai; chỉ route công khai `
 
 ## Docker
 
-Trong tệp `.junctura/portal-api.env`, đặt `JUNCTURA_URL` là địa chỉ HTTPS của DX-OS mà container truy cập được. Ảnh container chép sẵn các cấu hình mẫu và đặt `JUNCTURA_PACK_DIR=/workspace/examples/packs/health`; đặt `JUNCTURA_PACK_DIR` trong tệp env để chọn cấu hình ngành khác (ví dụ `/workspace/examples/packs/education`). Đặt thêm `JUNCTURA_BOARD_UNIT` và `JUNCTURA_BOARD_GROUP` nếu cần bảng tin có người đăng. Có thể chỉ định tệp cấu hình khác qua `PORTAL_API_ENV_FILE`. Nếu cần, đặt `JUNCTURA_UPSTREAM` cho Caddy.
+Trong tệp `.junctura/portal-api.env`, đặt `JUNCTURA_URL` là địa chỉ HTTPS của DX-OS mà container truy cập được. Ảnh container chép sẵn các cấu hình mẫu và đặt `JUNCTURA_PACK_DIR=/workspace/examples/packs/health`; đặt `JUNCTURA_PACK_DIR` trong tệp env để chọn cấu hình ngành khác (ví dụ `/workspace/examples/packs/education`). Đặt thêm `JUNCTURA_WORKSPACE_ADMINS` (tên đăng nhập người quản trị đầu tiên) để có người cấp vai trò đăng bảng tin. Có thể chỉ định tệp cấu hình khác qua `PORTAL_API_ENV_FILE`. Nếu cần, đặt `JUNCTURA_UPSTREAM` cho Caddy.
 
 ```sh
 docker compose up -d --build

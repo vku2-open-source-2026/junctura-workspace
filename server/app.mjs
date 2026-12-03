@@ -29,6 +29,7 @@ import { clientAddress, createRateLimiter, sessionKey } from "./rate-limit.mjs";
 import { COLLECTIONS, createFile, createNote, createNotice, filesForExecution, idempotencyKeyOf, latestNotices, notesForExecution, readFile } from "./store.mjs";
 import { TaskCoreError } from "./tasks.mjs";
 import { WorkspaceError } from "./workspace-api.mjs";
+import { RoleError, ROLES, PERMISSIONS } from "./roles.mjs";
 
 export { ApiError } from "./errors.mjs";
 
@@ -323,7 +324,7 @@ const coreFailure = status => new ApiError(
 );
 
 /** The route returns a response, or throws. `token` is the caller's access token. */
-export function createApp({ verifyToken, junctura, fetchExecution, staffFor, redeemToken, packProjection, core = null, workspace = null, documents = null, search = null, assistant = null, accessReview = null, taskCore, taskReferences, now = () => new Date(), sameClient = null, cases: caseService = null, rateLimit = {} }) {
+export function createApp({ verifyToken, junctura, fetchExecution, staffFor, roles = null, redeemToken, packProjection, core = null, workspace = null, documents = null, search = null, assistant = null, accessReview = null, taskCore, taskReferences, now = () => new Date(), sameClient = null, cases: caseService = null, rateLimit = {} }) {
   const limits = {
     perSession: createRateLimiter({ limit: rateLimit.perSession ?? 600, now: () => now().getTime() }),
     perAddress: createRateLimiter({ limit: rateLimit.perAddress ?? 300, now: () => now().getTime() }),
@@ -871,6 +872,32 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
       return [200, await assistant.ask(caller, { question: input.question })];
     }
 
+    // Roles and who holds them: only an account with `roles.manage` reads or
+    // changes them. The stored grants never leave the backend identity.
+    if (path === "/api/roles" || path === "/api/role-grants" || (segments.length === 4 && segments[0] === "api" && segments[1] === "role-grants")) {
+      if (!roles) throw new ApiError(404, "feature_disabled");
+      if (!(staff.permissions ?? []).includes(PERMISSIONS.ROLES_MANAGE)) throw new ApiError(403, "forbidden");
+      checkQuery(url.searchParams, ["unit"]);
+      if (path === "/api/roles") {
+        if (method !== "GET") return [404, { error: "not_found" }];
+        return [200, {
+          permissions: Object.values(PERMISSIONS),
+          roles: ROLES.map(role => ({ id: role.id, name: role.name, description: role.description, permissions: [...role.permissions] })),
+          grants: await roles.listGrants(),
+        }];
+      }
+      if (path === "/api/role-grants") {
+        if (method !== "POST") return [404, { error: "not_found" }];
+        const input = await readJson(req);
+        if (Object.keys(input).some(key => !["username", "unit", "role"].includes(key))) throw new ApiError(400, "invalid_input");
+        return [201, await roles.grant({ username: input.username, unit: input.unit, role: input.role, by: staff.username })];
+      }
+      if (method !== "POST" || segments[3] !== "revoke") return [404, { error: "not_found" }];
+      const input = await readJson(req);
+      if (Object.keys(input).length !== 0) throw new ApiError(400, "invalid_input");
+      return [200, await roles.revoke({ id: segments[2], by: staff.username })];
+    }
+
     if (path === "/api/me" && method === "GET") {
       return [200, {
         username: staff.username,
@@ -878,6 +905,8 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
         facility: staff.facility,
         groups: staff.groups,
         canPublish: staff.canPublish,
+        roles: (staff.roles ?? []).map(role => ({ id: role.id, name: role.name })),
+        permissions: staff.permissions ?? [],
         features: { assistant: assistant !== null },
         capabilities: await resolveCapabilities(caller),
       }];
@@ -1137,6 +1166,7 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
         error: error.code,
         ...(error.requestId ? { requestId: error.requestId } : {}),
       });
+      if (error instanceof RoleError) return send(res, error.status, { error: error.code });
       if (error instanceof CaseServiceError) return send(res, error.status, { error: error.code });
       if (error instanceof DocumentServiceError) return send(res, error.status, { error: error.code });
       if (error instanceof SearchServiceError) return send(res, error.status, { error: error.code });

@@ -12,6 +12,7 @@ import { DirectoryPage } from "./directory";
 import { DocumentsPage } from "./documents";
 import { SearchPage } from "./search";
 import { AssistantPage } from "./assistant";
+import { RolesPage } from "./roles";
 import { DeskPage } from "./layout";
 import { deskStrings as s } from "./strings";
 
@@ -20,7 +21,7 @@ const NOTICE_FOCUS = /^\/lam-viec\/bang-tin\/([0-9a-f-]{36})$/;
 const DOCUMENT_FOCUS = /^\/lam-viec\/tai-lieu\/([0-9a-f-]{36})$/;
 
 /** Every route prefix that belongs to the desk: the three spaces H, P, D and the old desk home. */
-const DESK_PREFIXES: readonly string[] = ["/lam-viec", "/ho-so", "/dieu-hanh", "/dieu-phoi"];
+const DESK_PREFIXES: readonly string[] = ["/lam-viec", "/ho-so", "/dieu-hanh", "/dieu-phoi", "/quan-tri"];
 
 /** True when the route needs a signed-in staff member (all of H, P, D and the old desk paths). */
 export const isDeskRoute = (route: string): boolean =>
@@ -51,6 +52,7 @@ export function deskPageFor(route: string): ReactNode | null {
   if (!isDeskRoute(route)) return null;
   if (route === "/dieu-hanh" || route.startsWith("/dieu-hanh/")) return dataPageFor(route);
   if (route === "/dieu-phoi" || route.startsWith("/dieu-phoi/")) return <DeskRedirect to="/lam-viec" />;
+  if (route === "/quan-tri/vai-tro") return <RolesPage />;
   if (route === "/lam-viec") return <TodayPage />;
   const noticeFocus = NOTICE_FOCUS.exec(route);
   if (noticeFocus) return <NoticesPage focusId={noticeFocus[1]} />;

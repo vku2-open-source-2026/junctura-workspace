@@ -16,8 +16,9 @@ Repo đang có hai lớp API `/api` cần phân biệt:
 | Route cổng hiện có | Ý nghĩa |
 | --- | --- |
 | `GET /api/pack` | **Công khai, chỉ đọc**: phép chiếu trắng danh sách của cấu hình ngành đã cài (nhãn, loại hồ sơ, nhóm, loại đơn vị, biểu mẫu, hạn, sơ đồ nút–cạnh). Xem ranh giới công khai/không công khai trong [PORTAL.md](PORTAL.md). |
-| `GET /api/me` | Danh tính đã xác minh của người gọi (DX-OS `GET /v1/identity` bằng bearer người dùng; đơn vị là tư cách thành viên đã xác minh, kèm nhóm đã xác minh, quyền đăng bảng tin và cờ tính năng tuỳ chọn `features.assistant`) |
-| `GET`/`POST` `/api/bang-tin` | Bảng tin phối hợp; đăng chỉ với tư cách thành viên đơn vị `JUNCTURA_BOARD_UNIT` kèm nhóm đã xác minh `/{đơn vị}/{JUNCTURA_BOARD_GROUP}` (chưa cấu hình thì chỉ đọc) |
+| `GET /api/me` | Danh tính đã xác minh của người gọi (DX-OS `GET /v1/identity` bằng bearer người dùng; đơn vị là tư cách thành viên đã xác minh, kèm nhóm đã xác minh, `roles` và `permissions` của Workspace, quyền đăng bảng tin và cờ tính năng tuỳ chọn `features.assistant`) |
+| `GET`/`POST` `/api/bang-tin` | Bảng tin phối hợp; đăng chỉ với quyền `notices.publish` của một vai trò đã cấp (xem [ROLES.md](ROLES.md)); chưa ai được cấp thì chỉ đọc |
+| `GET /api/roles`, `POST /api/role-grants`, `POST /api/role-grants/{id}/revoke` | Bảng vai trò → quyền, cấp và thu hồi vai trò; chỉ người có quyền `roles.manage`, người khác nhận 403 |
 | `GET`/`POST` `/api/ho-so/{executionId}/ghi-chu` | Ghi chú trên hồ sơ |
 | `GET`/`POST` `/api/ho-so/{executionId}/tep` | Tệp đính kèm trên hồ sơ |
 | `GET /api/tep/{fileId}` | Tải tệp đính kèm |

@@ -4,7 +4,7 @@
 import { useMemo, type ReactNode } from "react";
 import { AppShell, type NavGroup, type SearchResult } from "@junctura/ui";
 import {
-  ArrowLeftRight, BookUser, ClipboardList, Database, FilePlus2, FolderOpen, LayoutDashboard, Megaphone, MessageCircle, Network, Search, ShieldAlert, ShieldCheck, Sun,
+  ArrowLeftRight, BookUser, ClipboardList, Database, FilePlus2, FolderOpen, KeyRound, LayoutDashboard, Megaphone, MessageCircle, Network, Search, ShieldAlert, ShieldCheck, Sun,
 } from "lucide-react";
 import type { SearchPage as SearchApiPage } from "./data";
 import { searchTargetPath } from "./data";
@@ -22,6 +22,7 @@ const ICONS: Record<string, ReactNode> = {
   [ASSISTANT_ROUTE]: <MessageCircle className="size-4" />,
   "/ho-so": <ClipboardList className="size-4" />,
   "/ho-so/mo": <FilePlus2 className="size-4" />,
+  "/quan-tri/vai-tro": <KeyRound className="size-4" />,
   "/dieu-hanh": <LayoutDashboard className="size-4" />,
   "/dieu-hanh/doi-soat": <ShieldCheck className="size-4" />,
   "/dieu-hanh/hau-kiem": <ShieldAlert className="size-4" />,
@@ -53,10 +54,20 @@ function canSeeOperateRoute(path: string, capabilities: DeskStaff["capabilities"
 export function navFor(staff: DeskStaff, pack: PackProjection | null): NavGroup[] {
   const assistant = staff.features?.assistant === true;
   const canOpen = openableWorkflows(pack, staff).length > 0;
+  const permissions = staff.permissions ?? [];
   return DESK_ROUTES.flatMap(group => {
     let children = group.children;
+    // A doctor or nurse sees only the screens they work in: the directory and
+    // the administration pages appear once the account holds a Workspace role.
+    if (group.path === "/lam-viec" && permissions.length === 0) {
+      children = children.filter(child => child.path !== "/lam-viec/danh-ba");
+    }
+    if (group.path === "/quan-tri") {
+      children = permissions.includes("roles.manage") ? children : [];
+    }
     if (group.path === "/lam-viec" && assistant) {
-      children = [...children.slice(0, 5), { path: ASSISTANT_ROUTE, label: s.nav.assistant }, ...children.slice(5)];
+      const at = children.findIndex(child => child.path === "/lam-viec/tim-kiem") + 1;
+      children = [...children.slice(0, at), { path: ASSISTANT_ROUTE, label: s.nav.assistant }, ...children.slice(at)];
     } else if (group.path === "/ho-so" && !canOpen) {
       children = children.filter(child => child.path !== "/ho-so/mo");
     } else if (group.path === "/dieu-hanh") {

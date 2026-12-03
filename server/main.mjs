@@ -21,6 +21,7 @@ import { createDocumentService } from "./documents.mjs";
 import { createVerifier } from "./jwt.mjs";
 import { projectPack } from "./pack-projection.mjs";
 import { readPack } from "./packs.mjs";
+import { createRoleService } from "./roles.mjs";
 import { createSearchService } from "./search.mjs";
 import { createStaffFor } from "./staff.mjs";
 import { createTaskCore, createTaskReferences } from "./tasks.mjs";
@@ -135,15 +136,18 @@ const fetchIdentity = async token => {
 
 /** Staff identity from the Directory: verified membership of the caller, no fallback. */
 const expectedTenant = required("JUNCTURA_TENANT");
-// The board's publication right is a deployment choice: a unit and one of its
-// groups. Leave both unset to keep the board read-only.
-const boardUnit = env.JUNCTURA_BOARD_UNIT || null;
-const boardGroup = env.JUNCTURA_BOARD_GROUP || null;
+// Rights inside the Workspace are roles the Workspace stores itself
+// (server/roles.mjs). The first administrators are named by deployment
+// configuration, because nobody can grant a role before one exists.
+const roles = createRoleService({
+  junctura,
+  admins: (env.JUNCTURA_WORKSPACE_ADMINS ?? "").split(",").map(name => name.trim()).filter(Boolean),
+});
 let staffFor;
 try {
-  staffFor = createStaffFor({ expectedTenant, fetchIdentity, boardUnit, boardGroup });
+  staffFor = createStaffFor({ expectedTenant, fetchIdentity, rolesFor: details => roles.permissionsFor(details) });
 } catch (error) {
-  console.error(`JUNCTURA_BOARD_UNIT and JUNCTURA_BOARD_GROUP must be set together, as unit identifiers: ${error.message}`);
+  console.error(`Cannot create the staff resolver: ${error.message}`);
   process.exit(1);
 }
 
@@ -251,7 +255,7 @@ const rateLimit = {
 const taskCore = createTaskCore(core);
 const taskReferences = createTaskReferences(backendClientSecret);
 const server = createServer(createApp({
-  verifyToken: verifier, junctura, fetchExecution, staffFor, packProjection, redeemToken, core, workspace, documents, search, assistant, accessReview, sameClient, cases: caseService, taskCore, taskReferences, rateLimit,
+  verifyToken: verifier, junctura, fetchExecution, staffFor, roles, packProjection, redeemToken, core, workspace, documents, search, assistant, accessReview, sameClient, cases: caseService, taskCore, taskReferences, rateLimit,
 }));
 server.listen(port, host, () => {
   console.log(`Junctura Workspace portal API listening on http://${host}:${server.address().port}`);

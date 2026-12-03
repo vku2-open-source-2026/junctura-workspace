@@ -179,6 +179,7 @@ Lệnh tạo và hoàn tất việc cần `Idempotency-Key`. Đặc tả đầy 
 | --- | --- |
 | [Cổng và biến môi trường](docs/PORTAL.md) | Cổng, backend, cấp tư cách thành viên, chế độ đăng nhập |
 | [API Workspace](docs/API.md) | Hợp đồng cho Tầng 3 và các route của cổng |
+| [Vai trò và quyền](docs/ROLES.md) | Ai được đăng thông báo, ai cấp vai trò, vì sao Tầng 1 không giữ vai trò nghiệp vụ |
 | [Định dạng cấu hình ngành](docs/PACK_FORMAT.md) | Định dạng v1 và cách kiểm tra |
 | [Nghiệm thu](docs/ACCEPTANCE.md) | Kết quả chạy trên stack thật |
 | [Runbook](docs/RUNBOOK.md) · [Kế hoạch Tầng 2](docs/PLAN.md) | Chạy thử toàn bộ suite; kế hoạch triển khai |
