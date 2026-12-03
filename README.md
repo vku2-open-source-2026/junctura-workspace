@@ -73,6 +73,19 @@ Trạm y tế mở một hồ sơ chuyển tuyến gửi bệnh viện. Bệnh v
 | Không ghi cứng tên ngành | `check:neutral` chạy trong CI |
 | Không lưu trữ cục bộ | `check:storage` chạy trong CI; dữ liệu nằm ở các collection `ws_*` của Tầng 1 |
 
+### Bốn mô-đun H–P–D–I
+
+<p align="center">
+  <a href="docs/images/architecture-hpdi.svg"><img src="docs/images/architecture-hpdi.svg" alt="Kiến trúc Tầng 2: bốn mô-đun H Làm việc, P Hồ sơ, D Điều hành, I Trợ lý, mỗi mô-đun với các tuyến API và các dịch vụ Tầng 1 mà nó dùng." width="860"></a>
+</p>
+
+| Mô-đun | Màn hình | Tuyến API | Dịch vụ Tầng 1 dùng |
+| --- | --- | --- | --- |
+| **H · Con người số** (Làm việc) | Việc hôm nay, Bảng tin, Danh bạ, Tài liệu đơn vị, Tìm kiếm | `/api/tasks`, `/api/notices`, `/api/directory`, `/api/documents`, `/api/search` | Định danh, Danh bạ, Dữ liệu, Tệp, Tìm kiếm |
+| **P · Quy trình số** (Hồ sơ) | Mở hồ sơ mới, Danh sách hồ sơ, chi tiết và lịch sử | `/api/cases`, `/api/tasks/{id}/complete`, `…/notes`, `…/files` | Quy trình, Dữ liệu, Tệp |
+| **D · Dữ liệu số** (Điều hành) | Số liệu điều hành, Đối soát nhật ký, Rà soát truy cập ngoại lệ | `/api/operations/summary`, `/api/audit/*`, `/api/exceptional-accesses` | Quy trình (tổng hợp), Kiểm toán |
+| **I · Trí tuệ số** (Trợ lý) | Hỏi đáp trong cổng (tuỳ chọn, tắt mặc định) | `/api/assistant/ask` | Tìm kiếm (kiểm quyền từng kết quả) |
+
 ### Bên trong Tầng 2
 
 | Thành phần | Công nghệ | Vai trò |
