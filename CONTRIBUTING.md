@@ -21,7 +21,7 @@ Các lệnh dưới đây khớp với workflow `Checks` trong `.github/workflow
 | `python -m pip install -r requirements-reuse.txt && reuse lint` | Kiểm tra metadata bản quyền REUSE/SPDX |
 | `docker compose config --quiet` | Kiểm tra cấu hình Compose |
 | `npm run test:guards` | Chạy kiểm thử fixture của các CI guard (Node ghim, không cần cài phụ thuộc) |
-| `npm run check:hygiene -- --range <a>..<b>` | CI guard: từ chối dấu vết công cụ/ghi công trong thông điệp commit và tiêu đề/nội dung PR (CI chạy cho PR; `PR_TITLE`, `PR_BODY` đọc từ biến môi trường) |
+| `npm run check:hygiene -- --range <a>..<b>` | CI guard: từ chối tác giả/người commit là bot hay công cụ AI, trailer đồng tác giả nêu danh tính đó, và dấu vết công cụ/ghi công trong thông điệp commit và tiêu đề/nội dung PR (CI chạy cho PR; `PR_TITLE`, `PR_BODY` đọc từ biến môi trường) |
 | `npm run check:neutral` | CI guard `check:neutral`: mã chạy của cổng không mang từ vựng/dữ liệu/import ngành cứng và không import nguồn Health, demo/seed cũ; ngoại lệ được ghi lý do trong `scripts/sector-neutral-allowlist.json` (mục không còn dùng sẽ bị báo lỗi) |
 | `npm run check:storage` | CI guard `check:storage`: mã chạy không lưu dữ liệu nghiệp vụ vào SQLite, không ghi tệp host tuỳ ý, không đọc seed ở production và không đọc `.env` của kho khác; ngoại lệ nằm trong `scripts/storage-allowlist.json` |
 | `npm --prefix server ci` | Cài phụ thuộc backend |
