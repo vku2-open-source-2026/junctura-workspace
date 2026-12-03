@@ -20,7 +20,7 @@
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-DXOS_DIR=${DXOS_DIR:-/home/nguyen/jx-acc-dxos}
+DXOS_DIR=${DXOS_DIR:?set DXOS_DIR to a disposable jx-* worktree of junctura-dxos}
 DXOS_PORT=${DXOS_PORT:-18080}
 PORTAL_PORT=${PORTAL_PORT:-5180}
 TENANT=${JUNCTURA_ACCEPTANCE_TENANT:-production}
@@ -138,7 +138,7 @@ require_command flock
 require_command timeout
 [[ -d "$DXOS_DIR" ]] || die "DXOS_DIR does not exist: $DXOS_DIR"
 [[ "$(basename "$DXOS_DIR")" == jx-* ]] || die "DXOS_DIR must be a jx-* disposable worktree"
-[[ "$(cd "$DXOS_DIR" && pwd -P)" != "/home/nguyen/junctura-dxos" ]] || die "refusing to touch /home/nguyen/junctura-dxos"
+[[ "$(cd "$DXOS_DIR" && pwd -P)" != "$(cd "$ROOT/.." && pwd -P)/junctura-dxos" ]] || die "refusing to touch the shared junctura-dxos checkout"
 [[ "$COMPOSE_PROJECT_NAME" == jx-* ]] || die "COMPOSE_PROJECT_NAME must start with jx-"
 [[ "$TENANT" == "production" || "$TENANT" == "demo" ]] || die "JUNCTURA_ACCEPTANCE_TENANT must be production or demo"
 [[ "$DXOS_PORT" =~ ^[0-9]{1,5}$ ]] || die "DXOS_PORT must be a port number"

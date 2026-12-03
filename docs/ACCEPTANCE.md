@@ -25,7 +25,7 @@ bash scripts/acceptance.sh
 KEEP_STACKS=1 bash scripts/acceptance.sh
 ```
 
-Các biến có thể đổi: `DXOS_DIR` (mặc định `/home/nguyen/jx-acc-dxos`),
+Các biến có thể đổi: `DXOS_DIR` (bắt buộc đặt: một worktree dùng một lần của DX-OS, tên bắt đầu bằng `jx-`),
 `DXOS_PORT` (18080), `PORTAL_PORT` (5180), `JUNCTURA_ACCEPTANCE_TENANT`
 (`production`), `COMPOSE_PROJECT_NAME` (phải bắt đầu bằng `jx-`),
 `EVIDENCE_DIR`, `SECRET_DIR`, `DXOS_PUBLIC_URL`.
@@ -71,7 +71,7 @@ trong worktree DX-OS và để chính DX-OS nạp môi trường bằng `--env-f
 Nó chạy `scripts/dev-stack.sh` và các lệnh `npm run` của DX-OS bằng
 `flock /tmp/jx-stack.lock` trong đúng worktree `jx-*`. Workspace là một Compose project
 riêng (`jx-ws27-acc`), không bao giờ đụng stack `junctura`, `junctura-health*`
-hay `/home/nguyen/junctura-dxos`. Hai service dùng `network_mode: host` để
+hay checkout `junctura-dxos` dùng chung. Hai service dùng `network_mode: host` để
 backend gọi gateway qua loopback đúng điều kiện phát triển của DX-OS; Caddy chỉ
 lắng nghe `127.0.0.1:$PORTAL_PORT` và API chỉ lắng nghe `127.0.0.1:5190`, nên
 không mở thêm cổng ra ngoài loopback. Đây là cấu hình của compose riêng sinh
