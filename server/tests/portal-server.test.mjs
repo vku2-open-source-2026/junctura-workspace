@@ -12,8 +12,12 @@ import { generateKeyPairSync, sign } from "node:crypto";
 import { test } from "node:test";
 import { createApp } from "../app.mjs";
 import { AuthError, createVerifier } from "../jwt.mjs";
-import { BOARD_GROUP, createStaffFor, isVerifiedIdentity } from "../staff.mjs";
+import { createStaffFor, isVerifiedIdentity } from "../staff.mjs";
 
+// The board right is deployment configuration; the tests configure one board.
+const BOARD_UNIT = "so-y-te";
+const BOARD_GROUP = "ban-tin";
+const BOARD = { boardUnit: BOARD_UNIT, boardGroup: BOARD_GROUP };
 const NOW = () => new Date("2026-11-19T01:02:03.000Z");
 const STAMP = "2026-11-19T01:02:03.000Z";
 const EXEC = "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0";
@@ -128,7 +132,7 @@ function deps({ staff = ADMIN, units, groups, tenant = TENANT, preferredUsername
 
 /** The app under test: the real Directory resolver over the fake identity answer. */
 function appOf(provided) {
-  return createApp({ ...provided, staffFor: createStaffFor({ expectedTenant: TENANT, fetchIdentity: provided.fetchIdentity }) });
+  return createApp({ ...provided, staffFor: createStaffFor({ ...BOARD, expectedTenant: TENANT, fetchIdentity: provided.fetchIdentity }) });
 }
 
 async function withServer(provided, run) {
@@ -148,6 +152,7 @@ const get = (base, path, headers = AUTH) => fetch(new URL(path, base), { headers
 test("staff identity is the caller's verified Directory identity, unit by unit", async () => {
   const seen = [];
   const staffFor = createStaffFor({
+    ...BOARD,
     expectedTenant: TENANT,
     fetchIdentity: async token => {
       seen.push(token);
@@ -158,14 +163,14 @@ test("staff identity is the caller's verified Directory identity, unit by unit",
   assert.ok(outcome.ok);
   assert.deepEqual(outcome.staff, { username: "ysi.tramyte", displayName: "Y sĩ Lê Thị Hoa", facility: "tram-y-te", groups: [], canPublish: false });
   assert.deepEqual(seen, ["tok"], "the caller's own token, nothing else");
-  const coordinator = createStaffFor({ expectedTenant: TENANT, fetchIdentity: async () => ({ status: 200, body: identityBody() }) });
+  const coordinator = createStaffFor({ ...BOARD, expectedTenant: TENANT, fetchIdentity: async () => ({ status: 200, body: identityBody() }) });
   assert.ok((await coordinator("t", { sub: "login-42", preferred_username: "quantri.soyte" }, null)).staff.canPublish, "the verified board group carries the publication right");
   assert.throws(() => createStaffFor({ fetchIdentity: async () => ({ status: 200 }) }), TypeError, "the expected tenant is required");
-  assert.throws(() => createStaffFor({ expectedTenant: TENANT }), TypeError, "the identity fetch is required");
+  assert.throws(() => createStaffFor({ ...BOARD, expectedTenant: TENANT }), TypeError, "the identity fetch is required");
 });
 
 test("the verified local sub must be nonempty and match the response subject exactly", async () => {
-  const staffFor = createStaffFor({ expectedTenant: TENANT, fetchIdentity: async () => ({ status: 200, body: identityBody() }) });
+  const staffFor = createStaffFor({ ...BOARD, expectedTenant: TENANT, fetchIdentity: async () => ({ status: 200, body: identityBody() }) });
   assert.deepEqual(await staffFor("t", { preferred_username: "quantri.soyte" }, null), { ok: false, status: 403, code: "forbidden" }, "no sub, no membership");
   assert.deepEqual(await staffFor("t", { sub: "", preferred_username: "quantri.soyte" }, null), { ok: false, status: 403, code: "forbidden" }, "an empty sub is no sub");
   assert.deepEqual(await staffFor("t", { sub: "different-user", preferred_username: "another" }, null), { ok: false, status: 403, code: "forbidden" }, "a token of another subject is not the verified identity, whatever the username says");
@@ -174,6 +179,7 @@ test("the verified local sub must be nonempty and match the response subject exa
 
 test("a caller of another tenant is refused before any facility is chosen", async () => {
   const staffFor = createStaffFor({
+    ...BOARD,
     expectedTenant: TENANT,
     fetchIdentity: async () => ({ status: 200, body: identityBody({ tenant: "tenant-other" }) }),
   });
@@ -220,7 +226,7 @@ test("upstream answers are separated: authorization is passed through, the rest 
     [200, { ok: false, status: 503, code: "junctura_unavailable" }, { status: 200, body: "không phải json" }],
   ];
   for (const [status, expected, answer] of cases) {
-    const staffFor = createStaffFor({ expectedTenant: TENANT, fetchIdentity: async () => answer ?? { status } });
+    const staffFor = createStaffFor({ ...BOARD, expectedTenant: TENANT, fetchIdentity: async () => answer ?? { status } });
     assert.deepEqual(await staffFor("t", { sub: "login-42", preferred_username: "quantri.soyte" }, null), expected, `upstream ${status}`);
   }
 });
@@ -229,6 +235,7 @@ test("several verified units fail closed unless the caller names one the members
   const units = ["tram-y-te", "benh-vien", "so-y-te"];
   const groups = [`/so-y-te/${BOARD_GROUP}`];
   const staffFor = createStaffFor({
+    ...BOARD,
     expectedTenant: TENANT,
     fetchIdentity: async () => ({ status: 200, body: identityBody({ units, groups, preferredUsername: undefined }) }),
   });
@@ -241,11 +248,13 @@ test("several verified units fail closed unless the caller names one the members
   // unit, whatever sector it belongs to. A deployment that wants a restriction
   // passes the accepted units explicitly.
   const neutral = createStaffFor({
+    ...BOARD,
     expectedTenant: TENANT,
     fetchIdentity: async () => ({ status: 200, body: identityBody({ units: ["truong"], groups: [] }) }),
   });
   assert.ok((await neutral("t", { sub: "login-42", preferred_username: "nv-truong" }, null)).ok, "a staff member of any verified unit signs in with their own membership");
   const restricted = createStaffFor({
+    ...BOARD,
     expectedTenant: TENANT,
     facilities: new Set(["truong"]),
     fetchIdentity: async () => ({ status: 200, body: identityBody({ units: ["hoi-dong"] }) }),
@@ -476,6 +485,26 @@ test("repeated failed sign-ins lock one address out, not the others", async () =
     assert.equal((await get(base, "/api/bang-tin", from("198.51.100.7"))).status, 429);
     assert.equal((await get(base, "/api/bang-tin", { ...from("198.51.100.8"), authorization: "Bearer good" })).status, 200);
   });
+});
+
+test("the board right follows the configured unit and group, and is off when none is configured", async () => {
+  const staffOf = (options, units, groups) => createStaffFor({
+    ...options,
+    expectedTenant: TENANT,
+    fetchIdentity: async () => ({ status: 200, body: identityBody({ units, groups }) }),
+  });
+  const claims = { sub: "login-42", preferred_username: "nv" };
+  const configured = staffOf({ boardUnit: "ban-dieu-hanh", boardGroup: "dang-tin" }, ["ban-dieu-hanh"], ["/ban-dieu-hanh/dang-tin"]);
+  assert.equal((await configured("t", claims)).staff.canPublish, true, "any unit and group pair can be the board");
+  const otherGroup = staffOf({ boardUnit: "ban-dieu-hanh", boardGroup: "dang-tin" }, ["ban-dieu-hanh"], ["/ban-dieu-hanh/khac"]);
+  assert.equal((await otherGroup("t", claims)).staff.canPublish, false, "membership of the unit without the group is not enough");
+  const otherUnit = staffOf({ boardUnit: "ban-dieu-hanh", boardGroup: "dang-tin" }, ["so-y-te"], ["/so-y-te/dang-tin"]);
+  assert.equal((await otherUnit("t", claims)).staff.canPublish, false, "the group of another unit is not enough");
+  const unconfigured = staffOf({}, ["so-y-te"], ["/so-y-te/ban-tin"]);
+  assert.equal((await unconfigured("t", claims)).staff.canPublish, false, "no configured board, no publication right");
+  for (const options of [{ boardUnit: "ban-dieu-hanh" }, { boardGroup: "dang-tin" }, { boardUnit: "Bad Unit", boardGroup: "dang-tin" }]) {
+    assert.throws(() => staffOf(options, [], []), TypeError, JSON.stringify(options));
+  }
 });
 
 test("the board write right is the verified group of Sở Y tế, not mere membership", async () => {

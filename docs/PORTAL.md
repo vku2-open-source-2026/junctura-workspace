@@ -6,7 +6,7 @@
 Ứng dụng giao diện của **Tầng 2**, không gian làm việc chung cho tổ chức nhiều đơn vị. Gồm hai phần:
 
 - **Phần công khai** (`#/`, `#/hop-dong`, `#/quy-trinh`, `#/co-so`): Tầng 2 là gì, **thư viện loại hồ sơ** của gói đang cài (`#/hop-dong`, từng loại có sơ đồ quy trình, biểu mẫu, nhóm được phép và hạn xử lý), quy trình BPMN (`#/quy-trinh`) và các loại đơn vị (`#/co-so`). Nội dung lấy lúc chạy từ `GET /api/pack` — không nhãn gói nào được ghim vào bản build.
-- **Không gian làm việc** (cần đăng nhập Junctura, OIDC + PKCE; client `health-portal-web` ở chế độ mặc định, hoặc client ứng dụng đã đăng ký ở `same-client`), theo thứ tự H → P → D:
+- **Không gian làm việc** (cần đăng nhập Junctura, OIDC + PKCE; client công khai do `OIDC_WEB_CLIENT_ID` đặt tên ở chế độ mặc định, hoặc client ứng dụng đã đăng ký ở `same-client`), theo thứ tự H → P → D:
   - **H · Con người số, Làm việc** (`#/lam-viec`): việc hôm nay của đơn vị, bảng tin của đơn vị điều phối, danh bạ liên thông (`/v1/directory`), kho tài liệu đơn vị (`#/lam-viec/tai-lieu`: tải lên có quét mã độc, nhãn, liên kết hồ sơ, chia sẻ chỉ đọc), tìm kiếm hợp nhất (`#/lam-viec/tim-kiem`: hồ sơ, bảng tin và tài liệu trong phạm vi quyền đọc), và trợ lý hỏi đáp tuỳ chọn (`#/lam-viec/tro-ly`: tắt mặc định; khi bật chỉ trả lời từ bảng tin và tài liệu người hỏi được đọc, luôn kèm nguồn).
   - **P · Quy trình số, Hồ sơ** (`#/ho-so`): mở hồ sơ theo biểu mẫu mở của gói, hoàn tất bước, trao đổi và tệp đính kèm. Chạy trên API workflow của Tầng 1; hồ sơ không chứa dữ liệu chuyên môn.
   - **D · Dữ liệu số, Điều hành** (`#/dieu-hanh`): số liệu sống: số hồ sơ theo trạng thái, loại, đơn vị gửi, đơn vị nhận và ngày bắt đầu lấy từ aggregate workflow execution của DX-OS kèm nguồn truy vấn tái lập được và xuất CSV UTF-8; hồ sơ chờ theo đơn vị, thời gian xử lý, trao đổi dữ liệu, đối soát audit (lọc đơn vị/hành động/đối tượng/thời gian, xác minh chuỗi băm, tải NDJSON kèm đầu chuỗi), hậu kiểm truy cập ngoại lệ của đơn vị quản lý (`#/dieu-hanh/hau-kiem`: hàng đợi, lý do truy cập, kết luận và người xử lý), bản đồ dữ liệu của từng đơn vị (chỉ số đếm, không nội dung), luồng quy trình giữa các loại đơn vị.
@@ -47,7 +47,9 @@ Backend Cổng (`/api`, cùng origin, Node 24, `node:http` và `@junctura/server
 | `OIDC_PORTAL_ORIGIN` | Bắt buộc khi bật `same-client`: origin chính xác của cổng (ví dụ `https://health.example.org`, không kèm đường dẫn); request tới broker phải có `Origin` khớp chính xác |
 | `OIDC_PORTAL_REDIRECT_URI` | Bắt buộc khi bật `same-client`: redirect URI chính xác đã đăng ký với client, khớp URL trình duyệt quay về sau đăng nhập (ví dụ `https://health.example.org/`) |
 | `JUNCTURA_TENANT` | Tenant mà danh tính đã xác minh phải thuộc (tệp env do `demo:setup` tạo đã mang sẵn) |
-| `JUNCTURA_PACK_DIR` | Thư mục gói đã cài để phục vụ `GET /api/pack`; mặc định `examples/packs/health`, đổi thành `examples/packs/education` (hoặc gói khác theo đặc tả) để trình bày gói khác. Gói hỏng làm backend dừng. |
+| `JUNCTURA_PACK_DIR` | **Bắt buộc**, không có mặc định: thư mục gói đã cài để phục vụ `GET /api/pack`, ví dụ `examples/packs/education` hoặc `examples/packs/health` (hoặc gói khác theo đặc tả). Thiếu biến hoặc gói hỏng làm backend dừng. |
+| `OIDC_WEB_CLIENT_ID` | Bắt buộc ở chế độ public client mặc định (không đặt `OIDC_PORTAL_MODE`): `azp` mà token của trình duyệt phải mang. Không dùng ở `same-client`, nơi client ứng dụng tự là client công khai. |
+| `JUNCTURA_BOARD_UNIT`, `JUNCTURA_BOARD_GROUP` | Tuỳ chọn, đặt cùng nhau: đơn vị và nhóm có quyền đăng bảng tin. Người dùng chỉ đăng được khi chọn đơn vị này và có nhóm đã xác minh `/{đơn vị}/{nhóm}`; thành viên đơn vị chưa đủ. Không đặt thì bảng tin chỉ đọc (`POST /api/notices` trả 403). Đặt một biến thiếu biến kia làm backend dừng. |
 | `JUNCTURA_ASSISTANT_ENABLED` | Tuỳ chọn, mặc định tắt: chỉ `true` mới bật trợ lý hỏi đáp; `false` hoặc bỏ hẳn là tắt. Giá trị khác làm backend dừng. Khi tắt, `POST /api/assistant/ask` trả 404 `feature_disabled`, giao diện ẩn trang và menu. |
 | `JUNCTURA_ASSISTANT_URL` | Bắt buộc khi bật trợ lý: endpoint chat-completions tương thích OpenAI do người vận hành cấu hình; trình duyệt không bao giờ nhận hay gửi URL này. |
 | `JUNCTURA_ASSISTANT_MODEL` | Bắt buộc khi bật trợ lý: tên mô hình gửi tới endpoint. |
@@ -64,7 +66,7 @@ Chế độ `same-client` là tuỳ chọn bật rõ ràng, không phải mặc 
 
 Broker chỉ nhận grant `authorization_code` + PKCE (các grant khác, kể cả `refresh_token`, bị từ chối 400 `unsupported_grant_type`) và chỉ đổi mã; nó không trả `refresh_token` hay `refresh_expires_in` kể cả khi upstream có. DX-OS ổn định cố ý không cấp refresh token cho client ứng dụng đã đăng ký (`use.refresh.tokens=false`) để giữ chính sách grant/assignment đã áp dụng, nên không có cơ chế làm mới ẩn: broker trả access token ngắn hạn kèm thời hạn (`expires_in`) và `id_token` dùng cho đăng xuất. Khi access token hết hạn, yêu cầu API nhận 401, phiên trong bộ nhớ bị xoá và cổng trình bày đăng nhập lại — không tự thử làm mới. Phạm vi này không thêm scope API hay thay đổi API nào.
 
-Tệp công khai `config.json` vẫn giữ `juncturaUrl`, `issuer`, `clientId`. **Thiếu `oidcMode` là hợp lệ** và giữ chế độ public client cũ (bản demo desktop dùng `clientId: "health-portal-web"` và không đặt `oidcMode`). Bật broker bằng cách thêm `"oidcMode": "same-client"`. Ở chế độ này, `clientId` công khai phải trùng **chính xác** `JUNCTURA_APP_CLIENT_ID`, `issuer` phải trùng **chính xác** `OIDC_ISSUER`, và client confidential đã đăng ký phải hỗ trợ luồng authorization-code + PKCE tiêu chuẩn cùng thông tin đăng nhập service account, với redirect URI chính xác; việc cấp refresh token cho client ứng dụng đã đăng ký vẫn theo hành vi đăng ký hiện có của DX-OS (không bật thêm). Một giá trị `oidcMode` sai hình dạng (không phải `undefined` hay `"same-client"`) làm giao diện coi `config.json` là hỏng và rơi về cấu hình mặc định như trước.
+Tệp công khai `config.json` vẫn giữ `juncturaUrl`, `issuer`, `clientId`. **Thiếu `oidcMode` là hợp lệ** và giữ chế độ public client cũ (chế độ public client dùng `clientId` trùng `OIDC_WEB_CLIENT_ID` và không đặt `oidcMode`). Bật broker bằng cách thêm `"oidcMode": "same-client"`. Ở chế độ này, `clientId` công khai phải trùng **chính xác** `JUNCTURA_APP_CLIENT_ID`, `issuer` phải trùng **chính xác** `OIDC_ISSUER`, và client confidential đã đăng ký phải hỗ trợ luồng authorization-code + PKCE tiêu chuẩn cùng thông tin đăng nhập service account, với redirect URI chính xác; việc cấp refresh token cho client ứng dụng đã đăng ký vẫn theo hành vi đăng ký hiện có của DX-OS (không bật thêm). Một giá trị `oidcMode` sai hình dạng (không phải `undefined` hay `"same-client"`) làm giao diện coi `config.json` là hỏng và rơi về cấu hình mặc định như trước.
 
 Thiết lập cho người vận hành (không đưa credential vào trình duyệt):
 
@@ -83,7 +85,7 @@ npm --prefix app ci
 npm --prefix app run dev
 ```
 
-Giao diện mở tại http://localhost:5180 và nạp phép chiếu gói qua `GET /api/pack` của backend (Vite chuyển tiếp `/api` tới `http://127.0.0.1:5190`), nên trang công khai hiện gói ngay cả khi chưa đăng nhập. Để đăng nhập và dùng các trang gọi API, chạy Junctura DX-OS rồi dùng `npm run demo:setup` trong checkout Junctura Health để đăng ký ứng dụng. Sao chép tệp `.junctura/demo/junctura-health-portal.env` mà lệnh tạo ở repo Health vào `.junctura/portal-api.env` ở Workspace. Chạy backend bằng `node --env-file=.junctura/portal-api.env server/main.mjs`.
+Giao diện mở tại http://localhost:5180 và nạp phép chiếu gói qua `GET /api/pack` của backend (Vite chuyển tiếp `/api` tới `http://127.0.0.1:5190`), nên trang công khai hiện gói ngay cả khi chưa đăng nhập. Để đăng nhập và dùng các trang gọi API, chạy Junctura DX-OS rồi dùng `npm run demo:setup` trong checkout Junctura Health để đăng ký ứng dụng. Sao chép tệp `.junctura/demo/junctura-health-portal.env` mà lệnh tạo ở repo Health vào `.junctura/portal-api.env` ở Workspace. Thêm `JUNCTURA_PACK_DIR` (và `OIDC_WEB_CLIENT_ID` nếu không dùng `same-client`) vào tệp đó, rồi chạy backend bằng `node --env-file=.junctura/portal-api.env server/main.mjs`.
 
 Đổi gói đang trình bày bằng cấu hình backend: `JUNCTURA_PACK_DIR=examples/packs/education node --env-file=.junctura/portal-api.env server/main.mjs`. Bản build giao diện giữ nguyên — cùng một bundle hiển thị gói khác ngay sau khi backend đổi cấu hình và tải lại trang.
 
@@ -103,6 +105,7 @@ PORT=5391 \
 JUNCTURA_URL=http://127.0.0.1:18080 \
 OIDC_ISSUER=http://127.0.0.1:18080/identity \
 JUNCTURA_APP_CLIENT_ID=check JUNCTURA_APP_CLIENT_SECRET=check \
+OIDC_WEB_CLIENT_ID=check-web JUNCTURA_PACK_DIR=examples/packs/education \
 JUNCTURA_TENANT=demo node server/main.mjs &
 server_pid=$!
 curl --retry 20 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:5391/api/pack
@@ -113,7 +116,7 @@ Cấu hình giả này không dùng để triển khai; chỉ route công khai `
 
 ## Docker
 
-Trong tệp `.junctura/portal-api.env`, đặt `JUNCTURA_URL` là địa chỉ HTTPS của DX-OS mà container truy cập được. Backend phục vụ gói mặc định (`examples/packs/health`) đã chép vào ảnh; đặt `JUNCTURA_PACK_DIR` trong tệp env để chọn gói khác. Có thể chỉ định tệp cấu hình khác qua `PORTAL_API_ENV_FILE`. Nếu cần, đặt `JUNCTURA_UPSTREAM` cho Caddy.
+Trong tệp `.junctura/portal-api.env`, đặt `JUNCTURA_URL` là địa chỉ HTTPS của DX-OS mà container truy cập được. Ảnh container chép sẵn các gói mẫu và đặt `JUNCTURA_PACK_DIR=/workspace/examples/packs/health`; đặt `JUNCTURA_PACK_DIR` trong tệp env để chọn gói khác (ví dụ `/workspace/examples/packs/education`). Đặt thêm `JUNCTURA_BOARD_UNIT` và `JUNCTURA_BOARD_GROUP` nếu cần bảng tin có người đăng. Có thể chỉ định tệp cấu hình khác qua `PORTAL_API_ENV_FILE`. Nếu cần, đặt `JUNCTURA_UPSTREAM` cho Caddy.
 
 ```sh
 docker compose up -d --build
