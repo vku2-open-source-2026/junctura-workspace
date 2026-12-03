@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Junctura Contributors
 // SPDX-License-Identifier: Apache-2.0
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { describe, expect, it, vi } from "vitest";
@@ -159,5 +159,24 @@ describe("breadcrumbs and sign-in", () => {
     render(<LandingPage product="Workspace" headline="H" lead="L" onSignIn={() => {}} faq={{ title: "Hỏi đáp", items: [{ q: "Q?", a: "A." }] }} />, { wrapper: DisplayPrefsProvider });
     expect(screen.getByRole("button", { name: "Hỏi đáp" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Lợi ích" })).toBeNull();
+  });
+});
+
+describe("AppShell navigation back", () => {
+  it("lets the logo, the product crumb and earlier crumbs lead back", async () => {
+    const onNavigate = vi.fn();
+    render(
+      <DisplayPrefsProvider>
+        <AppShell product="Workspace" nav={NAV} current="records" onNavigate={onNavigate} breadcrumbs={["Hồ sơ 0001"]}>x</AppShell>
+      </DisplayPrefsProvider>,
+    );
+    await userEvent.click(screen.getAllByRole("button", { name: /về trang chính/ })[0]);
+    expect(onNavigate).toHaveBeenLastCalledWith("today");
+    const trail = screen.getByRole("navigation", { name: "Vị trí hiện tại" });
+    await userEvent.click(trail.querySelector("button") as HTMLElement);
+    expect(onNavigate).toHaveBeenLastCalledWith("today");
+    await userEvent.click(within(trail).getByRole("button", { name: "Hồ sơ" }));
+    expect(onNavigate).toHaveBeenLastCalledWith("records");
+    expect(screen.getByText("Hồ sơ 0001").getAttribute("aria-current")).toBe("page");
   });
 });

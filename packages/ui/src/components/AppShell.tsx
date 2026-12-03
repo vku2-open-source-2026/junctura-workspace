@@ -160,7 +160,15 @@ export function AppShell({ product, nav, current, onNavigate, unit, user, onSign
 
   const section = groups.find(group => group.items.some(item => item.id === current));
   const currentItem = flat.find(item => item.id === current);
-  const trail = [section?.label, currentItem?.label, ...(breadcrumbs ?? [])].filter((part, index, all): part is string => Boolean(part) && part !== all[index - 1]);
+  const home = flat[0]?.id;
+  // Earlier levels are links back to where they lead; the last level is the page itself.
+  const rawTrail: { label?: string; target?: string }[] = [
+    { label: section?.label, target: section?.items[0]?.id },
+    { label: currentItem?.label, target: current },
+    ...(breadcrumbs ?? []).map(label => ({ label })),
+  ];
+  const trail = rawTrail.filter((part, index, all): part is { label: string; target?: string } => Boolean(part.label) && part.label !== all[index - 1]?.label);
+  const crumb = "truncate rounded px-1 text-muted transition-colors hover:text-ink focus-visible:outline-2";
   const pill = "inline-flex h-9 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full border border-line bg-surface px-3 text-sm text-ink transition-colors hover:border-brand";
 
   return (
@@ -169,7 +177,11 @@ export function AppShell({ product, nav, current, onNavigate, unit, user, onSign
       <div className="hidden md:block print:hidden">
         <aside aria-label="Điều hướng" className={cn("fixed inset-y-3 left-3 z-40 flex select-none flex-col rounded-xl border border-line bg-surface shadow-card transition-[width] duration-200", collapsed ? "w-[4.5rem]" : "w-64")}>
           <div className={cn("flex items-center border-b border-line px-3 py-3", collapsed ? "justify-center" : "justify-between")}>
-            <JuncturaMark product={product} size={30} showText={!collapsed} />
+            {home ? (
+              <button type="button" onClick={() => go(home)} aria-label={`${product}: về trang chính`} className="cursor-pointer rounded-lg text-left">
+                <JuncturaMark product={product} size={30} showText={!collapsed} />
+              </button>
+            ) : <JuncturaMark product={product} size={30} showText={!collapsed} />}
           </div>
           {unit && <div className="border-b border-line p-2"><StationSwitcher unit={unit} collapsed={collapsed} /></div>}
           <nav aria-label="Chức năng chính" className="flex-1 space-y-3 overflow-y-auto px-2 py-2.5">
@@ -195,15 +207,22 @@ export function AppShell({ product, nav, current, onNavigate, unit, user, onSign
         <div className="sticky top-0 z-30">
           {banner}
           <header className="flex h-14 items-center gap-3 border-b border-line/70 bg-app/90 px-4 backdrop-blur-sm md:px-8 print:hidden">
-          <span className="md:hidden"><JuncturaMark size={28} showText={false} product={product} /></span>
+          <span className="md:hidden">
+            {home ? <button type="button" onClick={() => go(home)} aria-label={`${product}: về trang chính`} className="cursor-pointer rounded-lg"><JuncturaMark size={28} showText={false} product={product} /></button> : <JuncturaMark size={28} showText={false} product={product} />}
+          </span>
           <nav aria-label="Vị trí hiện tại" className="hidden min-w-0 flex-1 items-center gap-1.5 overflow-hidden text-sm text-muted md:flex">
-            <span className="truncate">{product}</span>
-            {trail.map((part, index) => (
-              <span key={`${part}-${index}`} className="flex min-w-0 items-center gap-1.5">
-                <ChevronRight aria-hidden className="size-3.5 shrink-0" />
-                <span aria-current={index === trail.length - 1 ? "page" : undefined} className={cn("truncate", index === trail.length - 1 && "font-semibold text-ink")}>{part}</span>
-              </span>
-            ))}
+            {home ? <button type="button" onClick={() => go(home)} className={cn(crumb, "cursor-pointer")}>{product}</button> : <span className="truncate">{product}</span>}
+            {trail.map((part, index) => {
+              const last = index === trail.length - 1;
+              return (
+                <span key={`${part.label}-${index}`} className="flex min-w-0 items-center gap-1.5">
+                  <ChevronRight aria-hidden className="size-3.5 shrink-0" />
+                  {!last && part.target
+                    ? <button type="button" onClick={() => go(part.target!)} className={cn(crumb, "cursor-pointer")}>{part.label}</button>
+                    : <span aria-current={last ? "page" : undefined} className={cn("truncate", last && "font-semibold text-ink")}>{part.label}</span>}
+                </span>
+              );
+            })}
           </nav>
           <div className="ml-auto flex items-center gap-2">
             {status && <div className="hidden items-center gap-2 lg:flex">{status}</div>}
