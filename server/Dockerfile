@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Junctura Contributors
 # SPDX-License-Identifier: Apache-2.0
 
-FROM node:24-alpine
+FROM node:24-alpine@sha256:da569d43a16b0fb87cfd57abdbf55e8bf7175a19683ebca4328bbddb68061a4c
 WORKDIR /workspace
 COPY server/package.json server/package-lock.json server/
 RUN npm --prefix server ci --omit=dev --ignore-scripts
