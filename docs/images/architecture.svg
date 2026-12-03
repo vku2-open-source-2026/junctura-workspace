@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Junctura Contributors -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 690" width="1200" height="690" role="img" aria-labelledby="t d" font-family="Inter, 'Segoe UI', system-ui, 'DejaVu Sans', Arial, sans-serif">
+<title id="t">Vị trí của Junctura Workspace trong mô hình ba tầng</title><desc id="d">Ứng dụng ngành Tầng 3 gọi API Workspace của Tầng 2; Workspace gọi Junctura DX-OS ở Tầng 1 bằng SDK server-client. Người dùng vào Workspace qua trình duyệt.</desc>
+<defs><marker id="m-red" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M0 1 L9 5 L0 9 z" fill="#E5484D"/></marker><marker id="m-blue" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M0 1 L9 5 L0 9 z" fill="#3E63DD"/></marker><marker id="m-gray" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M0 1 L9 5 L0 9 z" fill="#8A95A5"/></marker><marker id="m-org" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M0 1 L9 5 L0 9 z" fill="#F08A24"/></marker><filter id="sh" x="-10%" y="-10%" width="120%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1B2733" flood-opacity=".10"/></filter><linearGradient id="rail" x1="0" x2="1"><stop offset="0" stop-color="#0F3D38"/><stop offset="1" stop-color="#157A6B"/></linearGradient></defs>
+<rect width="1200" height="690" fill="#FFFFFF"/>
+<rect x="24" y="24" width="52" height="52" rx="12" fill="#157A6B"/>
+<rect x="36" y="40" width="28" height="4.5" rx="2.2" fill="#FFFFFF"/>
+<rect x="36" y="50" width="28" height="4.5" rx="2.2" fill="#FFFFFF"/>
+<rect x="36" y="60" width="16" height="4.5" rx="2.2" fill="#FFFFFF"/>
+<text x="94" y="56" font-size="36" fill="#1B2733" font-weight="700" text-anchor="start">Junctura Workspace</text>
+<text x="94" y="82" font-size="15.5" fill="#52606D" font-weight="400" text-anchor="start">Tầng 2 giữa lõi DX-OS và các ứng dụng ngành</text>
+<line x1="870" y1="32" x2="904" y2="32" stroke="#E5484D" stroke-width="2" marker-end="url(#m-red)"/>
+<text x="914" y="36" font-size="12.5" fill="#52606D" font-weight="400" text-anchor="start">HTTPS công khai</text>
+<line x1="870" y1="51" x2="904" y2="51" stroke="#3E63DD" stroke-width="2" marker-end="url(#m-blue)"/>
+<text x="914" y="55" font-size="12.5" fill="#52606D" font-weight="400" text-anchor="start">Hợp đồng API · Bearer</text>
+<line x1="870" y1="70" x2="904" y2="70" stroke="#8A95A5" stroke-width="2" marker-end="url(#m-gray)"/>
+<text x="914" y="74" font-size="12.5" fill="#52606D" font-weight="400" text-anchor="start">Gọi nội bộ qua SDK</text>
+<rect x="20" y="118" width="32" height="130" rx="7" fill="#7C4DCC"/>
+<text x="36" y="183.0" font-size="12.5" font-weight="700" fill="#FFFFFF" text-anchor="middle" letter-spacing="1.5" transform="rotate(-90 36 183.0)">TẦNG 3</text>
+<rect x="62" y="118" width="1122" height="130" rx="22" fill="#F4EFFB" stroke="#DACCF3" stroke-width="1.2"/>
+<rect x="84" y="105" width="304" height="26" rx="13" fill="#FFFFFF" stroke="#7C4DCC" stroke-width="1.6"/>
+<circle cx="98" cy="118" r="4.5" fill="#7C4DCC"/>
+<text x="110" y="123" font-size="13.5" fill="#1B2733" font-weight="700" text-anchor="start">Tầng 3 · Ứng dụng ngành cắm-rút</text>
+<rect x="84" y="158" width="252" height="70" rx="12" fill="#FFFFFF" filter="url(#sh)"/>
+<rect x="94" y="158" width="232" height="4" rx="2" fill="#7C4DCC"/>
+<text x="210.0" y="192" font-size="16" fill="#1B2733" font-weight="700" text-anchor="middle">Ứng dụng ngành A</text>
+<text x="210.0" y="212" font-size="11.5" fill="#6B7885" font-weight="400" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', Consolas, monospace">repo riêng</text>
+<rect x="354" y="158" width="252" height="70" rx="12" fill="#FFFFFF" filter="url(#sh)"/>
+<rect x="364" y="158" width="232" height="4" rx="2" fill="#7C4DCC"/>
+<text x="480.0" y="192" font-size="16" fill="#1B2733" font-weight="700" text-anchor="middle">Ứng dụng ngành B</text>
+<text x="480.0" y="212" font-size="11.5" fill="#6B7885" font-weight="400" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', Consolas, monospace">repo riêng</text>
+<rect x="624" y="158" width="252" height="70" rx="12" fill="#FFFFFF" filter="url(#sh)"/>
+<rect x="634" y="158" width="232" height="4" rx="2" fill="#7C4DCC"/>
+<text x="750.0" y="192" font-size="16" fill="#1B2733" font-weight="700" text-anchor="middle">Ứng dụng ngành C</text>
+<text x="750.0" y="212" font-size="11.5" fill="#6B7885" font-weight="400" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', Consolas, monospace">repo riêng</text>
+<rect x="894" y="158" width="252" height="70" rx="12" fill="#FFFFFF" filter="url(#sh)"/>
+<rect x="904" y="158" width="232" height="4" rx="2" fill="#7C4DCC"/>
+<text x="1020.0" y="192" font-size="16" fill="#1B2733" font-weight="700" text-anchor="middle">Ứng dụng ngành D</text>
+<text x="1020.0" y="212" font-size="11.5" fill="#6B7885" font-weight="400" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', Consolas, monospace">repo riêng</text>
+<line x1="600" y1="248" x2="600" y2="296" stroke="#3E63DD" stroke-width="2" marker-end="url(#m-blue)"/>
+<rect x="513.5" y="261" width="173" height="22" rx="11" fill="#FFFFFF" stroke="#3E63DD" stroke-width="1.5"/>
+<text x="600" y="276" font-size="11" fill="#3E63DD" font-weight="600" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', Consolas, monospace">API Workspace · Bearer</text>
+<rect x="20" y="300" width="32" height="190" rx="7" fill="#3E63DD"/>
+<text x="36" y="395.0" font-size="12.5" font-weight="700" fill="#FFFFFF" text-anchor="middle" letter-spacing="1.5" transform="rotate(-90 36 395.0)">TẦNG 2</text>
+<rect x="62" y="300" width="1122" height="190" rx="22" fill="#EEF2FD" stroke="#C9D4F5" stroke-width="1.2"/>
+<rect x="84" y="287" width="430" height="26" rx="13" fill="#FFFFFF" stroke="#3E63DD" stroke-width="1.6"/>
+<circle cx="98" cy="300" r="4.5" fill="#3E63DD"/>
+<text x="110" y="305" font-size="13.5" fill="#1B2733" font-weight="700" text-anchor="start">Tầng 2 · Workspace · repo này, trung lập ngành</text>
+<rect x="84" y="340" width="252" height="120" rx="12" fill="#FFFFFF" filter="url(#sh)"/>
+<rect x="94" y="340" width="232" height="4" rx="2" fill="#3E63DD"/>
+<text x="210" y="380" font-size="17" fill="#1B2733" font-weight="700" text-anchor="middle">Cổng web</text>
+<text x="210" y="406" font-size="12" fill="#6B7885" font-weight="400" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', Consolas, monospace">app/ · @junctura/ui</text>
+<text x="210" y="430" font-size="12" fill="#6B7885" font-weight="400" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', Consolas, monospace">H · P · D · I</text>
+<rect x="354" y="340" width="252" height="120" rx="12" fill="#FFFFFF" filter="url(#sh)"/>
+<rect x="364" y="340" width="232" height="4" rx="2" fill="#3E63DD"/>
+<text x="480" y="380" font-size="17" fill="#1B2733" font-weight="700" text-anchor="middle">API /api</text>
+<text x="480" y="406" font-size="12" fill="#6B7885" font-weight="400" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', Consolas, monospace">server/ · Node 24</text>
+<text x="480" y="430" font-size="12" fill="#6B7885" font-weight="400" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', Consolas, monospace">quyền · giới hạn 429</text>
+<rect x="624" y="340" width="252" height="120" rx="12" fill="#FFFFFF" filter="url(#sh)"/>
+<rect x="634" y="340" width="232" height="4" rx="2" fill="#3E63DD"/>
+<text x="750" y="380" font-size="17" fill="#1B2733" font-weight="700" text-anchor="middle">Cấu hình ngành</text>
+<text x="750" y="406" font-size="12" fill="#6B7885" font-weight="400" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', Consolas, monospace">pack.json · units.json</text>
+<text x="750" y="430" font-size="12" fill="#6B7885" font-weight="400" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', Consolas, monospace">quy trình BPMN</text>
+<rect x="894" y="340" width="252" height="120" rx="12" fill="#FFFFFF" filter="url(#sh)"/>
+<rect x="904" y="340" width="232" height="4" rx="2" fill="#3E63DD"/>
+<text x="1020" y="380" font-size="17" fill="#1B2733" font-weight="700" text-anchor="middle">Không có CSDL riêng</text>
+<text x="1020" y="406" font-size="12" fill="#6B7885" font-weight="400" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', Consolas, monospace">trạng thái ở Tầng 1</text>
+<text x="1020" y="430" font-size="12" fill="#6B7885" font-weight="400" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', Consolas, monospace">ws_* collection</text>
+<line x1="600" y1="490" x2="600" y2="546" stroke="#8A95A5" stroke-width="2" marker-end="url(#m-gray)"/>
+<rect x="510.0" y="507" width="180" height="22" rx="11" fill="#FFFFFF" stroke="#6B7885" stroke-width="1.5"/>
+<text x="600" y="522" font-size="11" fill="#6B7885" font-weight="600" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', Consolas, monospace">@junctura/server-client</text>
+<rect x="20" y="550" width="32" height="110" rx="7" fill="#157A6B"/>
+<text x="36" y="605.0" font-size="12.5" font-weight="700" fill="#FFFFFF" text-anchor="middle" letter-spacing="1.5" transform="rotate(-90 36 605.0)">TẦNG 1</text>
+<rect x="62" y="550" width="1122" height="110" rx="22" fill="#E7F2EF" stroke="#C8E0DA" stroke-width="1.2"/>
+<rect x="84" y="537" width="388" height="26" rx="13" fill="#FFFFFF" stroke="#157A6B" stroke-width="1.6"/>
+<circle cx="98" cy="550" r="4.5" fill="#157A6B"/>
+<text x="110" y="555" font-size="13.5" fill="#1B2733" font-weight="700" text-anchor="start">Tầng 1 · Junctura DX-OS Core · bản 0.4.0+</text>
+<text x="116" y="616" font-size="15" fill="#1B2733" font-weight="600" text-anchor="start">Định danh · Danh bạ · Dữ liệu có phiên bản · Tệp quét mã độc · Quy trình BPMN · Tìm kiếm · Kiểm toán</text>
+<text x="116" y="640" font-size="13" fill="#52606D" font-weight="400" text-anchor="start">Workspace chỉ gọi Core qua SDK bằng bearer của người dùng, không giữ kho dữ liệu riêng.</text>
+</svg>

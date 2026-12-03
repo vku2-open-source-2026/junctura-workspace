@@ -1,0 +1,228 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Junctura Contributors -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1224" width="1200" height="1224" role="img" aria-labelledby="t d" font-family="Inter, 'Segoe UI', system-ui, 'DejaVu Sans', Arial, sans-serif">
+<title id="t">Kiến trúc Tầng 2: bốn mô-đun H–P–D–I của Junctura Workspace</title><desc id="d">Người dùng và ứng dụng ngành vào Workspace qua Caddy và API. Bốn mô-đun: H Làm việc, P Hồ sơ, D Điều hành, I Trợ lý. Mỗi mô-đun dùng các dịch vụ của Tầng 1: định danh, danh bạ, dữ liệu, tệp, quy trình, tìm kiếm, kiểm toán. Workspace không có cơ sở dữ liệu riêng.</desc>
+<defs><marker id="m-red" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M0 1 L9 5 L0 9 z" fill="#E5484D"/></marker><marker id="m-blue" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M0 1 L9 5 L0 9 z" fill="#3E63DD"/></marker><marker id="m-gray" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M0 1 L9 5 L0 9 z" fill="#8A95A5"/></marker><marker id="m-org" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M0 1 L9 5 L0 9 z" fill="#F08A24"/></marker><filter id="sh" x="-10%" y="-10%" width="120%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1B2733" flood-opacity=".10"/></filter><linearGradient id="rail" x1="0" x2="1"><stop offset="0" stop-color="#0F3D38"/><stop offset="1" stop-color="#157A6B"/></linearGradient></defs>
+<rect width="1200" height="1224" fill="#FFFFFF"/>
+<rect x="24" y="24" width="52" height="52" rx="12" fill="#157A6B"/>
+<rect x="36" y="40" width="28" height="4.5" rx="2.2" fill="#FFFFFF"/>
+<rect x="36" y="50" width="28" height="4.5" rx="2.2" fill="#FFFFFF"/>
+<rect x="36" y="60" width="16" height="4.5" rx="2.2" fill="#FFFFFF"/>
+<text x="94" y="56" font-size="36" fill="#1B2733" font-weight="700" text-anchor="start">Junctura Workspace</text>
+<text x="94" y="82" font-size="15.5" fill="#52606D" font-weight="400" text-anchor="start">Tầng 2 · Không gian làm việc dùng chung · bốn mô-đun H–P–D–I</text>
+<line x1="870" y1="32" x2="904" y2="32" stroke="#E5484D" stroke-width="2" marker-end="url(#m-red)"/>
+<text x="914" y="36" font-size="12.5" fill="#52606D" font-weight="400" text-anchor="start">HTTPS công khai</text>
+<line x1="870" y1="51" x2="904" y2="51" stroke="#3E63DD" stroke-width="2" marker-end="url(#m-blue)"/>
+<text x="914" y="55" font-size="12.5" fill="#52606D" font-weight="400" text-anchor="start">Hợp đồng API · Bearer</text>
+<line x1="870" y1="70" x2="904" y2="70" stroke="#8A95A5" stroke-width="2" marker-end="url(#m-gray)"/>
+<text x="914" y="74" font-size="12.5" fill="#52606D" font-weight="400" text-anchor="start">Gọi nội bộ qua SDK</text>
+<rect x="20" y="118" width="32" height="118" rx="7" fill="#D98A1F"/>
+<text x="36" y="177.0" font-size="12.5" font-weight="700" fill="#FFFFFF" text-anchor="middle" letter-spacing="1.5" transform="rotate(-90 36 177.0)">NGƯỜI DÙNG</text>
+<rect x="62" y="118" width="1122" height="118" rx="22" fill="#FFF6E9" stroke="#F3D9B0" stroke-width="1.2"/>
+<rect x="84" y="144" width="520" height="70" rx="12" fill="#FFFFFF" filter="url(#sh)"/>
+<rect x="94" y="144" width="500" height="4" rx="2" fill="#F08A24"/>
+<text x="344" y="176" font-size="17" fill="#1B2733" font-weight="700" text-anchor="middle">Nhân viên các đơn vị</text>
+<text x="344" y="198" font-size="12" fill="#6B7885" font-weight="400" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', Consolas, monospace">trình duyệt · OIDC + PKCE</text>
+<rect x="626" y="144" width="532" height="70" rx="12" fill="#FFFFFF" filter="url(#sh)"/>
+<rect x="636" y="144" width="512" height="4" rx="2" fill="#7C4DCC"/>
+<text x="892" y="176" font-size="17" fill="#1B2733" font-weight="700" text-anchor="middle">Ứng dụng ngành (Tầng 3)</text>
+<text x="892" y="198" font-size="12" fill="#6B7885" font-weight="400" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', Consolas, monospace">repo riêng · gọi API Workspace</text>
+<rect x="20" y="266" width="32" height="70" rx="7" fill="#0F3D38"/>
+<text x="36" y="301.0" font-size="12.5" font-weight="700" fill="#FFFFFF" text-anchor="middle" letter-spacing="1.5" transform="rotate(-90 36 301.0)">CỔNG</text>
+<rect x="62" y="266" width="1122" height="70" rx="22" fill="#E7F2EF" stroke="#C8E0DA" stroke-width="1.2"/>
+<rect x="84" y="278" width="1074" height="46" rx="23" fill="url(#rail)"/>
+<text x="112" y="307" font-size="16" fill="#FFFFFF" font-weight="700" text-anchor="start">Caddy · cổng tĩnh · CSP</text>
+<line x1="372" y1="288" x2="372" y2="314" stroke="#FFFFFF" stroke-opacity=".35" stroke-width="2"/>
+<text x="394" y="307" font-size="16" fill="#FFFFFF" font-weight="700" text-anchor="start">API /api · Node 24</text>
+<text x="1138" y="306" font-size="12" fill="#FFFFFF" font-weight="400" text-anchor="end" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', Consolas, monospace">JWKS · vai trò + đơn vị · giới hạn 429 · Idempotency-Key</text>
+<line x1="344" y1="218" x2="344" y2="276" stroke="#E5484D" stroke-width="2" marker-end="url(#m-red)"/>
+<line x1="344" y1="234" x2="344" y2="276" stroke="#E5484D" stroke-width="2" marker-end="url(#m-red)"/>
+<rect x="316.0" y="242.0" width="56" height="22" rx="11" fill="#FFFFFF" stroke="#E5484D" stroke-width="1.5"/>
+<text x="344" y="257.0" font-size="11" fill="#E5484D" font-weight="600" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', Consolas, monospace">HTTPS</text>
+<line x1="892" y1="234" x2="892" y2="276" stroke="#3E63DD" stroke-width="2" marker-end="url(#m-blue)"/>
+<rect x="860.5" y="242.0" width="63" height="22" rx="11" fill="#FFFFFF" stroke="#3E63DD" stroke-width="1.5"/>
+<text x="892" y="257.0" font-size="11" fill="#3E63DD" font-weight="600" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', Consolas, monospace">Bearer</text>
+<rect x="20" y="382" width="32" height="492" rx="7" fill="#3E63DD"/>
+<text x="36" y="628.0" font-size="12.5" font-weight="700" fill="#FFFFFF" text-anchor="middle" letter-spacing="1.5" transform="rotate(-90 36 628.0)">TẦNG 2</text>
+<rect x="62" y="382" width="1122" height="492" rx="22" fill="#EEF2FD" stroke="#C9D4F5" stroke-width="1.2"/>
+<rect x="84" y="369" width="480" height="26" rx="13" fill="#FFFFFF" stroke="#3E63DD" stroke-width="1.6"/>
+<circle cx="98" cy="382" r="4.5" fill="#3E63DD"/>
+<text x="110" y="387" font-size="13.5" fill="#1B2733" font-weight="700" text-anchor="start">Tầng 2 · Workspace · bốn mô-đun, không có CSDL riêng</text>
+<rect x="84" y="412" width="258" height="442" rx="12" fill="#FFFFFF" filter="url(#sh)"/>
+<rect x="94" y="412" width="238" height="4" rx="2" fill="#3E63DD"/>
+<circle cx="120" cy="452" r="22" fill="#E8EDFC"/>
+<text x="120" y="460" font-size="24" fill="#3E63DD" font-weight="800" text-anchor="middle">H</text>
+<text x="154" y="448" font-size="19" fill="#1B2733" font-weight="700" text-anchor="start">Con người số</text>
+<text x="154" y="468" font-size="12" fill="#6B7885" font-weight="400" text-anchor="start" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', Consolas, monospace">Làm việc</text>
+<circle cx="104" cy="503.5" r="3" fill="#3E63DD"/>
+<text x="116" y="508" font-size="13" fill="#1B2733" font-weight="400" text-anchor="start">Việc hôm nay, nhận việc, sự</text>
+<text x="116" y="525" font-size="13" fill="#1B2733" font-weight="400" text-anchor="start">kiện trực tiếp</text>
+<circle cx="104" cy="546.5" r="3" fill="#3E63DD"/>
+<text x="116" y="551" font-size="13" fill="#1B2733" font-weight="400" text-anchor="start">Bảng tin theo đối tượng, có</text>
+<text x="116" y="568" font-size="13" fill="#1B2733" font-weight="400" text-anchor="start">ghim</text>
+<circle cx="104" cy="589.5" r="3" fill="#3E63DD"/>
+<text x="116" y="594" font-size="13" fill="#1B2733" font-weight="400" text-anchor="start">Danh bạ liên thông đơn vị,</text>
+<text x="116" y="611" font-size="13" fill="#1B2733" font-weight="400" text-anchor="start">nhóm</text>
+<circle cx="104" cy="632.5" r="3" fill="#3E63DD"/>
+<text x="116" y="637" font-size="13" fill="#1B2733" font-weight="400" text-anchor="start">Kho tài liệu đơn vị · tìm kiếm</text>
+<text x="116" y="654" font-size="13" fill="#1B2733" font-weight="400" text-anchor="start">hợp nhất</text>
+<text x="102" y="686" font-size="11.5" fill="#3E63DD" font-weight="700" text-anchor="start" letter-spacing="1">API</text>
+<rect x="98" y="696" width="230" height="22" rx="11" fill="#E8EDFC"/>
+<text x="108" y="711" font-size="11.5" fill="#1B2733" font-weight="500" text-anchor="start" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', Consolas, monospace">/api/tasks</text>
+<rect x="98" y="724" width="230" height="22" rx="11" fill="#E8EDFC"/>
+<text x="108" y="739" font-size="11.5" fill="#1B2733" font-weight="500" text-anchor="start" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', Consolas, monospace">/api/notices</text>
+<rect x="98" y="752" width="230" height="22" rx="11" fill="#E8EDFC"/>
+<text x="108" y="767" font-size="11.5" fill="#1B2733" font-weight="500" text-anchor="start" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', Consolas, monospace">/api/directory</text>
+<rect x="98" y="780" width="230" height="22" rx="11" fill="#E8EDFC"/>
+<text x="108" y="795" font-size="11.5" fill="#1B2733" font-weight="500" text-anchor="start" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', Consolas, monospace">/api/documents</text>
+<rect x="98" y="808" width="230" height="22" rx="11" fill="#E8EDFC"/>
+<text x="108" y="823" font-size="11.5" fill="#1B2733" font-weight="500" text-anchor="start" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', Consolas, monospace">/api/search</text>
+<rect x="356" y="412" width="258" height="442" rx="12" fill="#FFFFFF" filter="url(#sh)"/>
+<rect x="366" y="412" width="238" height="4" rx="2" fill="#12936F"/>
+<circle cx="392" cy="452" r="22" fill="#E3F4EE"/>
+<text x="392" y="460" font-size="24" fill="#12936F" font-weight="800" text-anchor="middle">P</text>
+<text x="426" y="448" font-size="19" fill="#1B2733" font-weight="700" text-anchor="start">Quy trình số</text>
+<text x="426" y="468" font-size="12" fill="#6B7885" font-weight="400" text-anchor="start" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', Consolas, monospace">Hồ sơ</text>
+<circle cx="376" cy="503.5" r="3" fill="#12936F"/>
+<text x="388" y="508" font-size="13" fill="#1B2733" font-weight="400" text-anchor="start">Mở hồ sơ theo biểu mẫu của cấu</text>
+<text x="388" y="525" font-size="13" fill="#1B2733" font-weight="400" text-anchor="start">hình ngành</text>
+<circle cx="376" cy="546.5" r="3" fill="#12936F"/>
+<text x="388" y="551" font-size="13" fill="#1B2733" font-weight="400" text-anchor="start">Giao việc cho nhóm của đơn vị</text>
+<text x="388" y="568" font-size="13" fill="#1B2733" font-weight="400" text-anchor="start">nhận</text>
+<circle cx="376" cy="589.5" r="3" fill="#12936F"/>
+<text x="388" y="594" font-size="13" fill="#1B2733" font-weight="400" text-anchor="start">Quyết định, lý do, biểu mẫu</text>
+<text x="388" y="611" font-size="13" fill="#1B2733" font-weight="400" text-anchor="start">từng bước</text>
+<circle cx="376" cy="632.5" r="3" fill="#12936F"/>
+<text x="388" y="637" font-size="13" fill="#1B2733" font-weight="400" text-anchor="start">Ghi chú, tệp đính kèm, lịch sử</text>
+<text x="388" y="654" font-size="13" fill="#1B2733" font-weight="400" text-anchor="start">bước</text>
+<text x="374" y="686" font-size="11.5" fill="#12936F" font-weight="700" text-anchor="start" letter-spacing="1">API</text>
+<rect x="370" y="696" width="230" height="22" rx="11" fill="#E3F4EE"/>
+<text x="380" y="711" font-size="11.5" fill="#1B2733" font-weight="500" text-anchor="start" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', Consolas, monospace">/api/cases</text>
+<rect x="370" y="724" width="230" height="22" rx="11" fill="#E3F4EE"/>
+<text x="380" y="739" font-size="11.5" fill="#1B2733" font-weight="500" text-anchor="start" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', Consolas, monospace">/api/tasks/{id}/complete</text>
+<rect x="370" y="752" width="230" height="22" rx="11" fill="#E3F4EE"/>
+<text x="380" y="767" font-size="11.5" fill="#1B2733" font-weight="500" text-anchor="start" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', Consolas, monospace">…/notes · …/files</text>
+<rect x="628" y="412" width="258" height="442" rx="12" fill="#FFFFFF" filter="url(#sh)"/>
+<rect x="638" y="412" width="238" height="4" rx="2" fill="#C9861A"/>
+<circle cx="664" cy="452" r="22" fill="#FBF1DD"/>
+<text x="664" y="460" font-size="24" fill="#C9861A" font-weight="800" text-anchor="middle">D</text>
+<text x="698" y="448" font-size="19" fill="#1B2733" font-weight="700" text-anchor="start">Dữ liệu số</text>
+<text x="698" y="468" font-size="12" fill="#6B7885" font-weight="400" text-anchor="start" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', Consolas, monospace">Điều hành</text>
+<circle cx="648" cy="503.5" r="3" fill="#C9861A"/>
+<text x="660" y="508" font-size="13" fill="#1B2733" font-weight="400" text-anchor="start">Số hồ sơ theo trạng thái,</text>
+<text x="660" y="525" font-size="13" fill="#1B2733" font-weight="400" text-anchor="start">loại, đơn vị</text>
+<circle cx="648" cy="546.5" r="3" fill="#C9861A"/>
+<text x="660" y="551" font-size="13" fill="#1B2733" font-weight="400" text-anchor="start">Mọi số liệu đọc bằng quyền</text>
+<text x="660" y="568" font-size="13" fill="#1B2733" font-weight="400" text-anchor="start">người xem</text>
+<circle cx="648" cy="589.5" r="3" fill="#C9861A"/>
+<text x="660" y="594" font-size="13" fill="#1B2733" font-weight="400" text-anchor="start">Đối soát nhật ký, xác minh</text>
+<text x="660" y="611" font-size="13" fill="#1B2733" font-weight="400" text-anchor="start">chuỗi băm</text>
+<circle cx="648" cy="632.5" r="3" fill="#C9861A"/>
+<text x="660" y="637" font-size="13" fill="#1B2733" font-weight="400" text-anchor="start">Xuất NDJSON · rà soát truy cập</text>
+<text x="660" y="654" font-size="13" fill="#1B2733" font-weight="400" text-anchor="start">ngoại lệ</text>
+<text x="646" y="686" font-size="11.5" fill="#C9861A" font-weight="700" text-anchor="start" letter-spacing="1">API</text>
+<rect x="642" y="696" width="230" height="22" rx="11" fill="#FBF1DD"/>
+<text x="652" y="711" font-size="11.5" fill="#1B2733" font-weight="500" text-anchor="start" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', Consolas, monospace">/api/operations/summary</text>
+<rect x="642" y="724" width="230" height="22" rx="11" fill="#FBF1DD"/>
+<text x="652" y="739" font-size="11.5" fill="#1B2733" font-weight="500" text-anchor="start" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', Consolas, monospace">/api/audit/*</text>
+<rect x="642" y="752" width="230" height="22" rx="11" fill="#FBF1DD"/>
+<text x="652" y="767" font-size="11.5" fill="#1B2733" font-weight="500" text-anchor="start" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', Consolas, monospace">/api/exceptional-accesses</text>
+<rect x="900" y="412" width="258" height="442" rx="12" fill="#FFFFFF" filter="url(#sh)"/>
+<rect x="910" y="412" width="238" height="4" rx="2" fill="#7C4DCC"/>
+<circle cx="936" cy="452" r="22" fill="#EFE8FA"/>
+<text x="936" y="460" font-size="24" fill="#7C4DCC" font-weight="800" text-anchor="middle">I</text>
+<text x="970" y="448" font-size="19" fill="#1B2733" font-weight="700" text-anchor="start">Trí tuệ số</text>
+<text x="970" y="468" font-size="12" fill="#6B7885" font-weight="400" text-anchor="start" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', Consolas, monospace">Trợ lý · tuỳ chọn</text>
+<circle cx="920" cy="503.5" r="3" fill="#7C4DCC"/>
+<text x="932" y="508" font-size="13" fill="#1B2733" font-weight="400" text-anchor="start">Tắt mặc định, bật bằng biến</text>
+<text x="932" y="525" font-size="13" fill="#1B2733" font-weight="400" text-anchor="start">môi trường</text>
+<circle cx="920" cy="546.5" r="3" fill="#7C4DCC"/>
+<text x="932" y="551" font-size="13" fill="#1B2733" font-weight="400" text-anchor="start">Chỉ dựa trên tin và tài liệu</text>
+<text x="932" y="568" font-size="13" fill="#1B2733" font-weight="400" text-anchor="start">được đọc</text>
+<circle cx="920" cy="589.5" r="3" fill="#7C4DCC"/>
+<text x="932" y="594" font-size="13" fill="#1B2733" font-weight="400" text-anchor="start">Trích dẫn nguồn, hoặc dùng mô</text>
+<text x="932" y="611" font-size="13" fill="#1B2733" font-weight="400" text-anchor="start">hình do người vận hành đặt</text>
+<circle cx="920" cy="632.5" r="3" fill="#7C4DCC"/>
+<text x="932" y="637" font-size="13" fill="#1B2733" font-weight="400" text-anchor="start">Lỗi thì báo 503, không đoán</text>
+<text x="918" y="669" font-size="11.5" fill="#7C4DCC" font-weight="700" text-anchor="start" letter-spacing="1">API</text>
+<rect x="914" y="679" width="230" height="22" rx="11" fill="#EFE8FA"/>
+<text x="924" y="694" font-size="11.5" fill="#1B2733" font-weight="500" text-anchor="start" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', Consolas, monospace">/api/assistant/ask</text>
+<rect x="20" y="930" width="32" height="150" rx="7" fill="#7C4DCC"/>
+<text x="36" y="1005.0" font-size="12.5" font-weight="700" fill="#FFFFFF" text-anchor="middle" letter-spacing="1.5" transform="rotate(-90 36 1005.0)">TẦNG 1</text>
+<rect x="62" y="930" width="1122" height="150" rx="22" fill="#F4EFFB" stroke="#DACCF3" stroke-width="1.2"/>
+<rect x="84" y="917" width="522" height="26" rx="13" fill="#FFFFFF" stroke="#7C4DCC" stroke-width="1.6"/>
+<circle cx="98" cy="930" r="4.5" fill="#7C4DCC"/>
+<text x="110" y="935" font-size="13.5" fill="#1B2733" font-weight="700" text-anchor="start">Tầng 1 · DX-OS Core · dịch vụ Workspace dùng (bản 0.4.0+)</text>
+<rect x="84.0" y="960" width="146" height="100" rx="12" fill="#FFFFFF" filter="url(#sh)"/>
+<rect x="94.0" y="960" width="126" height="4" rx="2" fill="#157A6B"/>
+<text x="157.0" y="994" font-size="16" fill="#1B2733" font-weight="700" text-anchor="middle">Định danh</text>
+<text x="157.0" y="1014" font-size="10.5" fill="#6B7885" font-weight="400" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', Consolas, monospace">oidc · /v1/identity</text>
+<circle cx="157.0" cy="1038" r="10" fill="#3E63DD"/>
+<text x="157.0" y="1042.5" font-size="12" fill="#FFFFFF" font-weight="700" text-anchor="middle">H</text>
+<rect x="239.3" y="960" width="146" height="100" rx="12" fill="#FFFFFF" filter="url(#sh)"/>
+<rect x="249.3" y="960" width="126" height="4" rx="2" fill="#157A6B"/>
+<text x="312.3" y="994" font-size="16" fill="#1B2733" font-weight="700" text-anchor="middle">Danh bạ</text>
+<text x="312.3" y="1014" font-size="10.5" fill="#6B7885" font-weight="400" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', Consolas, monospace">unit · group · member</text>
+<circle cx="312.3" cy="1038" r="10" fill="#3E63DD"/>
+<text x="312.3" y="1042.5" font-size="12" fill="#FFFFFF" font-weight="700" text-anchor="middle">H</text>
+<rect x="394.6" y="960" width="146" height="100" rx="12" fill="#FFFFFF" filter="url(#sh)"/>
+<rect x="404.6" y="960" width="126" height="4" rx="2" fill="#157A6B"/>
+<text x="467.6" y="994" font-size="16" fill="#1B2733" font-weight="700" text-anchor="middle">Dữ liệu</text>
+<text x="467.6" y="1014" font-size="10.5" fill="#6B7885" font-weight="400" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', Consolas, monospace">ws_* · có phiên bản</text>
+<circle cx="454.6" cy="1038" r="10" fill="#3E63DD"/>
+<text x="454.6" y="1042.5" font-size="12" fill="#FFFFFF" font-weight="700" text-anchor="middle">H</text>
+<circle cx="480.6" cy="1038" r="10" fill="#12936F"/>
+<text x="480.6" y="1042.5" font-size="12" fill="#FFFFFF" font-weight="700" text-anchor="middle">P</text>
+<rect x="549.9000000000001" y="960" width="146" height="100" rx="12" fill="#FFFFFF" filter="url(#sh)"/>
+<rect x="559.9000000000001" y="960" width="126" height="4" rx="2" fill="#157A6B"/>
+<text x="622.9000000000001" y="994" font-size="16" fill="#1B2733" font-weight="700" text-anchor="middle">Tệp</text>
+<text x="622.9000000000001" y="1014" font-size="10.5" fill="#6B7885" font-weight="400" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', Consolas, monospace">objects · quét mã độc</text>
+<circle cx="609.9000000000001" cy="1038" r="10" fill="#3E63DD"/>
+<text x="609.9000000000001" y="1042.5" font-size="12" fill="#FFFFFF" font-weight="700" text-anchor="middle">H</text>
+<circle cx="635.9000000000001" cy="1038" r="10" fill="#12936F"/>
+<text x="635.9000000000001" y="1042.5" font-size="12" fill="#FFFFFF" font-weight="700" text-anchor="middle">P</text>
+<rect x="705.2" y="960" width="146" height="100" rx="12" fill="#FFFFFF" filter="url(#sh)"/>
+<rect x="715.2" y="960" width="126" height="4" rx="2" fill="#157A6B"/>
+<text x="778.2" y="994" font-size="16" fill="#1B2733" font-weight="700" text-anchor="middle">Quy trình</text>
+<text x="778.2" y="1014" font-size="10.5" fill="#6B7885" font-weight="400" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', Consolas, monospace">bpmn · việc · tổng hợp</text>
+<circle cx="765.2" cy="1038" r="10" fill="#12936F"/>
+<text x="765.2" y="1042.5" font-size="12" fill="#FFFFFF" font-weight="700" text-anchor="middle">P</text>
+<circle cx="791.2" cy="1038" r="10" fill="#C9861A"/>
+<text x="791.2" y="1042.5" font-size="12" fill="#FFFFFF" font-weight="700" text-anchor="middle">D</text>
+<rect x="860.5" y="960" width="146" height="100" rx="12" fill="#FFFFFF" filter="url(#sh)"/>
+<rect x="870.5" y="960" width="126" height="4" rx="2" fill="#157A6B"/>
+<text x="933.5" y="994" font-size="16" fill="#1B2733" font-weight="700" text-anchor="middle">Tìm kiếm</text>
+<text x="933.5" y="1014" font-size="10.5" fill="#6B7885" font-weight="400" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', Consolas, monospace">index · kiểm quyền</text>
+<circle cx="920.5" cy="1038" r="10" fill="#3E63DD"/>
+<text x="920.5" y="1042.5" font-size="12" fill="#FFFFFF" font-weight="700" text-anchor="middle">H</text>
+<circle cx="946.5" cy="1038" r="10" fill="#7C4DCC"/>
+<text x="946.5" y="1042.5" font-size="12" fill="#FFFFFF" font-weight="700" text-anchor="middle">I</text>
+<rect x="1015.8000000000001" y="960" width="146" height="100" rx="12" fill="#FFFFFF" filter="url(#sh)"/>
+<rect x="1025.8000000000002" y="960" width="126" height="4" rx="2" fill="#157A6B"/>
+<text x="1088.8000000000002" y="994" font-size="16" fill="#1B2733" font-weight="700" text-anchor="middle">Kiểm toán</text>
+<text x="1088.8000000000002" y="1014" font-size="10.5" fill="#6B7885" font-weight="400" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', Consolas, monospace">chuỗi băm sha-256</text>
+<circle cx="1088.8000000000002" cy="1038" r="10" fill="#C9861A"/>
+<text x="1088.8000000000002" y="1042.5" font-size="12" fill="#FFFFFF" font-weight="700" text-anchor="middle">D</text>
+<line x1="213.0" y1="874" x2="213.0" y2="914" stroke="#8A95A5" stroke-width="2" marker-end="url(#m-gray)"/>
+<line x1="485.0" y1="874" x2="485.0" y2="914" stroke="#8A95A5" stroke-width="2" marker-end="url(#m-gray)"/>
+<line x1="757.0" y1="874" x2="757.0" y2="914" stroke="#8A95A5" stroke-width="2" marker-end="url(#m-gray)"/>
+<line x1="1029.0" y1="874" x2="1029.0" y2="914" stroke="#8A95A5" stroke-width="2" marker-end="url(#m-gray)"/>
+<rect x="510.0" y="893.0" width="180" height="22" rx="11" fill="#FFFFFF" stroke="#6B7885" stroke-width="1.5"/>
+<text x="600" y="908.0" font-size="11" fill="#6B7885" font-weight="600" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', Consolas, monospace">@junctura/server-client</text>
+<circle cx="90" cy="1120" r="5" fill="#157A6B"/>
+<text x="106" y="1125" font-size="16" fill="#1B2733" font-weight="700" text-anchor="start">Trung lập ngành</text>
+<text x="106" y="1150" font-size="13" fill="#52606D" font-weight="400" text-anchor="start">Nhãn, vai trò, loại hồ sơ và quy trình đến</text>
+<text x="106" y="1168" font-size="13" fill="#52606D" font-weight="400" text-anchor="start">từ cấu hình ngành; mã nguồn không chứa tên</text>
+<text x="106" y="1186" font-size="13" fill="#52606D" font-weight="400" text-anchor="start">ngành hay tên ứng dụng.</text>
+<circle cx="452" cy="1120" r="5" fill="#157A6B"/>
+<text x="468" y="1125" font-size="16" fill="#1B2733" font-weight="700" text-anchor="start">Không có CSDL riêng</text>
+<text x="468" y="1150" font-size="13" fill="#52606D" font-weight="400" text-anchor="start">Mọi trạng thái là collection ws_* và tệp ở</text>
+<text x="468" y="1168" font-size="13" fill="#52606D" font-weight="400" text-anchor="start">Tầng 1; xoá container vẫn giữ nguyên dữ</text>
+<text x="468" y="1186" font-size="13" fill="#52606D" font-weight="400" text-anchor="start">liệu.</text>
+<circle cx="814" cy="1120" r="5" fill="#157A6B"/>
+<text x="830" y="1125" font-size="16" fill="#1B2733" font-weight="700" text-anchor="start">Quyền theo đơn vị</text>
+<text x="830" y="1150" font-size="13" fill="#52606D" font-weight="400" text-anchor="start">Danh tính và nhóm lấy từ DX-OS bằng bearer</text>
+<text x="830" y="1168" font-size="13" fill="#52606D" font-weight="400" text-anchor="start">của người gọi; tin và hồ sơ chỉ hiện trong</text>
+<text x="830" y="1186" font-size="13" fill="#52606D" font-weight="400" text-anchor="start">phạm vi đơn vị.</text>
+</svg>

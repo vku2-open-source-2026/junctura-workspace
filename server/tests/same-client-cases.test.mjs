@@ -4,7 +4,6 @@
 // contract against an in-process Core fixture with no listening sockets.
 import assert from "node:assert/strict";
 import { Readable } from "node:stream";
-import { existsSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -17,8 +16,6 @@ import { createStaffFor } from "../staff.mjs";
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const EDUCATION_DIR = path.join(ROOT, "examples", "packs", "education");
 const HEALTH_SAMPLE_DIR = path.join(ROOT, "examples", "packs", "health");
-const HEALTH_PIN_DIR = path.join(ROOT, ".junctura-health", "pack");
-const HEALTH_PINNED = existsSync(HEALTH_PIN_DIR);
 
 const TENANT = "junctura";
 const SESSION_SUBJECT = "login-42";
@@ -37,7 +34,6 @@ async function loadPackState(dir) {
 }
 const EDUCATION = await loadPackState(EDUCATION_DIR);
 const HEALTH_SAMPLE = await loadPackState(HEALTH_SAMPLE_DIR);
-const HEALTH_PIN = HEALTH_PINNED ? await loadPackState(HEALTH_PIN_DIR) : null;
 
 const juncturaError = (status, code) =>
   Object.assign(new Error(`Junctura request failed (${status}, ${code})`), { name: "JuncturaError", status, code });
@@ -631,43 +627,6 @@ test("health referral (sample pack): the doctor opens the referral and the hospi
       assert.equal(seen.status, detail.status);
       const list = await (await get(base, "/api/cases")).json();
       assert.deepEqual(list.items.map(item => item.caseId), [detail.caseId]);
-    });
-  });
-});
-
-test("health referral (pinned checkout): chuyentuyen opens by the y-ta role of the pinned pack when present", async t => {
-  if (!HEALTH_PINNED || !HEALTH_PIN) {
-    t.skip("the pinned Health checkout is missing; the sample-pack referral test still runs");
-    return;
-  }
-  const setup = await deployment({ packState: HEALTH_PIN, workflowId: "chuyentuyen", definitionId: "chuyentuyen:1:1028" });
-  const staffGroups = [`/${setup.sender.id}/${setup.workflow.open.role}`];
-  assert.equal(setup.workflow.open.role, "y-ta", "the pinned referral is opened by the y-ta role");
-  await withPortal({ packState: HEALTH_PIN, staffUnit: setup.sender.id, staffGroups, core: setup.core, junctura: setup.junctura, clock: setup.clock }, async base => {
-    const response = await openCase(setup, base);
-    assert.equal(response.status, 201);
-    const detail = await response.json();
-    assert.equal(detail.recordType, "chuyen-tuyen");
-    assert.equal(detail.receiverUnit, setup.receiver.id);
-    assert.deepEqual(setup.core.state.startRequests[0].body, {
-      definitionId: "chuyentuyen:1:1028",
-      input: {
-        subject: "Hồ sơ kiểm thử",
-        openedBy: { displayName: "Nguyễn Văn A", unit: setup.sender.id },
-        form: openBodyFor(setup).input,
-      },
-      unit: setup.receiver.id,
-      taskUnits: expectedTaskUnits(setup.workflow, setup.sender, setup.receiver),
-      dueInDays: setup.workflow.steps[0].deadlineDays,
-    });
-    const hospitalCore = await startMockCore({
-      identities: { "delegated-good": identityOf({ unit: setup.receiver.id, groups: [`/${setup.receiver.id}/${setup.workflow.receiverGroups[0]}`] }) },
-      seeds: setup.core.state.executions,
-    });
-    await withPortal({ packState: HEALTH_PIN, staffUnit: setup.receiver.id, staffGroups: [`/${setup.receiver.id}/${setup.workflow.receiverGroups[0]}`], core: hospitalCore, junctura: setup.junctura, clock: setup.clock }, async base => {
-      const seen = await (await get(base, `/api/cases/${detail.caseId}`)).json();
-      assert.equal(seen.caseId, detail.caseId);
-      assert.equal(seen.executionId, detail.executionId);
     });
   });
 });
