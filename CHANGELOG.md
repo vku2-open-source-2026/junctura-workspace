@@ -5,6 +5,7 @@
 
 ## [Unreleased]
 
+- Add `SkipLink` and `ErrorBoundary` to `@junctura/ui`: the landing and sign-in pages now start with a skip link to `#main`, and the portal shows a plain message with a retry button instead of a blank page when a render error escapes.
 - Keep bots and AI tools out of the history: `check:hygiene` now also refuses a bot or AI author/committer (name or e-mail) and co-author trailers naming one, in addition to attribution text; no dependency-update bot is configured, and dependency bumps are ordinary commits. Return both Dockerfile base images to `node:24-alpine` (digest-pinned) after an automated bump to the non-LTS Node 25.
 - Harden supply chain and CI: gitleaks secret scan (pinned release, checksum-verified, reviewed false positives in `.gitleaksignore`), CodeQL and SPDX SBOM workflows, `npm audit --omit=dev --audit-level=high` for the three lockfiles, and `check:hygiene`, which rejects tool-attribution traces in commit messages and pull request text.
 - Pin the base images of both Dockerfiles by digest, drop all capabilities and set `no-new-privileges`, memory and process limits and health checks for the portal and API containers in `compose.yaml`; move vitest to 4.1 in `app` and `packages/ui` (clears the critical development-dependency advisories).

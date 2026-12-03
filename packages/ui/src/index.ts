@@ -14,6 +14,7 @@ export * from "./components/JuncturaMark";
 export * from "./components/LandingPage";
 export * from "./components/Layout";
 export * from "./components/PreviewFrame";
+export * from "./components/Safety";
 export * from "./components/SignInPage";
 export * from "./components/Popover";
 export * from "./components/StatCard";

@@ -7,6 +7,7 @@ import { Button } from "./Button";
 import { cn } from "../lib/cn";
 import { PublicControls } from "./DisplayPrefs";
 import { JuncturaMark } from "./JuncturaMark";
+import { SkipLink } from "./Safety";
 
 export interface SignInPageProps {
   product: string;
@@ -48,7 +49,8 @@ export function SignInPage({ product, title = "Đăng nhập", subtitle, signInL
         <div className="absolute -left-24 top-1/4 size-72 rounded-full bg-ok/10 blur-3xl" />
         <div className="absolute -right-20 bottom-1/4 size-80 rounded-full bg-sand/10 blur-3xl" />
       </div>
-      <main className="relative w-full max-w-md">
+      <SkipLink />
+      <main id="main" tabIndex={-1} className="relative w-full max-w-md outline-none">
         <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-pop">
           <div className="px-6 pb-6 pt-8 text-center sm:px-8">
             <div className="flex justify-center"><JuncturaMark product={product} size={40} /></div>
