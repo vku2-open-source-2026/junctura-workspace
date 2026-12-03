@@ -5,6 +5,7 @@
 
 ## [Unreleased]
 
+- Make the logo, the product name and the earlier breadcrumb levels of `AppShell` lead back to the first page and to the page they name, instead of plain text.
 - Add `SkipLink` and `ErrorBoundary` to `@junctura/ui`: the landing and sign-in pages now start with a skip link to `#main`, and the portal shows a plain message with a retry button instead of a blank page when a render error escapes.
 - Rewrite `README.md` in plain language: what the portal does, its parts, how to run and check it, and where the documents are.
 - Keep bots and AI tools out of the history: `check:hygiene` now also refuses a bot or AI author/committer (name or e-mail) and co-author trailers naming one, in addition to attribution text; no dependency-update bot is configured, and dependency bumps are ordinary commits. Return both Dockerfile base images to `node:24-alpine` (digest-pinned) after an automated bump to the non-LTS Node 25.
