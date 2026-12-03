@@ -51,9 +51,9 @@ export const dataStrings = {
     columnActor: "Ứng dụng / tác nhân",
     columnOutcome: "Kết quả",
     recentNone: "Chưa có sự kiện nào.",
-    emergencyTitle: "Truy cập cấp cứu cần rà soát",
-    emergencyHint: "Các lần truy cập dữ liệu ở chế độ cấp cứu. Đơn vị điều phối rà soát từng lần để bảo đảm đúng quy định.",
-    emergencyNone: "Không có truy cập cấp cứu nào trong khoảng thời gian này.",
+    emergencyTitle: "Truy cập khẩn cấp cần rà soát",
+    emergencyHint: "Các lần truy cập dữ liệu ở chế độ khẩn cấp. Đơn vị điều phối rà soát từng lần để bảo đảm đúng quy định.",
+    emergencyNone: "Không có truy cập khẩn cấp nào trong khoảng thời gian này.",
     appsTitle: "Hoạt động gần nhất của ứng dụng đơn vị",
     columnApp: "Ứng dụng",
     columnState: "Trạng thái",
@@ -224,7 +224,7 @@ const EVENT_FAMILIES: Readonly<Record<string, string>> = {
 /** The two execution events that record a capability call naming a data subject. */
 const EXECUTION_EVENTS: Readonly<Record<string, string>> = {
   "execution.subject_accessed": "Thực thi năng lực (chủ dữ liệu bị truy cập)",
-  "execution.emergency_access": "Truy cập cấp cứu",
+  "execution.emergency_access": "Truy cập khẩn cấp",
 };
 
 /** The audit event as one readable line: the specific event, else the family. */

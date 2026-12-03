@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Junctura Contributors
 // SPDX-License-Identifier: Apache-2.0
 // Storage of the portal backend on Layer 1, through the `@junctura/server-client`
-// SDK as the registered backend application (`health-portal-backend`):
+// SDK as the portal's registered backend application:
 //   - bang-tin: entries of the coordination notice board,
 //   - ghi-chu: notes on a cross-facility record,
 //   - tep-dinh-kem: metadata records of attachments; the bytes themselves live

@@ -7,7 +7,7 @@ export interface PortalConfig {
   juncturaUrl: string;
   /** OIDC issuer of the realm, for example https://<host>/identity/realms/junctura. */
   issuer: string;
-  /** Public PKCE client of the portal; in same-client mode this must exactly equal JUNCTURA_APP_CLIENT_ID (legacy default: health-portal-web). */
+  /** Public PKCE client of the portal; in same-client mode this must exactly equal JUNCTURA_APP_CLIENT_ID (the built-in fallback is only a placeholder; set it in config.json). */
   clientId: string;
   oidcMode?: "same-client";
 }
@@ -16,7 +16,7 @@ const CLIENT_ID = /^[a-z0-9][a-z0-9_-]{0,62}$/;
 
 /** Safe defaults for local development without a config.json (dev server proxies /v1 and /identity). */
 export function fallbackConfig(origin = globalThis.location?.origin ?? ""): PortalConfig {
-  return { juncturaUrl: "", issuer: `${origin}/identity/realms/junctura`, clientId: "health-portal-web" };
+  return { juncturaUrl: "", issuer: `${origin}/identity/realms/junctura`, clientId: "workspace-portal-web" };
 }
 
 function valid(value: unknown): PortalConfig | null {

@@ -275,7 +275,7 @@ Vì cả hai thao tác mang cùng ETag con trỏ vừa đọc, chọn đua và c
 
 ### Liên hệ với `JUNCTURA_PACK_DIR` (runtime #13, PR #38)
 
-Bản ghi chọn trong DX-OS là trạng thái gốc; portal Workspace Tầng 2 phục vụ `GET /api/pack` từ gói **đang được gắn** ở `JUNCTURA_PACK_DIR` (mặc định `examples/packs/health`). Để nâng/đổi, người vận hành dùng `pack:select` để kiểm và chọn một thư mục phiên bản (ví dụ `packs/education/0.3.0`), trỏ `JUNCTURA_PACK_DIR` về đúng thư mục đó, rồi tải lại backend; có thể xem lại lựa chọn bằng `pack:list`. Runtime phục vụ đường dẫn đang được gắn, nên con trỏ đã lưu và cấu hình triển khai phải được phối hợp với nhau. PR này không gộp thay đổi frontend hay khởi động của #13.
+Bản ghi chọn trong DX-OS là trạng thái gốc; portal Workspace Tầng 2 phục vụ `GET /api/pack` từ gói **đang được gắn** ở `JUNCTURA_PACK_DIR` (bắt buộc đặt; ảnh container mặc định trỏ tới gói mẫu đã chép sẵn). Để nâng/đổi, người vận hành dùng `pack:select` để kiểm và chọn một thư mục phiên bản (ví dụ `packs/education/0.3.0`), trỏ `JUNCTURA_PACK_DIR` về đúng thư mục đó, rồi tải lại backend; có thể xem lại lựa chọn bằng `pack:list`. Runtime phục vụ đường dẫn đang được gắn, nên con trỏ đã lưu và cấu hình triển khai phải được phối hợp với nhau. PR này không gộp thay đổi frontend hay khởi động của #13.
 
 ### Chưa thuộc PR này
 
