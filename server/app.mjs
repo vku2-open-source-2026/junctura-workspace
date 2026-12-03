@@ -25,7 +25,8 @@ import { AuthError } from "./jwt.mjs";
 import { CaseServiceError, createCaseService } from "./cases.mjs";
 import { DocumentServiceError } from "./documents.mjs";
 import { SearchServiceError } from "./search.mjs";
-import { COLLECTIONS, createFile, createNote, createNotice, filesForExecution, latestNotices, notesForExecution, readFile } from "./store.mjs";
+import { clientAddress, createRateLimiter, sessionKey } from "./rate-limit.mjs";
+import { COLLECTIONS, createFile, createNote, createNotice, filesForExecution, idempotencyKeyOf, latestNotices, notesForExecution, readFile } from "./store.mjs";
 import { TaskCoreError } from "./tasks.mjs";
 import { WorkspaceError } from "./workspace-api.mjs";
 
@@ -157,6 +158,11 @@ const send = (res, status, body, headers = {}) => {
 };
 
 /** A JSON body of a write: `application/json` only, at most 64 KiB, one object. */
+/** The optional `Idempotency-Key` request header as a valid key; an invalid one is a 400. */
+function writeKeyOf(req) {
+  try { return idempotencyKeyOf(req.headers["idempotency-key"]); } catch { throw new ApiError(400, "invalid_input"); }
+}
+
 async function readJson(req) {
   const mediaType = String(req.headers["content-type"] ?? "").split(";", 1)[0].trim().toLowerCase();
   if (mediaType !== "application/json") throw new ApiError(415, "unsupported_type");
@@ -317,7 +323,13 @@ const coreFailure = status => new ApiError(
 );
 
 /** The route returns a response, or throws. `token` is the caller's access token. */
-export function createApp({ verifyToken, junctura, fetchExecution, staffFor, redeemToken, packProjection, core = null, workspace = null, documents = null, search = null, assistant = null, accessReview = null, taskCore, taskReferences, now = () => new Date(), sameClient = null, cases: caseService = null }) {
+export function createApp({ verifyToken, junctura, fetchExecution, staffFor, redeemToken, packProjection, core = null, workspace = null, documents = null, search = null, assistant = null, accessReview = null, taskCore, taskReferences, now = () => new Date(), sameClient = null, cases: caseService = null, rateLimit = {} }) {
+  const limits = {
+    perSession: createRateLimiter({ limit: rateLimit.perSession ?? 600, now: () => now().getTime() }),
+    perAddress: createRateLimiter({ limit: rateLimit.perAddress ?? 300, now: () => now().getTime() }),
+    failures: createRateLimiter({ limit: rateLimit.failures ?? 60, now: () => now().getTime() }),
+  };
+  const trustProxy = rateLimit.trustProxy === true;
   /** One DX-OS call with the caller's own bearer, never the application identity. */
   async function coreResponse(token, path, init) {
     if (typeof core !== "function") throw new ApiError(503, "junctura_unavailable");
@@ -1020,7 +1032,7 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
         if (!staff.canPublish) throw new ApiError(403, "forbidden");
         const input = await readJson(req);
         if (!within(input.title, NOTICE_TITLE) || !within(input.body, NOTICE_BODY)) throw new ApiError(400, "invalid_input");
-        const notice = await createNotice(junctura, { title: input.title, body: input.body, author: authorOf(staff), createdAt: stamp() });
+        const notice = await createNotice(junctura, { title: input.title, body: input.body, author: authorOf(staff), createdAt: stamp(), idempotencyKey: writeKeyOf(req) });
         return [201, notice];
       }
       return [404, { error: "not_found" }];
@@ -1038,14 +1050,14 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
         if (method === "POST") {
           const input = await readJson(req);
           if (!within(input.text, NOTE_TEXT)) throw new ApiError(400, "invalid_input");
-          const note = await createNote(junctura, { executionId, text: input.text, author: authorOf(staff), createdAt: stamp() });
+          const note = await createNote(junctura, { executionId, text: input.text, author: authorOf(staff), createdAt: stamp(), idempotencyKey: writeKeyOf(req) });
           return [201, note];
         }
       } else if (method === "GET") {
         return [200, { items: await filesForExecution(junctura, executionId) }];
       } else if (method === "POST") {
         const { name, type, bytes } = await readFileBody(req);
-        const meta = await createFile(junctura, { executionId, name, type, bytes, author: authorOf(staff), createdAt: stamp() });
+        const meta = await createFile(junctura, { executionId, name, type, bytes, author: authorOf(staff), createdAt: stamp(), idempotencyKey: writeKeyOf(req) });
         return [201, meta];
       }
       return [404, { error: "not_found" }];
@@ -1077,6 +1089,13 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
     }
     try {
       if (url.pathname === "/api" || !url.pathname.startsWith("/api/") || url.pathname.includes("//")) return send(res, 404, { error: "not_found" });
+      // Per session when a bearer token is sent, else per address; repeated failed
+      // sign-ins from one address are limited on their own.
+      const address = clientAddress(req, { trustProxy });
+      const session = sessionKey(req);
+      const verdict = limits.failures.isLimited(address) ? { limited: true, retryAfter: 60 }
+        : session ? limits.perSession.hit(session) : limits.perAddress.hit(`a:${address}`);
+      if (verdict.limited) return send(res, 429, { error: "rate_limited" }, { "retry-after": String(verdict.retryAfter) });
       // The pack projection is the one public route: a read-only, whitelisted
       // view of the installed pack (labels, record types, forms, workflows,
       // groups, deadlines — no user data, no sample units). Everything else
@@ -1110,7 +1129,10 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
       return send(res, status, body, headers);
     } catch (error) {
       if (res.destroyed) return;
-      if (error instanceof ApiError) return send(res, error.status, { error: error.code, ...error.details });
+      if (error instanceof ApiError) {
+        if (error.status === 401) limits.failures.hit(clientAddress(req, { trustProxy }));
+        return send(res, error.status, { error: error.code, ...error.details });
+      }
       if (error instanceof WorkspaceError) return send(res, error.status, {
         error: error.code,
         ...(error.requestId ? { requestId: error.requestId } : {}),
@@ -1119,7 +1141,10 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
       if (error instanceof DocumentServiceError) return send(res, error.status, { error: error.code });
       if (error instanceof SearchServiceError) return send(res, error.status, { error: error.code });
       if (error instanceof AssistantError) return send(res, error.status, { error: error.code });
-      if (error instanceof AuthError) return send(res, 401, { error: "unauthorized" });
+      if (error instanceof AuthError) {
+        limits.failures.hit(clientAddress(req, { trustProxy }));
+        return send(res, 401, { error: "unauthorized" });
+      }
       const upstream = error?.name === "JuncturaError";
       if (upstream && error.status === 404) return send(res, 404, { error: "not_found" });
       if (upstream && (error.status === 422 || error.code === "malware_detected")) return send(res, 422, { error: "malware_detected" });

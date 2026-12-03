@@ -28,7 +28,7 @@ const uuid = () => `aaaaaaaa-0000-4000-8000-${String(++serial).padStart(12, "0")
 
 /** A fake of the SDK client: /v2/data listing with limit/order/cursor plus records and objects. */
 function fakeJunctura({ lists = {} } = {}) {
-  const records = new Map(), objects = new Map(), calls = [];
+  const records = new Map(), objects = new Map(), calls = [], keys = [], replays = new Map();
   const fail = (status, code) => {
     const error = new Error(`Junctura request failed (${status}, ${code})`);
     error.name = "JuncturaError";
@@ -37,7 +37,7 @@ function fakeJunctura({ lists = {} } = {}) {
     throw error;
   };
   return {
-    calls, records, objects,
+    calls, records, objects, keys,
     async request(path) {
       calls.push(path);
       const [base, query = ""] = path.split("?");
@@ -53,11 +53,17 @@ function fakeJunctura({ lists = {} } = {}) {
       const next = offset + page.length;
       return Response.json({ items: page, nextCursor: next < ordered.length ? Buffer.from(String(next)).toString("base64url") : null });
     },
-    async createRecord(collection, data) {
-      calls.push(`createRecord ${collection}`);
+    // Replays of one Idempotency-Key return the first record, as Core does.
+    async createVersionedRecord(collection, data, { idempotencyKey } = {}) {
+      calls.push(`createVersionedRecord ${collection}`);
+      keys.push({ collection, idempotencyKey });
+      const replay = replays.get(`${collection}/${idempotencyKey}`);
+      if (replay) return { record: replay, etag: '"1"' };
       const id = uuid();
-      records.set(`${collection}/${id}`, { id, data });
-      return { id, data };
+      const record = { id, data };
+      records.set(`${collection}/${id}`, record);
+      if (idempotencyKey) replays.set(`${collection}/${idempotencyKey}`, record);
+      return { record, etag: '"1"' };
     },
     async getRecord(collection, id) {
       calls.push(`getRecord ${collection}/${id}`);
@@ -100,6 +106,7 @@ function deps({ staff = ADMIN, units, groups, tenant = TENANT, preferredUsername
     calls: junctura.calls,
     records: junctura.records,
     objects: junctura.objects,
+    keys: junctura.keys,
     verifyToken: async token => {
       if (badToken || token !== "good") throw new AuthError("nope");
       return {
@@ -410,6 +417,64 @@ test("POST /api/bang-tin stores an entry authored from the token, and only Sở 
     assert.equal(response.status, 403);
     assert.equal((await response.json()).error, "forbidden");
     assert.equal(provided.records.size, 0);
+  });
+});
+
+test("record creates carry an Idempotency-Key, taken from the request header when it is a UUID", async () => {
+  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+  const json = { ...AUTH, "content-type": "application/json" };
+  await withServer(deps(), async (base, provided) => {
+    const body = JSON.stringify({ title: "Thông báo", body: "Nội dung." });
+    assert.equal((await post(base, "/api/bang-tin", body, json)).status, 201);
+    assert.equal(provided.keys.length, 1);
+    assert.match(provided.keys[0].idempotencyKey, UUID_RE, "a write without a header still carries a generated key");
+
+    const key = "7d1f2f0e-0f9a-4a52-9d6e-0b6c8a7f5e11";
+    const first = await (await post(base, "/api/bang-tin", body, { ...json, "idempotency-key": key })).json();
+    const second = await (await post(base, "/api/bang-tin", body, { ...json, "idempotency-key": key })).json();
+    assert.equal(first.id, second.id, "a retry with the same key returns the first record");
+    assert.equal(provided.keys.at(-1).idempotencyKey, key);
+
+    const note = await post(base, `/api/ho-so/${EXEC}/ghi-chu`, JSON.stringify({ text: "Ghi chú." }), json);
+    assert.equal(note.status, 201);
+    assert.match(provided.keys.at(-1).idempotencyKey, UUID_RE);
+    assert.equal(provided.keys.at(-1).collection, "ghi-chu");
+  });
+  await withServer(deps(), async (base, provided) => {
+    for (const bad of ["not-a-uuid", "7D1F2F0E-0F9A-4A52-9D6E-0B6C8A7F5E1", "'; drop"]) {
+      const response = await post(base, "/api/bang-tin", JSON.stringify({ title: "x", body: "y" }), { ...json, "idempotency-key": bad });
+      assert.equal(response.status, 400, bad);
+    }
+    assert.equal(provided.records.size, 0, "a malformed key writes nothing");
+  });
+});
+
+test("requests over the limit get 429 with Retry-After, per session and per forwarded address", async () => {
+  const limited = { perSession: 3, perAddress: 2, failures: 100, trustProxy: true };
+  await withServer({ ...deps(), rateLimit: limited }, async base => {
+    for (let i = 0; i < 3; i += 1) assert.equal((await get(base, "/api/bang-tin")).status, 200);
+    const over = await get(base, "/api/bang-tin");
+    assert.equal(over.status, 429);
+    assert.deepEqual(await over.json(), { error: "rate_limited" });
+    assert.ok(Number(over.headers.get("retry-after")) >= 1);
+    // Another session is unaffected by the first one's quota.
+    assert.equal((await get(base, "/api/bang-tin", { authorization: "Bearer other" })).status, 401);
+  });
+  await withServer({ ...deps(), rateLimit: limited }, async base => {
+    const from = address => ({ "x-forwarded-for": `6.6.6.6, ${address}` });
+    for (let i = 0; i < 2; i += 1) assert.equal((await get(base, "/api/pack", from("203.0.113.1"))).status, 200);
+    assert.equal((await get(base, "/api/pack", from("203.0.113.1"))).status, 429);
+    assert.equal((await get(base, "/api/pack", from("203.0.113.2"))).status, 200, "another address has its own quota");
+  });
+});
+
+test("repeated failed sign-ins lock one address out, not the others", async () => {
+  const limited = { perSession: 100, perAddress: 100, failures: 3, trustProxy: true };
+  await withServer({ ...deps(), rateLimit: limited }, async base => {
+    const from = address => ({ "x-forwarded-for": address, authorization: "Bearer wrong" });
+    for (let i = 0; i < 3; i += 1) assert.equal((await get(base, "/api/bang-tin", from("198.51.100.7"))).status, 401);
+    assert.equal((await get(base, "/api/bang-tin", from("198.51.100.7"))).status, 429);
+    assert.equal((await get(base, "/api/bang-tin", { ...from("198.51.100.8"), authorization: "Bearer good" })).status, 200);
   });
 });
 

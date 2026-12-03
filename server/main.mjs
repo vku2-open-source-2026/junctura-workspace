@@ -224,10 +224,27 @@ if (assistantFlag === "true") {
   }
 }
 
+const positiveInt = (name, fallback) => {
+  const raw = env[name];
+  if (raw === undefined || raw === "") return fallback;
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value < 1) throw new Error(`${name} must be a positive integer`);
+  return value;
+};
+// Behind a reverse proxy the socket peer is always the proxy, so the address
+// limit only means something once JUNCTURA_TRUST_PROXY=true makes it read the
+// last X-Forwarded-For hop (the one the proxy itself appended).
+const rateLimit = {
+  trustProxy: env.JUNCTURA_TRUST_PROXY === "true",
+  perSession: positiveInt("JUNCTURA_RATE_LIMIT_SESSION", 600),
+  perAddress: positiveInt("JUNCTURA_RATE_LIMIT_ADDRESS", 300),
+  failures: positiveInt("JUNCTURA_RATE_LIMIT_FAILURES", 60),
+};
+
 const taskCore = createTaskCore(core);
 const taskReferences = createTaskReferences(backendClientSecret);
 const server = createServer(createApp({
-  verifyToken: verifier, junctura, fetchExecution, staffFor, packProjection, redeemToken, core, workspace, documents, search, assistant, accessReview, sameClient, cases: caseService, taskCore, taskReferences,
+  verifyToken: verifier, junctura, fetchExecution, staffFor, packProjection, redeemToken, core, workspace, documents, search, assistant, accessReview, sameClient, cases: caseService, taskCore, taskReferences, rateLimit,
 }));
 server.listen(port, host, () => {
   console.log(`Junctura Workspace portal API listening on http://${host}:${server.address().port}`);

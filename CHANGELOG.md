@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+- Upgrade `@junctura/server-client` to 0.4: notices, notes and files are created with `createVersionedRecord` and an `Idempotency-Key` (taken from the request header when it is a UUID, else generated), so a retried write returns the first record and the portal works against a Core with `STRICT_RECORD_WRITES=true`.
+- Add a request limiter to the portal API: per session, per address (behind a trusted proxy) and for repeated failed sign-ins, answering 429 `rate_limited` with `Retry-After`; tunable with `JUNCTURA_TRUST_PROXY` and `JUNCTURA_RATE_LIMIT_*`.
 - Add a Kanban view to Today (waiting for the group, in progress by me, overdue) next to the list view.
 - Remove the personal data-rights page (`#/lam-viec/ca-nhan`, `/api/me/*` consent and access routes): the Workspace serves people inside the organisation, and data subjects manage consents in their own Tier 3 application.
 - Rewrite the public landing for staff and leaders (what they can do, where data is stored), move the three-layer explanation to an "About Junctura" section, and add a hideable "Start here" card with four steps on the Today page.
