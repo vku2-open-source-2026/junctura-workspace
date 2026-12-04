@@ -10,7 +10,7 @@ import type { PortalConfig } from "../config";
  * The signed-in desk staff member, as `GET /api/me` resolved it from the
  * verified Directory membership: the unit they work for, the group paths their
  * membership carries, and whether they may publish to the bulletin board.
- * Unit names come from the Directory and role names come from the pack.
+ * Unit names come from the installed pack and can be overridden by the Directory.
  */
 export interface DeskCapabilities {
   operations: boolean;
@@ -90,6 +90,7 @@ export interface DeskProviderProps {
 const emptyUnitNames: ReadonlyMap<string, string> = new Map();
 
 export interface DeskDirectoryCache {
+  packNames?: Promise<ReadonlyMap<string, string>>;
   names?: Promise<ReadonlyMap<string, string>>;
   pages?: Map<string, Promise<DirectoryList>>;
 }
@@ -101,7 +102,9 @@ async function loadUnitNames(getPage: DeskContextValue["getDirectoryUnits"]): Pr
   do {
     const page = await getPage(cursor ?? undefined);
     for (const entry of page.items) {
-      if (entry.kind === "unit" && entry.unit && entry.name) names.set(entry.unit, entry.name);
+      if (entry.kind === "unit" && entry.unit && entry.name && visibleLabel(entry.unit, entry.name)) {
+        names.set(entry.unit, entry.name);
+      }
     }
     cursor = page.nextCursor ?? null;
     if (cursor && seen.has(cursor)) break;
@@ -127,14 +130,22 @@ export const DeskProvider = ({ staff, api, signOut, sameClient = false, provenan
     pages.set(cursor, page);
     return page;
   }, [api, cache]);
-  const [directory, setDirectory] = useState<{ cache: DeskDirectoryCache; names: ReadonlyMap<string, string> }>();
+  const [packUnits, setPackUnits] = useState<{ cache: DeskDirectoryCache; names: ReadonlyMap<string, string> }>();
+  const [directory, setDirectory] = useState<typeof packUnits>();
   useEffect(() => {
     let active = true;
+    cache.packNames ??= api.getJson<{ items: readonly { id: string; name: string }[] }>("/api/unit-names")
+      .then(result => new Map(result.items.map(({ id, name }) => [id, name])))
+      .catch(() => emptyUnitNames);
     cache.names ??= loadUnitNames(getDirectoryUnits).catch(() => emptyUnitNames);
+    void cache.packNames.then(names => { if (active) setPackUnits({ cache, names }); });
     void cache.names.then(names => { if (active) setDirectory({ cache, names }); });
     return () => { active = false; };
-  }, [cache, getDirectoryUnits]);
-  const unitNames = directory?.cache === cache ? directory.names : emptyUnitNames;
+  }, [api, cache, getDirectoryUnits]);
+  const unitNames = useMemo(() => {
+    const base = packUnits?.cache === cache ? packUnits.names : emptyUnitNames;
+    return directory?.cache === cache && directory.names.size > 0 ? new Map([...base, ...directory.names]) : base;
+  }, [cache, packUnits, directory]);
   const value = useMemo(() => ({ staff, api, signOut, sameClient, provenance, unitNames, getDirectoryUnits }),
     [staff, api, signOut, sameClient, provenance, unitNames, getDirectoryUnits]);
   return <DeskContext.Provider value={value}>{children}</DeskContext.Provider>;
@@ -150,16 +161,26 @@ export function useDesk(): DeskContextValue {
 export type DeskLabel = (id: string, kind?: "unit") => string;
 
 /** Looks up a role, unit type or unit name. A known unit can share an id with its type. */
-export function useLabel(): DeskLabel {
+export function useResolvedLabel(): DeskLabel {
   const pack = usePack();
   const { unitNames } = useDesk();
   return useMemo<DeskLabel>(() => (id, kind) => {
     const unitName = unitNames.get(id);
-    if (kind === "unit" && unitName) return unitName;
+    if (kind === "unit") return unitName ?? id;
     const groupId = /^\/[^/]+\/([^/]+)$/.exec(id)?.[1] ?? id;
     return pack?.groups.find(group => group.id === groupId)?.name
       ?? pack?.unitTypes.find(unitType => unitType.id === id)?.name
       ?? unitName
       ?? id;
   }, [pack, unitNames]);
+}
+
+/** Suppresses an unresolved identifier at the point where a label is displayed. */
+export function visibleLabel(id: string, name = id): string {
+  return name === id && /^(?:\/[^/]+\/)?[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) ? "" : name;
+}
+
+export function useLabel(): DeskLabel {
+  const label = useResolvedLabel();
+  return useCallback((id, kind) => visibleLabel(id, label(id, kind)), [label]);
 }

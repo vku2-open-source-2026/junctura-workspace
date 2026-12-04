@@ -53,6 +53,9 @@ function makeApi({ ownedPage = page([owned()]), ownedNext = page([owned({ id: "8
   const api: DeskApi = {
     getJson: async path => {
       gets.push(path);
+      if (path === "/api/unit-names") {
+        return { items: [{ id: shared.ownerUnit, name: "Phòng Điều hành" }] } as never;
+      }
       if (path === "/api/cases?limit=100") {
         return { items: [{ caseId: "9f1d2c3a-1111-4222-8333-444455556666", subject: "Hồ sơ mẫu" }], nextCursor: null } as never;
       }
@@ -140,7 +143,7 @@ describe("unit document library", () => {
     await screen.findByText("thong-bao.pdf");
     expect(fake.gets.some(path => path.includes("shared=true"))).toBe(true);
     expect(screen.queryByRole("button", { name: s.documents.editLabels })).toBeNull();
-    expect(screen.getByText(new RegExp(`${s.documents.fromUnit}`))).toBeTruthy();
+    expect(await screen.findByText(new RegExp(`${s.documents.fromUnit} Phòng Điều hành`))).toBeTruthy();
   });
 
   it("uploads the file with labels, a linked case and a stable idempotency key", async () => {
@@ -171,9 +174,10 @@ describe("unit document library", () => {
   });
 
   it("edits labels and the read share as the owning unit", async () => {
-    const fake = makeApi({ patch: (_path, body) => body && typeof body === "object" && "labels" in body
-      ? owned({ labels: ["moi"] })
-      : owned({ sharedWith: "phong-giao-duc" }) });
+    const fake = makeApi({ patch: (_path, body) => {
+      const input = body as { labels?: string[]; sharedUnit?: string | null };
+      return input.labels ? owned({ labels: input.labels }) : owned({ sharedWith: input.sharedUnit ?? null });
+    } });
     renderDocs(fake.api);
     await screen.findByText("ke-hoach.pdf");
     const item = screen.getByRole("listitem");
@@ -188,6 +192,10 @@ describe("unit document library", () => {
     fireEvent.click(within(item).getByRole("button", { name: s.documents.saveShare }));
     await waitFor(() => expect(fake.patches[1]).toEqual({ path: `/api/documents/${owned().id}`, body: { sharedUnit: "phong-giao-duc" } }));
     await screen.findByText(new RegExp(`${s.documents.sharedWith}`));
+    expect((within(item).getByLabelText(s.documents.shareLabel) as HTMLInputElement).value).toBe("");
+    fireEvent.click(within(item).getByRole("button", { name: s.documents.revokeShare }));
+    await waitFor(() => expect(fake.patches[2].body).toEqual({ sharedUnit: null }));
+    await waitFor(() => expect(screen.queryByText(new RegExp(`${s.documents.sharedWith}`))).toBeNull());
   });
 
   it("keeps the upload form in the caller's selected unit", async () => {

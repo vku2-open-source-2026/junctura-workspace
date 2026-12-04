@@ -201,18 +201,21 @@ export function DataOverviewPage() {
                         <span className="text-muted">{d.overview.noStep}</span>
                       ) : (
                         <ol className="list-decimal space-y-0.5 pl-4">
-                          {definition.steps.map((step, index) => (
-                            <li key={`${definition.key}-${index}`}>
-                              {step.name}
-                              {step.owner && <span className="text-muted"> — {label(step.owner, "unit")}</span>}
-                            </li>
-                          ))}
+                          {definition.steps.map((step, index) => {
+                            const owner = step.owner && label(step.owner, "unit");
+                            return (
+                              <li key={`${definition.key}-${index}`}>
+                                {step.name}
+                                {owner && <span className="text-muted"> — {owner}</span>}
+                              </li>
+                            );
+                          })}
                         </ol>
                       )}
                     </td>
                     <td className="px-4 py-3 text-ink-2">
                       {[...new Set(definition.steps.map(step => step.owner).filter((owner): owner is string => owner != null))]
-                        .map(id => label(id, "unit")).join(", ") || "—"}
+                        .map(id => label(id, "unit")).filter(Boolean).join(", ") || "—"}
                     </td>
                   </tr>
                 ))}

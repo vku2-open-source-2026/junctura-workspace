@@ -453,7 +453,7 @@ function SameClientDetail({ id }: { id: string }) {
         <>
           <span className="block whitespace-pre-line">{note.text}</span>
           <span className="mt-1 block text-xs text-muted">
-            {note.author.displayName} · {label(note.author.unit, "unit")} · {formatDateTime(note.createdAt)}
+            {[note.author.displayName, label(note.author.unit, "unit"), formatDateTime(note.createdAt)].filter(Boolean).join(" · ")}
           </span>
           {provenance && (
             <button type="button" aria-haspopup="dialog" className="mt-1 text-xs font-medium text-brand hover:underline"
@@ -472,7 +472,8 @@ function SameClientDetail({ id }: { id: string }) {
       description: (
         <>
           <span className="block text-xs text-muted">
-            {meta.uploadedBy.displayName} · {label(meta.uploadedBy.unit, "unit")} · {formatNumber(meta.size)} {s.detail.files.bytes}
+            {[meta.uploadedBy.displayName, label(meta.uploadedBy.unit, "unit"),
+              `${formatNumber(meta.size)} ${s.detail.files.bytes}`].filter(Boolean).join(" · ")}
           </span>
           <button
             type="button"
@@ -539,7 +540,7 @@ function SameClientDetail({ id }: { id: string }) {
           <div>
             <dt className="text-xs uppercase tracking-wide text-muted">{s.detail.openedBy}</dt>
             <dd className="mt-0.5 text-sm">
-              {detail.openedBy.displayName} · {label(detail.openedBy.unit, "unit")}
+              {[detail.openedBy.displayName, label(detail.openedBy.unit, "unit")].filter(Boolean).join(" · ")}
             </dd>
           </div>
           <div>
@@ -712,7 +713,7 @@ function CaseNotes({ id }: { id: string }) {
               <li key={note.id} className="rounded-lg border border-line bg-surface-2 px-4 py-3">
                 <p className="whitespace-pre-line text-sm">{note.text}</p>
                 <p className="mt-1 text-xs text-muted">
-                  {note.author.displayName} · {label(note.author.facility, "unit")} · {formatDateTime(note.createdAt)}
+                  {[note.author.displayName, label(note.author.facility, "unit"), formatDateTime(note.createdAt)].filter(Boolean).join(" · ")}
                 </p>
               </li>
             ))}

@@ -5,6 +5,7 @@
 
 ## [Unreleased]
 
+- Show unit names for signed-in staff without directory access, keep codes out of desk labels, and simplify the Today greeting and account initials.
 - Show staff, role, and unit names in the workspace, put tasks first on Today, and simplify the side menu.
 - Add Workspace roles and permissions (`docs/ROLES.md`). Rights inside the Workspace are now roles the Workspace stores itself in `ws_role_grants`, not a hidden Directory group: the permissions are `notices.publish` and `roles.manage`, the built-in roles "Người đăng thông báo" and "Quản trị Workspace" bundle them, and an administrator gives or withdraws a role on the new "Vai trò và quyền" page (`GET /api/roles`, `POST /api/role-grants`, `POST /api/role-grants/{id}/revoke`). `GET /api/me` adds `roles` and `permissions`. `JUNCTURA_WORKSPACE_ADMINS` names the first administrators; `JUNCTURA_BOARD_UNIT` and `JUNCTURA_BOARD_GROUP` are no longer read. The notice form offers the whole unit or one group by name, the author line names the role, and doctors and nurses no longer see the directory or the administration pages.
 

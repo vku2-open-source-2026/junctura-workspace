@@ -37,6 +37,9 @@ function makeApi(handlers: Handlers = {}) {
   const api: DeskApi = {
     getJson: async path => {
       gets.push(path);
+      if (path === "/api/unit-names") {
+        return { items: Object.entries(UNIT_NAMES).map(([id, name]) => ({ id, name })) } as never;
+      }
       const result = handlers.get ? handlers.get(path) : {};
       if (result instanceof Error) throw result;
       return result as never;
@@ -61,6 +64,11 @@ function makeApi(handlers: Handlers = {}) {
 }
 
 const COORDINATOR = staffOf("phong-dieu-hanh", ["/phong-dieu-hanh/dieu-hanh"], true);
+const UNIT_NAMES: Record<string, string> = {
+  "truong-a": "Trường A",
+  "truong-b": "Trường B",
+  "phong-dieu-hanh": "Phòng Điều hành",
+};
 
 const blobBytes = (blob: Blob): Promise<Uint8Array> => new Promise((resolve, reject) => {
   const reader = new FileReader();
@@ -149,22 +157,22 @@ describe("space D operations and audit routes", () => {
 });
 
 describe("operations report", () => {
-  it("renders the aggregate total, every dimension and the replayable source", () => {
+  it("renders the aggregate total, every dimension and the replayable source", async () => {
     const view = renderPage(<OperationsReport summary={OPERATIONS} />, makeApi().api);
     expect(screen.getByText(d.report.total)).toBeTruthy();
     expect(view.container.textContent).toContain("9");
     expect(screen.getByText("Đang chạy")).toBeTruthy();
     expect(screen.getByText("Hoàn tất")).toBeTruthy();
     expect(screen.getByText("Hồ sơ chuyển trường")).toBeTruthy();
-    expect(screen.getByText("truong-a")).toBeTruthy();
+    expect(await screen.findByText("Trường A")).toBeTruthy();
     expect(screen.getByText("19/11/2026")).toBeTruthy();
     expect(view.container.textContent).toContain(d.report.source);
     expect(view.container.textContent).toContain("/v1/workflows/executions:aggregate?groupBy=status");
     expect(screen.getByRole("button", { name: d.report.download })).toBeTruthy();
   });
 
-  it("builds a UTF-8 BOM spreadsheet whose numbers and labels equal the screen", () => {
-    const csv = operationsCsv(OPERATIONS, EDUCATION_PACK, id => id);
+  it("builds a UTF-8 BOM spreadsheet whose numbers and labels equal the screen", async () => {
+    const csv = operationsCsv(OPERATIONS, EDUCATION_PACK, id => UNIT_NAMES[id] ?? id);
     expect(csv.charCodeAt(0)).toBe(0xfeff);
     const lines = csv.slice(1).trimEnd().split("\r\n");
     expect(lines[0]).toBe("Chiều thống kê,Giá trị,Số hồ sơ");
@@ -172,12 +180,13 @@ describe("operations report", () => {
     expect(lines).toContain("Trạng thái,Đang chạy,5");
     expect(lines).toContain("Trạng thái,Hoàn tất,4");
     expect(lines).toContain("Loại hồ sơ,Hồ sơ chuyển trường,6");
-    expect(lines).toContain("Đơn vị gửi,truong-a,5");
-    expect(lines).toContain("Đơn vị nhận,phong-dieu-hanh,9");
+    expect(lines).toContain("Đơn vị gửi,Trường A,5");
+    expect(lines).toContain("Đơn vị nhận,Phòng Điều hành,9");
     expect(lines).toContain("Ngày bắt đầu (UTC),19/11/2026,4");
     // The rows shown by the component are exactly these rows; a repeated label
     // appears once per dimension and carries the same count in both outputs.
     const view = renderPage(<OperationsReport summary={OPERATIONS} />, makeApi().api);
+    await screen.findByText("Trường A");
     for (const line of lines.slice(1)) {
       const [, label, count] = line.split(",");
       expect(view.container.textContent).toContain(label);
@@ -238,7 +247,7 @@ describe("audit inspection page", () => {
     await screen.findByText("case.opened");
     await screen.findByRole("button", { name: d.audit.search });
     expect(fake.gets[0]).toBe("/api/audit/events?limit=50");
-    expect(screen.getByText("truong-a")).toBeTruthy();
+    expect(await screen.findByText("Trường A")).toBeTruthy();
     expect(screen.getByText("subject-7")).toBeTruthy();
     expect(screen.getByText("Đã mở hồ sơ")).toBeTruthy();
 

@@ -10,6 +10,7 @@ import {
   type DeskApi,
 } from "../src/desk";
 import type { Task, TaskClaim } from "../src/desk/data";
+import { useResolvedLabel } from "../src/desk/context";
 import { deskStrings as s } from "../src/desk/strings";
 import { EDUCATION_PACK, EDUCATION_OFFICER, COORDINATOR, fieldLabel, renderDeskPack, staffOf } from "./helpers";
 
@@ -140,14 +141,13 @@ describe("today page", () => {
       return {};
     });
 
-  it("greets the staff by name and unit and fetches today's feeds", async () => {
+  it("greets the staff by name and fetches today's feeds", async () => {
     const api = todayApi({ items: [WAITING_VAN_THU] });
     const view = renderDesk(<TodayPage />, EDUCATION_OFFICER, api.api);
     expect(api.gets).toContain("/v1/workflows/executions?limit=100&status=running");
     await screen.findByText(s.today.openedByYou);
     expect(view.container.textContent).toContain(s.today.greeting);
     expect(view.container.textContent).toContain("Nguyễn Văn A");
-    expect(view.container.textContent).toContain("Trường học");
   });
 
   it("lists the running cases the unit itself opened, read from each case input", async () => {
@@ -398,6 +398,7 @@ describe("today task inbox", () => {
     const staff = {
       ...staffOf("phong-giao-duc", ["/phong-giao-duc/van-thu", "/phong-giao-duc/unknown-role", "/truong/hoc-vu"]),
       fullName: "Nguyễn Văn An",
+      canPublish: true,
     };
     const receiver = "truong-noi-thanh";
     const recordType = EDUCATION_PACK.workflows[0].recordType;
@@ -421,6 +422,9 @@ describe("today task inbox", () => {
         return { items: [summary, { ...summary, caseId: fallbackId, subject: "", overdue: false }], nextCursor: null };
       }
       if (path === "/api/notices?limit=3") return NOTICES;
+      if (path === "/api/unit-names") {
+        return { items: [{ id: staff.facility, name: "Tên trong cấu hình" }] };
+      }
       if (path === "/api/directory?type=units") {
         return { items: [{ kind: "unit", unit: staff.facility, name: "Phòng Giáo dục Nội Thành" }], nextCursor: "page+2" };
       }
@@ -432,15 +436,17 @@ describe("today task inbox", () => {
     const view = renderDeskPack(EDUCATION_PACK, staff, <TodayPage />, api.api, () => {}, true);
     const main = screen.getByRole("main");
     const greeting = await within(main).findByText((_, element) =>
-      element?.tagName === "P" && element.textContent === `Chào, Nguyễn Văn An · ${role} · Phòng Giáo dục Nội Thành`);
-    const account = screen.getAllByRole("button", { name: "Tài khoản Nguyễn Văn An" });
-    expect(account.some(button => button.textContent?.includes("Phòng Giáo dục Nội Thành"))).toBe(true);
+      element?.tagName === "P" && element.textContent === "Chào, Nguyễn Văn An");
+    expect(within(main).getAllByText(/Chào,/)).toHaveLength(1);
+    await screen.findAllByText(`${role}, ${s.notices.publishRole} · Phòng Giáo dục Nội Thành`);
+    expect(view.container.textContent).not.toContain("unknown-role");
+    expect(view.container.textContent).not.toContain("Tên trong cấu hình");
 
     const mine = cardOf(s.today.mineTitle);
     expect(within(mine).getByRole("link", { name: TASK_MINE.name }).getAttribute("href")).toBe(`#/ho-so/${TASK_MINE.caseId}`);
     expect(within(mine).getByText("Phòng Giáo dục Nội Thành")).toBeTruthy();
     expect(within(mine).getByText(role)).toBeTruthy();
-    expect(within(cardOf(s.today.groupTitle)).getByText("unknown-unit")).toBeTruthy();
+    expect(within(cardOf(s.today.groupTitle)).queryByText("unknown-unit")).toBeNull();
 
     const cases = cardOf(s.today.openedByYou);
     expect(within(cases).getAllByRole("link", { name: recordName }).map(link => link.getAttribute("href")))
@@ -460,17 +466,35 @@ describe("today task inbox", () => {
     view.unmount();
   });
 
-  it("keeps identifiers and the existing staff name when Directory access is refused", async () => {
+  it.each([true, false])("uses installed labels when Directory refuses access (names available: %s)", async available => {
     const staff = staffOf("unknown-unit", ["/unknown-unit/unknown-role"]);
-    const api = makeApi(path => path.startsWith("/api/directory?")
-      ? failure(403)
-      : { items: [], nextCursor: null });
-    renderDeskPack(EDUCATION_PACK, staff, <TodayPage />, api.api, () => {}, true);
-    await screen.findByRole("heading", { name: s.today.latestNotices });
-    const main = screen.getByRole("main");
-    expect(main.textContent).toContain(`Chào, ${staff.displayName} · unknown-unit`);
-    expect(main.textContent).not.toContain("unknown-role");
-    expect(api.gets.filter(path => path.startsWith("/api/directory?"))).toHaveLength(1);
+    const name = "Đơn vị Nội Thành";
+    const api = makeApi(path => {
+      if (path.startsWith("/api/directory?")) return failure(403);
+      if (path === "/api/unit-names") return available
+        ? { items: [{ id: staff.facility, name }] }
+        : failure(503);
+      if (path.startsWith("/api/tasks?")) return { items: [{ ...TASK_GROUP, unit: staff.facility }] };
+      return { items: [], nextCursor: null };
+    });
+    function ResolvedUnit() {
+      const resolve = useResolvedLabel();
+      return <output aria-label="Resolved value">{resolve(staff.facility, "unit")}</output>;
+    }
+    renderDeskPack(EDUCATION_PACK, staff, <><TodayPage /><ResolvedUnit /></>, api.api, () => {}, true);
+    await screen.findByRole("heading", { name: s.today.groupTitle });
+    const group = cardOf(s.today.groupTitle);
+    const account = screen.getAllByRole("button", { name: `Tài khoản ${staff.displayName}` })[0];
+    await waitFor(() => expect(screen.getByLabelText("Resolved value").textContent)
+      .toBe(available ? name : staff.facility));
+    expect(account.textContent).not.toContain(staff.facility);
+    expect(account.textContent).not.toContain("unknown-role");
+    expect(group.textContent).not.toContain(staff.facility);
+    if (available) {
+      expect(within(account).getByText(name)).toBeTruthy();
+      expect(within(group).getByText(name)).toBeTruthy();
+    }
+    expect(api.gets.filter(path => path === "/api/unit-names")).toHaveLength(1);
   });
 
   it("flags tasks whose handling deadline has passed", async () => {
@@ -723,7 +747,7 @@ describe("directory page", () => {
   it("searches units through the Workspace API", async () => {
     const api = makeApi(() => DIR_UNITS);
     const view = renderDesk(<DirectoryPage />, EDUCATION_OFFICER, api.api);
-    expect(api.gets).toEqual(["/api/directory?type=units"]);
+    expect(api.gets.filter(path => path.startsWith("/api/directory?"))).toEqual(["/api/directory?type=units"]);
     await within(screen.getByRole("main")).findByText("Đơn vị Một");
     expect(screen.getByText("Đơn vị Hai")).toBeTruthy();
     expect(view.container.textContent).toContain(s.directory.kindUnit);
@@ -756,7 +780,7 @@ describe("directory page", () => {
     await within(screen.getByRole("main")).findByText("Đơn vị Một");
     fireEvent.click(screen.getByRole("button", { name: s.directory.loadMore }));
     await screen.findByText("Đơn vị Hai");
-    expect(api.gets[1]).toBe("/api/directory?type=units&cursor=next");
+    expect(api.gets.filter(path => path.startsWith("/api/directory?"))[1]).toBe("/api/directory?type=units&cursor=next");
   });
 
   it("keeps a new directory search when an old page finishes afterward", async () => {

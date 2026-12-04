@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Badge, Button, Card, SelectField, TextField, formatDateTime } from "@junctura/ui";
-import { isDeskApiError, useDesk, useLabel } from "./context";
+import { isDeskApiError, useDesk, useLabel, visibleLabel } from "./context";
 import { DeskPage } from "./layout";
 import { DeskEmpty, DeskError, DeskLoading } from "./states";
 import { deskStrings as s } from "./strings";
@@ -62,7 +62,7 @@ export function RolesPage() {
     }
   };
 
-  const roleName = (id: string) => answer?.roles.find(role => role.id === id)?.name ?? id;
+  const roleName = (id: string) => visibleLabel(id, answer?.roles.find(role => role.id === id)?.name);
 
   return (
     <DeskPage title={s.roles.title} lead={s.roles.lead} current="/quan-tri/vai-tro">
@@ -98,8 +98,8 @@ export function RolesPage() {
                     <div>
                       <p className="font-medium">{grant.username === staff.username ? staff.fullName ?? staff.displayName : grant.username}</p>
                       <p className="text-sm text-ink-2">
-                        {roleName(grant.role)} · {label(grant.unit, "unit")}
-                        {grant.grantedAt ? ` · ${s.roles.since} ${formatDateTime(grant.grantedAt)}` : ""}
+                        {[roleName(grant.role), label(grant.unit, "unit"),
+                          grant.grantedAt && `${s.roles.since} ${formatDateTime(grant.grantedAt)}`].filter(Boolean).join(" · ")}
                       </p>
                     </div>
                     <Button variant="ghost" loading={revoking === grant.id} onClick={() => void revoke(grant)}>

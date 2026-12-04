@@ -255,6 +255,12 @@ describe("audit classification", () => {
 
 describe("data overview page", () => {
   const overviewApi = () => makeApi(path => {
+    if (path === "/api/unit-names") {
+      return { items: [
+        { id: "phong-giao-duc", name: "Phòng Giáo dục Nội Thành" },
+        { id: "truong", name: "Trường Nội Thành" },
+      ] };
+    }
     if (path === "/api/operations/summary") return OPERATIONS;
     if (path.includes("summary")) return SUMMARY;
     if (path.includes("applications/stats")) return STATS;
@@ -268,19 +274,19 @@ describe("data overview page", () => {
     renderPage(dataPageFor("/dieu-hanh")!, api.api);
     expect(api.gets).toContain("/v1/workflows/summary");
     await screen.findByText(d.overview.waitingTitle);
-    expect(screen.getAllByText("Phòng Giáo dục").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Trường học").length).toBeGreaterThan(0);
+    expect((await screen.findAllByText("Phòng Giáo dục Nội Thành")).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Trường Nội Thành").length).toBeGreaterThan(0);
     expect(screen.getByText(`1 ${d.overview.overdue}`)).toBeTruthy();
     expect(screen.getByText(d.overview.activeApps)).toBeTruthy();
     expect(screen.getByText(d.overview.updatedAt)).toBeTruthy();
   });
 
-  it("shows the per-workflow table with steps and unit types", async () => {
+  it("shows the per-workflow table with steps and unit names", async () => {
     const view = renderPage(dataPageFor("/dieu-hanh")!, overviewApi().api);
     await screen.findAllByText("Chuyển trường");
     expect(screen.getAllByText("Xét duyệt chuyển trường").length).toBeGreaterThan(0);
     expect(view.container.textContent).toContain("Tiếp nhận hồ sơ");
-    expect(view.container.textContent).toContain("Phòng Giáo dục");
+    expect(view.container.textContent).toContain("Phòng Giáo dục Nội Thành");
     expect(screen.getByText(d.overview.columnFacilities)).toBeTruthy();
   });
 

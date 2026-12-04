@@ -384,8 +384,8 @@ describe("same-client case list", () => {
     await waitFor(() => expect(api.gets.filter(path => path.startsWith("/api/cases"))[1]).toBe("/api/cases?limit=50&status=completed"));
     const row = screen.getByText(SUBJECT_TEXT).closest("tr")!;
     expect(row.textContent).toContain("Hồ sơ chuyển trường");
-    expect(row.textContent).toContain("truong-tieu-hoc-a1");
-    expect(row.textContent).toContain("phong-giao-duc-huyen-a");
+    expect(row.textContent).not.toContain("truong-tieu-hoc-a1");
+    expect(row.textContent).not.toContain("phong-giao-duc-huyen-a");
   });
 
   it("ignores an old continuation response after changing the status filter", async () => {
@@ -425,7 +425,7 @@ describe("same-client case detail", () => {
     expect(within(screen.getByRole("main")).getByText("Trần Thị B")).toBeTruthy();
     expect(screen.getByRole("main").textContent).toContain("Tiếp nhận hồ sơ");
     expect(screen.getByRole("main").textContent).toContain("Từ chối tiếp nhận");
-    expect(screen.getByRole("main").textContent).toContain("phong-giao-duc-huyen-a");
+    expect(screen.getByRole("main").textContent).not.toContain("phong-giao-duc-huyen-a");
     expect(screen.getByText(NOTE.text)).toBeTruthy();
     expect(screen.getByText(FILE.name)).toBeTruthy();
     expect(screen.getByText(s.detail.notes.entryTitle)).toBeTruthy();

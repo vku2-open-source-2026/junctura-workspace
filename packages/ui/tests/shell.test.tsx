@@ -18,6 +18,12 @@ function shell(extra: Partial<React.ComponentProps<typeof AppShell>> = {}) {
 }
 
 describe("AppShell", () => {
+  it.each([["Phạm Thu Hà", "PH"], ["An", "A"]])("uses the first and last words of %s for the initials", (name, expected) => {
+    shell({ user: { name } });
+    for (const account of screen.getAllByRole("button", { name: `Tài khoản ${name}` })) {
+      expect(within(account).getByText(expected)).toBeTruthy();
+    }
+  });
   it("renders navigation groups with headings and marks the current page", () => {
     shell();
     expect(screen.getAllByText("Dữ liệu").length).toBeGreaterThan(0);

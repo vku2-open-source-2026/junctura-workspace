@@ -298,6 +298,33 @@ test("GET /api/me exposes the verified fullName alongside the existing username 
   assert.equal(body.displayName, ADMIN.displayName);
 });
 
+test("GET /api/unit-names requires staff authentication and returns only installed unit labels", async () => {
+  const units = [
+    { id: "office", name: "Văn phòng", unitType: "root" },
+    { id: "branch", name: "Chi nhánh", parent: "office" },
+  ];
+  const app = appOf({ ...deps({ staff: MEMBER }), units });
+  const request = async (url, headers = AUTH, handler = app) => {
+    let result;
+    await handler({ method: "GET", url, headers }, {
+      writeHead(status) { result = { status }; },
+      end(payload) { result.body = JSON.parse(payload); },
+    });
+    return result;
+  };
+  assert.deepEqual(await request("/api/unit-names"), {
+    status: 200,
+    body: { items: [{ id: "office", name: "Văn phòng" }, { id: "branch", name: "Chi nhánh" }] },
+  });
+  assert.equal((await request("/api/unit-names", {})).status, 401);
+  assert.equal((await request("/api/unit-names?x=1")).status, 400);
+  assert.equal((await request("/api/unit-names?unit=office")).status, 400);
+  assert.deepEqual(await request("/api/unit-names", AUTH, appOf(deps({ staff: MEMBER }))), {
+    status: 200,
+    body: { items: [] },
+  });
+});
+
 test("GET /api/me answers the staff identity of the token, groups included", async () => {
   const noCaps = { operations: false, audit: false, accessReview: false, dataMap: false };
   await withServer(deps(), async base => {

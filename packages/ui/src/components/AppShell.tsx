@@ -39,7 +39,12 @@ export interface AppShellProps {
 }
 
 const isGroups = (nav: NavItem[] | NavGroup[]): nav is NavGroup[] => nav.length > 0 && "items" in nav[0];
-const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(-2).map(part => part[0]).join("").toUpperCase();
+const initials = (name: string) => {
+  const words = name.trim().split(/\s+/);
+  const first = words[0]?.[0] ?? "";
+  const last = words.length > 1 ? words.at(-1)?.[0] ?? "" : "";
+  return (first + last).toUpperCase();
+};
 
 function NavButton({ item, active, collapsed, onClick }: { item: NavItem; active: boolean; collapsed: boolean; onClick: () => void }) {
   return (

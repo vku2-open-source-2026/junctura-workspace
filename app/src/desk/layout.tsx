@@ -8,10 +8,10 @@ import {
 } from "lucide-react";
 import type { SearchPage as SearchApiPage } from "./data";
 import { searchTargetPath } from "./data";
-import { openableWorkflows, usePack, type PackProjection } from "../pack/data";
+import { openableWorkflows, unitGroupIds, usePack, type PackProjection } from "../pack/data";
 import { ASSISTANT_ROUTE, DESK_ROUTES } from "./routes";
 import { deskStrings as s } from "./strings";
-import { useDesk, useLabel, type DeskStaff } from "./context";
+import { useDesk, useLabel, visibleLabel, type DeskStaff } from "./context";
 
 const ICONS: Record<string, ReactNode> = {
   "/lam-viec": <Sun className="size-4" />,
@@ -90,10 +90,14 @@ export function DeskPage({ title, lead, current, children }: { title: string; le
   const { api, staff, signOut } = useDesk();
   const pack = usePack();
   const label = useLabel();
+  const roleNames = unitGroupIds(staff)
+    .map(id => visibleLabel(id, pack?.groups.find(group => group.id === id)?.name))
+    .filter(Boolean);
+  if (staff.canPublish) roleNames.push(s.notices.publishRole);
   const nav = useMemo(() => navFor(staff, pack), [staff, pack]);
   const itemIds = useMemo(() => nav.flatMap(group => group.items.map(entry => entry.id)), [nav]);
   const item = menuItemFor(current && current.split("?")[0], itemIds);
-  const extra = current && current !== item ? [title] : undefined;
+  const extra = current && current !== item && visibleLabel(title) ? [title] : undefined;
   const search = useMemo(() => ({
     placeholder: s.search.placeholder,
     hint: s.search.hint,
@@ -119,7 +123,7 @@ export function DeskPage({ title, lead, current, children }: { title: string; le
       nav={nav}
       current={item}
       onNavigate={id => { window.location.hash = `#${id}`; }}
-      user={{ name: staff.fullName ?? staff.displayName, unit: label(staff.facility, "unit") }}
+      user={{ name: staff.fullName ?? staff.displayName, role: roleNames.join(", "), unit: label(staff.facility, "unit") }}
       onSignOut={signOut}
       breadcrumbs={extra}
       search={search}

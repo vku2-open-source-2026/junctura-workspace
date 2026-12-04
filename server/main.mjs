@@ -255,7 +255,7 @@ const rateLimit = {
 const taskCore = createTaskCore(core);
 const taskReferences = createTaskReferences(backendClientSecret);
 const server = createServer(createApp({
-  verifyToken: verifier, junctura, fetchExecution, staffFor, roles, packProjection, redeemToken, core, workspace, documents, search, assistant, accessReview, sameClient, cases: caseService, taskCore, taskReferences, rateLimit,
+  verifyToken: verifier, junctura, fetchExecution, staffFor, roles, packProjection, units: pack.units?.units, redeemToken, core, workspace, documents, search, assistant, accessReview, sameClient, cases: caseService, taskCore, taskReferences, rateLimit,
 }));
 server.listen(port, host, () => {
   console.log(`Junctura Workspace portal API listening on http://${host}:${server.address().port}`);

@@ -475,7 +475,7 @@ describe("case detail page", () => {
     await waitFor(() => expect(api.posts).toHaveLength(1));
     expect(api.posts[0].path).toBe(`/v1/workflows/executions/${DETAIL_ID}/complete`);
     expect(api.posts[0].body).toEqual({});
-    await waitFor(() => expect(api.gets.filter(path => !path.startsWith("/api/directory?")).length).toBe(6));
+    await waitFor(() => expect(api.gets.filter(path => path !== "/api/unit-names" && !path.startsWith("/api/directory?")).length).toBe(6));
   });
 
   it("links back to the moved case list", async () => {

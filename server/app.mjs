@@ -324,7 +324,8 @@ const coreFailure = status => new ApiError(
 );
 
 /** The route returns a response, or throws. `token` is the caller's access token. */
-export function createApp({ verifyToken, junctura, fetchExecution, staffFor, roles = null, redeemToken, packProjection, core = null, workspace = null, documents = null, search = null, assistant = null, accessReview = null, taskCore, taskReferences, now = () => new Date(), sameClient = null, cases: caseService = null, rateLimit = {} }) {
+export function createApp({ verifyToken, junctura, fetchExecution, staffFor, roles = null, redeemToken, packProjection, units = [], core = null, workspace = null, documents = null, search = null, assistant = null, accessReview = null, taskCore, taskReferences, now = () => new Date(), sameClient = null, cases: caseService = null, rateLimit = {} }) {
+  const unitNames = units.map(({ id, name }) => ({ id, name }));
   const limits = {
     perSession: createRateLimiter({ limit: rateLimit.perSession ?? 600, now: () => now().getTime() }),
     perAddress: createRateLimiter({ limit: rateLimit.perAddress ?? 300, now: () => now().getTime() }),
@@ -555,6 +556,7 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, rol
     const match = /^Bearer (\S+)$/.exec(String(req.headers.authorization ?? ""));
     if (!match) throw new ApiError(401, "unauthorized");
     const claims = await verifyToken(match[1]);
+    if (url.pathname === "/api/unit-names" && req.method === "GET") checkQuery(url.searchParams, []);
     // `unit` is the DX-OS audit filter on inspection routes, so the portal
     // unit selection there travels as `portalUnit`; the directory takes no
     // unit selector; elsewhere `unit` stays the verified-unit selector.
@@ -896,6 +898,10 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, rol
       const input = await readJson(req);
       if (Object.keys(input).length !== 0) throw new ApiError(400, "invalid_input");
       return [200, await roles.revoke({ id: segments[2], by: staff.username })];
+    }
+
+    if (path === "/api/unit-names" && method === "GET") {
+      return [200, { items: unitNames }];
     }
 
     if (path === "/api/me" && method === "GET") {

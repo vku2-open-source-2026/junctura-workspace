@@ -69,11 +69,16 @@ export function NoticesPage({ focusId = null }: { focusId?: string | null }) {
 
   // Plain words for the reader: the unit of the caller is "your unit", never an identifier.
   const unitText = (unit: string): string => unit === staff.facility ? "" : label(unit, "unit");
-  const audienceText = (audience: NoticeAudience): string =>
-    audience.kind === "all" ? s.notices.toAll
-      : audience.kind === "unit"
-        ? (unitText(audience.unit) ? `${s.notices.toUnit} ${unitText(audience.unit)}` : s.notices.toOwnUnit)
-        : `${s.notices.toGroup} ${label(audience.group)}${unitText(audience.unit) ? ` · ${unitText(audience.unit)}` : ""}`;
+  const audienceText = (audience: NoticeAudience): string => {
+    if (audience.kind === "all") return s.notices.toAll;
+    const unit = unitText(audience.unit);
+    if (audience.kind === "group") {
+      const group = label(audience.group);
+      return [[s.notices.toGroup, group].filter(Boolean).join(" "), unit].filter(Boolean).join(" · ");
+    }
+    if (audience.unit === staff.facility) return s.notices.toOwnUnit;
+    return [s.notices.toUnit, unit].filter(Boolean).join(" ");
+  };
   const byline = (notice: Notice): string =>
     `${s.notices.postedBy} ${notice.author.displayName}${unitText(notice.author.unit) ? ` · ${unitText(notice.author.unit)}` : ""}`;
 
