@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { createContext, useContext, useMemo, type ReactNode } from "react";
+import type { PortalConfig } from "../config";
 
 /**
  * The signed-in desk staff member, as `GET /api/me` resolved it from the
@@ -58,6 +59,7 @@ interface DeskContextValue {
   api: DeskApi;
   staff: DeskStaff;
   signOut: () => void;
+  provenance?: PortalConfig["provenance"];
   /**
    * Same-client mode (Workspace #15): the desk's case list, detail and open
    * form run on the portal backend's authorized `/api/cases*` routes under the
@@ -74,12 +76,13 @@ export interface DeskProviderProps {
   api: DeskApi;
   signOut: () => void;
   sameClient?: boolean;
+  provenance?: PortalConfig["provenance"];
   children: ReactNode;
 }
 
 /** Provides the signed-in staff member, the API transport and sign-out to the desk pages. */
-export const DeskProvider = ({ staff, api, signOut, sameClient = false, children }: DeskProviderProps) => {
-  const value = useMemo(() => ({ staff, api, signOut, sameClient }), [staff, api, signOut, sameClient]);
+export const DeskProvider = ({ staff, api, signOut, sameClient = false, provenance, children }: DeskProviderProps) => {
+  const value = useMemo(() => ({ staff, api, signOut, sameClient, provenance }), [staff, api, signOut, sameClient, provenance]);
   return <DeskContext.Provider value={value}>{children}</DeskContext.Provider>;
 };
 

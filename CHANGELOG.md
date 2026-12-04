@@ -5,6 +5,7 @@
 
 ## [Unreleased]
 
+- Add optional provenance links to the details of notes, attachments, and unit documents.
 - Rewrite `README.md` in the layout of the Tier 1 README (header with logo and badges, introduction with the H-P-D-I scale and an example, features, architecture with the position among the three tiers and the rules between them, quick start, API for Tier 3 applications, documents, folders), add `docs/images/architecture.svg`, `docs/images/architecture-hpdi.svg` (the four H-P-D-I modules with their API routes and the Tier 1 services they use) and a favicon and add `.env.example`; rewrite `docs/` without the word "pack" in prose and rename `docs/RUNBOOK-DEMO.md` to `docs/RUNBOOK.md`. Remove the test that skipped itself when an external checkout was absent; the sample configuration test covers the same flow and no test is skipped.
 - Make the logo, the product name and the earlier breadcrumb levels of `AppShell` lead back to the first page and to the page they name, instead of plain text.
 - Add `SkipLink` and `ErrorBoundary` to `@junctura/ui`: the landing and sign-in pages now start with a skip link to `#main`, and the portal shows a plain message with a retry button instead of a blank page when a render error escapes.

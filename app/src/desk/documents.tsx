@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { Badge, Button, Card, SelectField, Tabs, TextField, formatDateTime, formatNumber } from "@junctura/ui";
+import { Badge, Button, Card, ProvenanceLink, SelectField, Tabs, TextField, formatDateTime, formatNumber } from "@junctura/ui";
 import { isDeskApiError, useDesk } from "./context";
 import type { CaseListPage, UnitDocument, UnitDocumentPage } from "./data";
 import { DeskPage } from "./layout";
@@ -26,8 +26,8 @@ function labelsOf(input: string): string[] | null {
 }
 
 /** One document list item with the owner controls and the shared note. */
-function DocumentItem({ document, onChanged }: { document: UnitDocument; onChanged: (next: UnitDocument) => void }) {
-  const { api, staff } = useDesk();
+function DocumentItem({ document, onChanged, detail = false }: { document: UnitDocument; onChanged: (next: UnitDocument) => void; detail?: boolean }) {
+  const { api, staff, provenance } = useDesk();
   const label = labelOf(usePack());
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -96,6 +96,7 @@ function DocumentItem({ document, onChanged }: { document: UnitDocument; onChang
     <li id={`document-${document.id}`} className="px-5 py-4">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 className="min-w-0 break-all text-base font-semibold">{document.name}</h2>
+        {detail && <ProvenanceLink {...provenance} collection="ws_unit_documents" recordId={document.id} />}
         <span className="text-xs text-muted">{formatNumber(document.size)} {s.documents.bytes}</span>
       </div>
       <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
@@ -278,7 +279,8 @@ function DocumentForm({ onUploaded }: { onUploaded: () => void }) {
  */
 export function DocumentsPage({ focusId = null }: { focusId?: string | null }) {
   const { api } = useDesk();
-  const [focused, setFocused] = useState<UnitDocument | null>(null);
+  const [loadedDetail, setFocused] = useState<UnitDocument | null>(null);
+  const focused = loadedDetail?.id === focusId ? loadedDetail : null;
   const [tab, setTab] = useState<"owned" | "shared">("owned");
   const [filter, setFilter] = useState("");
   const [applied, setApplied] = useState("");
@@ -383,7 +385,7 @@ export function DocumentsPage({ focusId = null }: { focusId?: string | null }) {
         <>
           {focused && (
             <ul className="mb-4 divide-y divide-line rounded-xl border border-brand bg-surface shadow-card">
-              <DocumentItem key={focused.id} document={focused} onChanged={next => setFocused(next)} />
+              <DocumentItem key={focused.id} document={focused} onChanged={setFocused} detail />
             </ul>
           )}
           <ul className="divide-y divide-line rounded-xl border border-line bg-surface shadow-card">

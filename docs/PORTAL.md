@@ -68,6 +68,8 @@ Broker chỉ nhận grant `authorization_code` + PKCE (các grant khác, kể c�
 
 Tệp công khai `config.json` vẫn giữ `juncturaUrl`, `issuer`, `clientId`. **Thiếu `oidcMode` là hợp lệ** và giữ chế độ public client cũ (chế độ public client dùng `clientId` trùng `OIDC_WEB_CLIENT_ID` và không đặt `oidcMode`). Bật broker bằng cách thêm `"oidcMode": "same-client"`. Ở chế độ này, `clientId` công khai phải trùng **chính xác** `JUNCTURA_APP_CLIENT_ID`, `issuer` phải trùng **chính xác** `OIDC_ISSUER`, và client confidential đã đăng ký phải hỗ trợ luồng authorization-code + PKCE tiêu chuẩn cùng thông tin đăng nhập service account, với redirect URI chính xác; việc cấp refresh token cho client ứng dụng đã đăng ký vẫn theo hành vi đăng ký hiện có của DX-OS (không bật thêm). Một giá trị `oidcMode` sai hình dạng (không phải `undefined` hay `"same-client"`) làm giao diện coi `config.json` là hỏng và rơi về cấu hình mặc định như trước.
 
+`config.json` có thể thêm `provenance` với `consoleUrl` là URL HTTP(S) của Console và `ownerAppId` là UUID đăng ký của Workspace trong Junctura. Khi cả hai hợp lệ, nút **Xem nguồn gốc** xuất hiện ở chi tiết tài liệu đơn vị và trong hộp thoại chi tiết ghi chú, tệp đính kèm ở chế độ `same-client`. Nếu thiếu hoặc sai một giá trị, cổng bỏ qua mục `provenance` và tiếp tục dùng các thiết lập còn lại.
+
 Thiết lập cho người vận hành (không đưa credential vào trình duyệt):
 
 1. Trong tệp env hiện có (`.junctura/portal-api.env` khi dev, hoặc tệp do `PORTAL_API_ENV_FILE` chỉ định cho Compose), đặt `OIDC_PORTAL_MODE=same-client`, `OIDC_PORTAL_ORIGIN` và `OIDC_PORTAL_REDIRECT_URI`; giữ `JUNCTURA_APP_CLIENT_ID`/`JUNCTURA_APP_CLIENT_SECRET` và `OIDC_ISSUER` (hoặc `JUNCTURA_ISSUER`) trùng với client/issuer đã đăng ký.
