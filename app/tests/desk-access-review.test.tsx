@@ -102,7 +102,7 @@ describe("exceptional access review page", () => {
     const fake = makeApi();
     renderPage(fake.api);
     await screen.findByText(pending().justification);
-    expect(fake.gets).toEqual(["/api/exceptional-accesses"]);
+    expect(fake.gets.filter(path => path.startsWith("/api/exceptional-accesses"))).toEqual(["/api/exceptional-accesses"]);
     expect(screen.getByText(`${UNIT} · 2`)).toBeTruthy();
     expect(screen.getByText(pending().executionId)).toBeTruthy();
     expect(screen.getByText(pending().actor)).toBeTruthy();
@@ -131,7 +131,7 @@ describe("exceptional access review page", () => {
     expect(screen.getByText(d.review.stateInvalid)).toBeTruthy();
     expect(screen.getByText("Nguyễn Văn A · login-42 · phong-dieu-hanh")).toBeTruthy();
     expect(screen.queryByRole("button", { name: d.review.submit })).toBeNull();
-    expect(fake.gets).toHaveLength(1);
+    expect(fake.gets.filter(path => path.startsWith("/api/exceptional-accesses"))).toHaveLength(1);
   });
 
   it("keeps a blank reason on the page without calling the API", async () => {

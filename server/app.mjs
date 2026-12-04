@@ -875,6 +875,7 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, red
       return [200, {
         username: staff.username,
         displayName: staff.displayName,
+        fullName: staff.fullName ?? staff.displayName,
         facility: staff.facility,
         groups: staff.groups,
         canPublish: staff.canPublish,

@@ -97,11 +97,15 @@ export function createStaffFor({ expectedTenant, fetchIdentity, facilities = nul
       if (known.length !== 1) return fail(403, "forbidden");
       facility = known[0];
     }
+    const displayName = isText(identity.preferredUsername) ? identity.preferredUsername : username;
+    const name = typeof claims.name === "string" ? claims.name.replace(/\p{Cc}/gu, "").trim() : "";
+    const fullName = [...name].slice(0, 120).join("").trimEnd() || displayName;
     return {
       ok: true,
       staff: {
         username,
-        displayName: isText(identity.preferredUsername) ? identity.preferredUsername : username,
+        displayName,
+        fullName,
         facility,
         // The verified group paths (`/{unit}/{group}`) of the caller, as the
         // Directory reports them. `GET /api/me` passes them to the frontend,

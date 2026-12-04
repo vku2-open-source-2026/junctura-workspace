@@ -164,7 +164,7 @@ describe("operations report", () => {
   });
 
   it("builds a UTF-8 BOM spreadsheet whose numbers and labels equal the screen", () => {
-    const csv = operationsCsv(OPERATIONS, EDUCATION_PACK);
+    const csv = operationsCsv(OPERATIONS, EDUCATION_PACK, id => id);
     expect(csv.charCodeAt(0)).toBe(0xfeff);
     const lines = csv.slice(1).trimEnd().split("\r\n");
     expect(lines[0]).toBe("Chiều thống kê,Giá trị,Số hồ sơ");
@@ -248,7 +248,7 @@ describe("audit inspection page", () => {
     fireEvent.change(screen.getByLabelText(d.audit.from), { target: { value: "2026-11-19T00:00" } });
     fireEvent.change(screen.getByLabelText(d.audit.to), { target: { value: "2026-11-20T00:00" } });
     fireEvent.click(screen.getByRole("button", { name: d.audit.search }));
-    await waitFor(() => expect(fake.gets.length).toBeGreaterThan(1));
+    await waitFor(() => expect(fake.gets.filter(path => path.startsWith("/api/audit/")).length).toBeGreaterThan(1));
     const url = new URL(`http://portal${fake.gets.at(-1)}`);
     expect(url.searchParams.get("unit")).toBe("truong-a");
     expect(url.searchParams.get("auditUnit")).toBeNull();
@@ -267,7 +267,7 @@ describe("audit inspection page", () => {
     fireEvent.change(screen.getByLabelText(d.audit.unit), { target: { value: "Truong A" } });
     fireEvent.click(screen.getByRole("button", { name: d.audit.search }));
     await screen.findByText(d.audit.filterInvalid);
-    expect(fake.gets).toHaveLength(1);
+    expect(fake.gets.filter(path => path.startsWith("/api/audit/"))).toHaveLength(1);
   });
 
   it("shows the verification verdict, the chain head and the first break", async () => {
@@ -321,7 +321,7 @@ describe("audit inspection page", () => {
     expect(screen.getByText(d.audit.forbidden)).toBeTruthy();
     expect(screen.queryByLabelText(d.audit.unit)).toBeNull();
     expect(screen.queryByRole("button", { name: d.audit.verify })).toBeNull();
-    expect(fake.gets).toEqual(["/api/audit/events?limit=50"]);
+    expect(fake.gets.filter(path => path.startsWith("/api/audit/"))).toEqual(["/api/audit/events?limit=50"]);
   });
 
   it("keeps the list path helper aligned with the page's filters", () => {

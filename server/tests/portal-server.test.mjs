@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Junctura Contributors
 // SPDX-License-Identifier: Apache-2.0
-// Tests of the Workspace backend. Every route runs against a real
-// HTTP server on the loopback interface with fake dependencies (verifyToken,
+// Tests of the Workspace backend. HTTP integration tests use a real server
+// on the loopback interface with fake dependencies (verifyToken,
 // junctura, fetchExecution, fetchIdentity, now), so nothing here touches the network
 // beyond 127.0.0.1. The JWT verifier is exercised with a freshly generated
 // RSA key, as the real one would; staff identity goes through the real
@@ -100,7 +100,7 @@ function identityBody({ tenant = TENANT, units = ["so-y-te"], groups, preferredU
   };
 }
 
-function deps({ staff = ADMIN, units, groups, tenant = TENANT, preferredUsername, subject = "login-42", tokenSub, identityStatus = 200, identityShape, identityDown = false, badToken = false, execution = 200, ...rest } = {}) {
+function deps({ staff = ADMIN, units, groups, tenant = TENANT, preferredUsername, name, subject = "login-42", tokenSub, identityStatus = 200, identityShape, identityDown = false, badToken = false, execution = 200, ...rest } = {}) {
   const junctura = fakeJunctura(rest);
   const body = identityShape === undefined
     ? identityBody({ tenant, units: units ?? [staff.facility ?? "so-y-te"], groups, preferredUsername, subject })
@@ -116,6 +116,7 @@ function deps({ staff = ADMIN, units, groups, tenant = TENANT, preferredUsername
       return {
         ...(tokenSub === null ? {} : { sub: tokenSub ?? subject }),
         preferred_username: staff.username,
+        name,
         azp: "health-portal-web",
       };
     },
@@ -161,12 +162,25 @@ test("staff identity is the caller's verified Directory identity, unit by unit",
   });
   const outcome = await staffFor("tok", { sub: "login-42", preferred_username: "ysi.tramyte" }, null);
   assert.ok(outcome.ok);
-  assert.deepEqual(outcome.staff, { username: "ysi.tramyte", displayName: "Y sĩ Lê Thị Hoa", facility: "tram-y-te", groups: [], canPublish: false });
+  assert.deepEqual(outcome.staff, { username: "ysi.tramyte", displayName: "Y sĩ Lê Thị Hoa", fullName: "Y sĩ Lê Thị Hoa", facility: "tram-y-te", groups: [], canPublish: false });
   assert.deepEqual(seen, ["tok"], "the caller's own token, nothing else");
   const coordinator = createStaffFor({ ...BOARD, expectedTenant: TENANT, fetchIdentity: async () => ({ status: 200, body: identityBody() }) });
   assert.ok((await coordinator("t", { sub: "login-42", preferred_username: "quantri.soyte" }, null)).staff.canPublish, "the verified board group carries the publication right");
   assert.throws(() => createStaffFor({ fetchIdentity: async () => ({ status: 200 }) }), TypeError, "the expected tenant is required");
   assert.throws(() => createStaffFor({ ...BOARD, expectedTenant: TENANT }), TypeError, "the identity fetch is required");
+});
+
+test("staff fullName uses the verified name claim, strips controls and caps Unicode characters", async () => {
+  const staffFor = createStaffFor({ expectedTenant: TENANT, fetchIdentity: async () => ({ status: 200, body: identityBody() }) });
+  const claims = { sub: "login-42", preferred_username: "nv-don-vi" };
+  const resolve = async name => (await staffFor("t", { ...claims, name })).staff;
+  assert.equal((await resolve("  Nguyễn Văn A  ")).fullName, "Nguyễn Văn A");
+  assert.equal((await resolve(undefined)).fullName, (await resolve(undefined)).displayName);
+  assert.equal((await resolve(" \u0000\t ")).fullName, (await resolve(undefined)).displayName);
+  assert.equal((await resolve(123)).fullName, (await resolve(undefined)).displayName);
+  const long = await resolve("  " + "𐐀".repeat(60) + "\u0000\u0085" + "Ễ".repeat(70));
+  assert.equal(long.fullName, "𐐀".repeat(60) + "Ễ".repeat(60));
+  assert.equal(long.username, claims.preferred_username);
 });
 
 test("the verified local sub must be nonempty and match the response subject exactly", async () => {
@@ -240,7 +254,7 @@ test("several verified units fail closed unless the caller names one the members
     fetchIdentity: async () => ({ status: 200, body: identityBody({ units, groups, preferredUsername: undefined }) }),
   });
   assert.deepEqual(await staffFor("t", { sub: "login-42", preferred_username: "ysi" }, null), { ok: false, status: 403, code: "forbidden" }, "several units without an explicit choice fail closed, whatever the order");
-  assert.deepEqual((await staffFor("t", { sub: "login-42", preferred_username: "ysi" }, "benh-vien")).staff, { username: "ysi", displayName: "Quản trị Sở Y tế", facility: "benh-vien", groups: [`/so-y-te/${BOARD_GROUP}`], canPublish: false }, "an explicit unit of the verified membership is honoured");
+  assert.deepEqual((await staffFor("t", { sub: "login-42", preferred_username: "ysi" }, "benh-vien")).staff, { username: "ysi", displayName: "Quản trị Sở Y tế", fullName: "Quản trị Sở Y tế", facility: "benh-vien", groups: [`/so-y-te/${BOARD_GROUP}`], canPublish: false }, "an explicit unit of the verified membership is honoured");
   assert.deepEqual((await staffFor("t", { sub: "login-42", preferred_username: "ysi" }, "so-y-te")).staff.canPublish, true, "the group right travels with the selected unit");
   assert.deepEqual(await staffFor("t", { sub: "login-42", preferred_username: "ysi" }, "nha-thuoc"), { ok: false, status: 403, code: "forbidden" }, "a unit outside the verified membership is refused");
   assert.deepEqual(await staffFor("t", { sub: "login-42", preferred_username: "ysi" }, "So_YTe"), { ok: false, status: 400, code: "invalid_input" }, "a malformed unit name is bad input");
@@ -262,6 +276,19 @@ test("several verified units fail closed unless the caller names one the members
   assert.deepEqual(await restricted("t", { sub: "login-42", preferred_username: "ysi" }), { ok: false, status: 403, code: "forbidden" }, "a unit outside an explicitly configured facilities set is refused");
 });
 
+test("GET /api/me exposes the verified fullName alongside the existing username and displayName", async () => {
+  const app = appOf(deps({ name: "Nguyễn Văn A" }));
+  let status, body;
+  await app({ method: "GET", url: "/api/me", headers: AUTH }, {
+    writeHead(code) { status = code; },
+    end(payload) { body = JSON.parse(payload); },
+  });
+  assert.equal(status, 200);
+  assert.equal(body.fullName, "Nguyễn Văn A");
+  assert.equal(body.username, ADMIN.username);
+  assert.equal(body.displayName, ADMIN.displayName);
+});
+
 test("GET /api/me answers the staff identity of the token, groups included", async () => {
   const noCaps = { operations: false, audit: false, accessReview: false, dataMap: false };
   await withServer(deps(), async base => {
@@ -270,6 +297,7 @@ test("GET /api/me answers the staff identity of the token, groups included", asy
     assert.deepEqual(await response.json(), {
       username: ADMIN.username,
       displayName: ADMIN.displayName,
+      fullName: ADMIN.displayName,
       facility: "so-y-te",
       groups: [`/so-y-te/${BOARD_GROUP}`],
       canPublish: true,
@@ -283,6 +311,7 @@ test("GET /api/me answers the staff identity of the token, groups included", asy
     assert.deepEqual(await response.json(), {
       username: ADMIN.username,
       displayName: ADMIN.username,
+      fullName: ADMIN.username,
       facility: "tram-y-te",
       groups: [],
       canPublish: false,

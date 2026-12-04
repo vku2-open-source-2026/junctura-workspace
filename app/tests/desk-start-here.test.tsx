@@ -15,10 +15,17 @@ describe("start-here card", () => {
     expect(hrefs).toEqual(["#/lam-viec", "#/ho-so/mo", "#/lam-viec/bang-tin", "#/dieu-hanh"]);
   });
 
-  it("hides the card when the hide button is pressed", () => {
-    render(<StartHere />);
+  it("remembers a hidden guide and lets the user show it again", () => {
+    const storageKey = "junctura.start-here.hidden:nv-test";
+    const view = render(<StartHere storageKey={storageKey} />);
     fireEvent.click(screen.getByRole("button", { name: s.today.startHide }));
     expect(screen.queryByText(s.today.startTitle)).toBeNull();
+    expect(localStorage.getItem(storageKey)).toBe("1");
+    view.unmount();
+    render(<StartHere storageKey={storageKey} />);
+    fireEvent.click(screen.getByRole("button", { name: s.today.startShow }));
+    expect(screen.getByText(s.today.startTitle)).toBeTruthy();
+    expect(localStorage.getItem(storageKey)).toBeNull();
   });
 
   it("omits open-case and operations pointers when the account lacks those capabilities", () => {

@@ -232,7 +232,7 @@ describe("same-client open form", () => {
     });
     renderSameClient(EDUCATION_PACK, <OpenCasePage />, api.api);
     await screen.findByText(s.openCase.submit);
-    expect(api.gets).toEqual(["/api/cases/options"]);
+    expect(api.gets.filter(path => path.startsWith("/api/cases"))).toEqual(["/api/cases/options"]);
     const workflow = screen.getByLabelText(s.openCase.workflow) as HTMLSelectElement;
     expect([...workflow.options].map(option => option.value)).toEqual(["chuyentruong"]);
     const receiver = screen.getByLabelText(fieldLabel(s.openCase.receiver)) as HTMLSelectElement;
@@ -349,7 +349,7 @@ describe("same-client case list", () => {
     await screen.findAllByText(SUBJECT_TEXT);
     expect(api.gets[0]).toBe("/api/cases?limit=50");
     fireEvent.click(screen.getByRole("button", { name: s.cases.loadMore }));
-    await waitFor(() => expect(api.gets[1]).toBe("/api/cases?limit=50&cursor=page-2"));
+    await waitFor(() => expect(api.gets.filter(path => path.startsWith("/api/cases"))[1]).toBe("/api/cases?limit=50&cursor=page-2"));
     expect(screen.getAllByText(SUBJECT_TEXT).length).toBe(3);
     expect(screen.queryByRole("button", { name: s.cases.loadMore })).toBeNull();
   });
@@ -381,7 +381,7 @@ describe("same-client case list", () => {
     renderSameClient(EDUCATION_PACK, <ExecutionsPage />, api.api);
     await screen.findByText(SUBJECT_TEXT);
     fireEvent.click(screen.getByRole("button", { name: s.status.completed }));
-    await waitFor(() => expect(api.gets[1]).toBe("/api/cases?limit=50&status=completed"));
+    await waitFor(() => expect(api.gets.filter(path => path.startsWith("/api/cases"))[1]).toBe("/api/cases?limit=50&status=completed"));
     const row = screen.getByText(SUBJECT_TEXT).closest("tr")!;
     expect(row.textContent).toContain("Hồ sơ chuyển trường");
     expect(row.textContent).toContain("truong-tieu-hoc-a1");
@@ -421,7 +421,7 @@ describe("same-client case detail", () => {
     const api = makeApi({ get: detailGet(CASE_ID) });
     renderSameClient(EDUCATION_PACK, <CaseDetailPage id={CASE_ID} />, api.api);
     await screen.findByText(DETAIL.subject);
-    expect(api.gets).toEqual(detailPaths(CASE_ID));
+    expect(api.gets.filter(path => path.startsWith("/api/cases"))).toEqual(detailPaths(CASE_ID));
     expect(within(screen.getByRole("main")).getByText("Trần Thị B")).toBeTruthy();
     expect(screen.getByRole("main").textContent).toContain("Tiếp nhận hồ sơ");
     expect(screen.getByRole("main").textContent).toContain("Từ chối tiếp nhận");
@@ -429,7 +429,7 @@ describe("same-client case detail", () => {
     expect(screen.getByText(NOTE.text)).toBeTruthy();
     expect(screen.getByText(FILE.name)).toBeTruthy();
     expect(screen.getByText(s.detail.notes.entryTitle)).toBeTruthy();
-    expect(screen.getByText(s.detail.notes.title)).toBeTruthy();
+    expect(within(screen.getByRole("main")).getByText(s.detail.notes.title)).toBeTruthy();
     expect(screen.getByText(s.detail.files.title)).toBeTruthy();
     expect(screen.queryByRole("link", { name: /Xem nguồn gốc/ })).toBeNull();
     expect(screen.queryByRole("button", { name: s.detail.recordDetails })).toBeNull();
@@ -587,7 +587,7 @@ describe("same-client case detail", () => {
     renderSameClient(EDUCATION_PACK, <CaseDetailPage id={CASE_ID} />, api.api);
     await screen.findByText("Tiếp nhận hồ sơ");
     fireEvent.click(screen.getByRole("button", { name: s.detail.historyLoadMore }));
-    await waitFor(() => expect(api.gets[4]).toBe(`/api/cases/${CASE_ID}/history?cursor=hist-2`));
+    await waitFor(() => expect(api.gets).toContain(`/api/cases/${CASE_ID}/history?cursor=hist-2`));
     expect(screen.queryByRole("button", { name: s.detail.historyLoadMore })).toBeNull();
   });
 

@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Junctura Contributors
 // SPDX-License-Identifier: Apache-2.0
 import { SignInPage, Skeleton } from "@junctura/ui";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { configureApi, getBlob, getJson, patchJson, postBytes, postForm, postJson, streamEvents } from "./api";
 import { auth, handleCallback, login, refreshSession, signOut, useSession } from "./auth";
-import { isDeskApiError } from "./desk/context";
+import { isDeskApiError, type DeskDirectoryCache } from "./desk/context";
 import { loadConfig, type PortalConfig } from "./config";
 import { ASSISTANT_ROUTE, DeskNotFound, DeskProvider, deskPageFor, isDeskRoute, type DeskApi } from "./desk";
 import { PublicHome } from "./pages/PublicHome";
@@ -109,6 +109,8 @@ function PortalContent() {
   const [config, setConfig] = useState<PortalConfig | null>(null);
   const [message, setMessage] = useState<string | undefined>(undefined);
   const session = useSession();
+  const signedIn = session !== null;
+  const directoryCache = useMemo<DeskDirectoryCache>(() => ({}), [signedIn]);
 
   useEffect(() => { window.scrollTo?.(0, 0); }, [route]);
 
@@ -157,7 +159,7 @@ function PortalContent() {
     <StaffGate config={config}>
       {staff => (
         <DeskProvider staff={staff} api={deskApi} signOut={() => { void signOut(config); }}
-          sameClient={config.oidcMode === "same-client"} provenance={config.provenance}>
+          directoryCache={directoryCache} sameClient={config.oidcMode === "same-client"} provenance={config.provenance}>
           {route === ASSISTANT_ROUTE && staff.features?.assistant !== true
             ? <DeskNotFound />
             : deskPageFor(route) ?? deskPageFor(DESK_HOME)}

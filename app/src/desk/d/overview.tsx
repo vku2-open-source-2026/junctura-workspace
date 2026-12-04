@@ -3,11 +3,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Badge, Button, Card, formatNumber, StatCard } from "@junctura/ui";
-import { useDesk } from "../context";
+import { useDesk, useLabel } from "../context";
 import { isPackKey, type ExecutionItem, type ExecutionList, type WorkflowSummary } from "../data";
 import { DeskPage } from "../layout";
 import { DeskError, DeskLoading } from "../states";
-import { labelOf, usePack, workflowKeys } from "../../pack/data";
+import { usePack, workflowKeys } from "../../pack/data";
 import { deskStrings as s } from "../strings";
 import { dataStrings as d } from "./strings";
 import {
@@ -46,7 +46,7 @@ const WaitingBar = ({ total, share, overdue }: { total: number; share: number; o
 export function DataOverviewPage() {
   const { api } = useDesk();
   const pack = usePack();
-  const label = labelOf(pack);
+  const label = useLabel();
   const [summary, setSummary] = useState<WorkflowSummary | null>(null);
   const [stats, setStats] = useState<AppStats | null>(null);
   const [running, setRunning] = useState<readonly ExecutionItem[] | null>(null);
@@ -144,7 +144,7 @@ export function DataOverviewPage() {
             <ul className="mt-3 space-y-3">
               {waiting.map(entry => (
                 <li key={entry.facility} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-                  <span className="text-sm font-medium">{label(entry.facility)}</span>
+                  <span className="text-sm font-medium">{label(entry.facility, "unit")}</span>
                   <WaitingBar total={entry.total} share={entry.total / busiest} overdue={entry.overdue} />
                 </li>
               ))}
@@ -204,7 +204,7 @@ export function DataOverviewPage() {
                           {definition.steps.map((step, index) => (
                             <li key={`${definition.key}-${index}`}>
                               {step.name}
-                              {step.owner && <span className="text-muted"> — {label(step.owner)}</span>}
+                              {step.owner && <span className="text-muted"> — {label(step.owner, "unit")}</span>}
                             </li>
                           ))}
                         </ol>
@@ -212,7 +212,7 @@ export function DataOverviewPage() {
                     </td>
                     <td className="px-4 py-3 text-ink-2">
                       {[...new Set(definition.steps.map(step => step.owner).filter((owner): owner is string => owner != null))]
-                        .map(label).join(", ") || "—"}
+                        .map(id => label(id, "unit")).join(", ") || "—"}
                     </td>
                   </tr>
                 ))}

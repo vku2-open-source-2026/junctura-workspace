@@ -4,21 +4,20 @@
 import { useMemo, type ReactNode } from "react";
 import { AppShell, type NavGroup, type SearchResult } from "@junctura/ui";
 import {
-  ArrowLeftRight, BookUser, ClipboardList, Database, FilePlus2, FolderOpen, LayoutDashboard, Megaphone, MessageCircle, Network, Search, ShieldAlert, ShieldCheck, Sun,
+  ArrowLeftRight, BookUser, ClipboardList, Database, FilePlus2, FolderOpen, LayoutDashboard, Megaphone, MessageCircle, Network, ShieldAlert, ShieldCheck, Sun,
 } from "lucide-react";
 import type { SearchPage as SearchApiPage } from "./data";
 import { searchTargetPath } from "./data";
-import { labelOf, openableWorkflows, usePack, type PackProjection } from "../pack/data";
+import { openableWorkflows, usePack, type PackProjection } from "../pack/data";
 import { ASSISTANT_ROUTE, DESK_ROUTES } from "./routes";
 import { deskStrings as s } from "./strings";
-import { useDesk, type DeskStaff } from "./context";
+import { useDesk, useLabel, type DeskStaff } from "./context";
 
 const ICONS: Record<string, ReactNode> = {
   "/lam-viec": <Sun className="size-4" />,
   "/lam-viec/bang-tin": <Megaphone className="size-4" />,
   "/lam-viec/danh-ba": <BookUser className="size-4" />,
   "/lam-viec/tai-lieu": <FolderOpen className="size-4" />,
-  "/lam-viec/tim-kiem": <Search className="size-4" />,
   [ASSISTANT_ROUTE]: <MessageCircle className="size-4" />,
   "/ho-so": <ClipboardList className="size-4" />,
   "/ho-so/mo": <FilePlus2 className="size-4" />,
@@ -55,10 +54,9 @@ export function navFor(staff: DeskStaff, pack: PackProjection | null): NavGroup[
   const canOpen = openableWorkflows(pack, staff).length > 0;
   return DESK_ROUTES.flatMap(group => {
     let children = group.children;
-    if (group.path === "/lam-viec" && assistant) {
-      children = [...children.slice(0, 5), { path: ASSISTANT_ROUTE, label: s.nav.assistant }, ...children.slice(5)];
-    } else if (group.path === "/ho-so" && !canOpen) {
-      children = children.filter(child => child.path !== "/ho-so/mo");
+    if (group.path === "/lam-viec") {
+      if (!canOpen) children = children.filter(child => child.path !== "/ho-so/mo");
+      if (assistant) children = [...children, { path: ASSISTANT_ROUTE, label: s.nav.assistant }];
     } else if (group.path === "/dieu-hanh") {
       children = children.filter(child => canSeeOperateRoute(child.path, staff.capabilities));
     }
@@ -85,6 +83,7 @@ function menuItemFor(current: string | undefined, itemIds: readonly string[]): s
 export function DeskPage({ title, lead, current, children }: { title: string; lead?: string; current?: string; children: ReactNode }) {
   const { api, staff, signOut } = useDesk();
   const pack = usePack();
+  const label = useLabel();
   const nav = useMemo(() => navFor(staff, pack), [staff, pack]);
   const itemIds = useMemo(() => nav.flatMap(group => group.items.map(entry => entry.id)), [nav]);
   const item = menuItemFor(current && current.split("?")[0], itemIds);
@@ -97,7 +96,7 @@ export function DeskPage({ title, lead, current, children }: { title: string; le
       return page.items.map(hit => ({
         id: `${hit.type}:${hit.id}:${searchTargetPath(hit.target)}`,
         title: hit.title,
-        subtitle: hit.subtitle,
+        subtitle: hit.type === "document" && hit.subtitle ? label(hit.subtitle, "unit") : hit.subtitle,
         badge: <span className="text-xs text-muted">{s.search.types[hit.type]}</span>,
       }));
     },
@@ -107,14 +106,14 @@ export function DeskPage({ title, lead, current, children }: { title: string; le
       if (first < 0 || last <= first) return;
       window.location.hash = `#${result.id.slice(last + 1)}`;
     },
-  }), [api]);
+  }), [api, label]);
   return (
     <AppShell
       product={s.product}
       nav={nav}
       current={item}
       onNavigate={id => { window.location.hash = `#${id}`; }}
-      user={{ name: staff.displayName, unit: labelOf(pack)(staff.facility) }}
+      user={{ name: staff.fullName ?? staff.displayName, unit: label(staff.facility, "unit") }}
       onSignOut={signOut}
       breadcrumbs={extra}
       search={search}

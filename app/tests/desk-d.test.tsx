@@ -436,6 +436,6 @@ describe("data sharing and catalog page", () => {
     const api = makeApi(() => ({}));
     renderPage(dataPageFor("/dieu-hanh/chia-se")!, api.api);
     await screen.findByText(d.catalog.title);
-    expect(api.gets).toEqual([]);
+    expect(api.gets.filter(path => path.startsWith("/v1/workflows"))).toEqual([]);
   });
 });

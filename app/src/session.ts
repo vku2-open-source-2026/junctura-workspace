@@ -20,6 +20,7 @@ export interface StaffCapabilities {
 export interface Staff {
   username: string;
   displayName: string;
+  fullName?: string;
   /** The verified unit of the caller, as the Directory advertises it. */
   facility: string;
   /** The verified group paths (`/{unit}/{group}`) of the caller. */
@@ -44,6 +45,7 @@ export function staffFromMe(value: unknown): Staff | null {
   if (!Array.isArray(groups) || !groups.every(isText)) return null;
   if (typeof canPublish !== "boolean") return null;
   const staff: Staff = { username, displayName, facility, groups, canPublish };
+  if (isText(value.fullName)) staff.fullName = value.fullName;
   if (features !== undefined) {
     if (!isRecord(features) || typeof features.assistant !== "boolean") return null;
     staff.features = { assistant: features.assistant };

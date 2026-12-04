@@ -3,11 +3,10 @@
 // Pure presentation logic of the operations report and the audit inspection.
 // The report never recomputes a count: it renders the DX-OS aggregate answer
 // and builds the spreadsheet export from the very rows on screen, so the file
-// and the figures always agree. Labels of the pack's record types and units
-// come from the runtime pack projection; raw identifiers pass through when a
-// value is not declared by the installed pack.
+// and the figures always agree. Both use the same record type and unit labels.
 import { formatDate } from "@junctura/ui";
-import { labelOf, recordTypeOf, workflowOf, type PackProjection } from "../../pack/data";
+import { recordTypeOf, workflowOf, type PackProjection } from "../../pack/data";
+import type { DeskLabel } from "../context";
 import { statusLabel, type ExecutionStatus } from "../strings";
 
 export type AggregateKey = readonly (string | number | boolean | null)[];
@@ -83,7 +82,7 @@ const keyValue = (group: OperationsGroup): string => {
 };
 
 /** The displayed value of one aggregate key: pack labels, status text or the raw identifier. */
-export function groupValueLabel(dimension: string, group: OperationsGroup, pack: PackProjection | null): string {
+export function groupValueLabel(dimension: string, group: OperationsGroup, pack: PackProjection | null, label: DeskLabel): string {
   const value = keyValue(group);
   if (!value) return "—";
   if (dimension === "status") return statusLabel[value as ExecutionStatus] ?? value;
@@ -91,9 +90,10 @@ export function groupValueLabel(dimension: string, group: OperationsGroup, pack:
     if (pack == null) return value;
     const workflow = workflowOf(pack, value);
     const recordType = workflow == null ? undefined : recordTypeOf(pack, workflow.recordType);
-    return recordType?.name ?? workflow?.name ?? recordTypeOf(pack, value)?.name ?? labelOf(pack)(value);
+    return recordType?.name ?? workflow?.name ?? recordTypeOf(pack, value)?.name ?? label(value);
   }
   if (dimension === "day") return formatDate(value);
+  if (dimension === "senderUnit" || dimension === "receiverUnit") return label(value, "unit");
   return value;
 }
 
@@ -122,12 +122,12 @@ const csvField = (value: string): string =>
  * dimension in screen order and with the same labels. Counts are raw integers
  * so a spreadsheet reads them as numbers.
  */
-export function operationsCsv(summary: OperationsSummary, pack: PackProjection | null): string {
+export function operationsCsv(summary: OperationsSummary, pack: PackProjection | null, label: DeskLabel): string {
   const rows: string[][] = [["Chiều thống kê", "Giá trị", "Số hồ sơ"]];
   rows.push(["Tổng số", "", String(summary.total.count)]);
   for (const dimension of summary.dimensions) {
     for (const group of orderedGroups(dimension.id, dimension.items)) {
-      rows.push([dimensionTitle(dimension.id), groupValueLabel(dimension.id, group, pack), String(group.count)]);
+      rows.push([dimensionTitle(dimension.id), groupValueLabel(dimension.id, group, pack, label), String(group.count)]);
     }
   }
   return `\uFEFF${rows.map(row => row.map(csvField).join(",")).join("\r\n")}\r\n`;

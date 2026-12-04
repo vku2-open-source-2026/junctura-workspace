@@ -141,33 +141,37 @@ const DEFINITIONS = {
 // ---------------------------------------------------------------- navigation frame
 
 describe("space navigation", () => {
-  it("groups the side menu as work, cases, then operations, without space letters", () => {
+  it("groups the side menu as work, communication, then operations, without space letters", () => {
     expect(DESK_ROUTES.map(space => [space.path, space.label])).toEqual([
       ["/lam-viec", s.nav.work],
-      ["/ho-so", s.nav.profile],
+      ["/lam-viec/bang-tin", s.nav.exchange],
       ["/dieu-hanh", s.nav.operate],
     ]);
     for (const space of DESK_ROUTES) expect(space.label).not.toMatch(/^[HPD] ·/);
-    expect(DESK_ROUTES[0].children.map(child => child.label)).toEqual([s.nav.today, s.nav.notices, s.nav.directory, s.nav.documents, s.nav.search]);
-    expect(DESK_ROUTES[1].children.map(child => child.label)).toEqual([s.nav.caseList, s.nav.openCase]);
+    expect(DESK_ROUTES[0].children.map(child => child.label)).toEqual([s.nav.today, s.nav.caseList, s.nav.openCase]);
+    expect(DESK_ROUTES[1].children.map(child => child.label)).toEqual([s.nav.notices, s.nav.documents, s.nav.directory]);
   });
 
   it("hides operations and unreachable open-case items from unit staff, while showing specialists only authorized operations", () => {
     const unitViewer = staffOf("truong", []);
     const viewerNav = navFor(unitViewer, EDUCATION_PACK);
-    expect(viewerNav.map(group => group.label)).toEqual([s.nav.work, s.nav.profile]);
-    expect(viewerNav[1].items.map(item => item.id)).toEqual(["/ho-so"]);
+    expect(viewerNav.map(group => group.label)).toEqual([s.nav.work, s.nav.exchange]);
+    expect(viewerNav[0].items.map(item => item.id)).toEqual(["/lam-viec", "/ho-so"]);
 
     const openerNav = navFor(EDUCATION_OFFICER, EDUCATION_PACK);
-    expect(openerNav.map(group => group.label)).toEqual([s.nav.work, s.nav.profile]);
-    expect(openerNav[1].items.map(item => item.id)).toEqual(["/ho-so", "/ho-so/mo"]);
+    expect(openerNav.map(group => group.label)).toEqual([s.nav.work, s.nav.exchange]);
+    expect(openerNav[0].items.map(item => item.id)).toEqual(["/lam-viec", "/ho-so", "/ho-so/mo"]);
+
+    const assistantNav = navFor({ ...unitViewer, features: { assistant: true } }, EDUCATION_PACK);
+    expect(assistantNav[0].items.map(item => item.id)).toEqual(["/lam-viec", "/ho-so", "/lam-viec/tro-ly"]);
+    expect(assistantNav[1].items.map(item => item.id)).toEqual(["/lam-viec/bang-tin", "/lam-viec/tai-lieu", "/lam-viec/danh-ba"]);
 
     const auditor = {
       ...staffOf("phong-giao-duc", ["/phong-giao-duc/lanh-dao"]),
       capabilities: { operations: false, audit: true, accessReview: false, dataMap: false },
     };
     const auditorNav = navFor(auditor, EDUCATION_PACK);
-    expect(auditorNav.map(group => group.label)).toEqual([s.nav.work, s.nav.profile, s.nav.operate]);
+    expect(auditorNav.map(group => group.label)).toEqual([s.nav.work, s.nav.exchange, s.nav.operate]);
     expect(auditorNav[2].items.map(item => item.id)).toEqual([
       "/dieu-hanh/doi-soat",
       "/dieu-hanh/trao-doi",
@@ -239,7 +243,7 @@ describe("cases list page", () => {
   it("shows the pack cases with code, workflow, status, step and acting groups", async () => {
     const api = makeApi({ get: () => ({ items: EXECUTIONS }) });
     renderDeskPack(EDUCATION_PACK, EDUCATION_OFFICER, <ExecutionsPage />, api.api);
-    expect(api.gets).toEqual(["/v1/workflows/executions?limit=100"]);
+    expect(api.gets.filter(path => path.startsWith("/v1/workflows"))).toEqual(["/v1/workflows/executions?limit=100"]);
     await screen.findByText("CH-100001");
     expect(screen.getByText("CH-100002")).toBeTruthy();
     const row = screen.getByText("CH-100002").closest("tr")!;
@@ -287,7 +291,7 @@ describe("open case page", () => {
   it("offers the workflows the staff's verified groups may open and posts the pack's open form", async () => {
     const api = makeApi({ get: () => ({ items: DEFINITIONS.items }), post: () => ({ id: "66666666-6666-4666-8666-666666666666" }) });
     renderDeskPack(EDUCATION_PACK, EDUCATION_OFFICER, <OpenCasePage />, api.api);
-    expect(api.gets).toEqual(["/v1/workflows/definitions"]);
+    expect(api.gets.filter(path => path.startsWith("/v1/workflows"))).toEqual(["/v1/workflows/definitions"]);
     await screen.findByText(s.openCase.submit);
     const select = screen.getByLabelText(s.openCase.workflow) as HTMLSelectElement;
     expect([...select.options].map(option => option.value)).toEqual(["chuyentruong", "capbansaohocba"]);
@@ -451,7 +455,7 @@ describe("case detail page", () => {
     await waitFor(() => expect(api.posts).toHaveLength(1));
     expect(api.posts[0].path).toBe(`/v1/workflows/executions/${DETAIL_ID}/complete`);
     expect(api.posts[0].body).toEqual({});
-    await waitFor(() => expect(api.gets.length).toBe(6));
+    await waitFor(() => expect(api.gets.filter(path => !path.startsWith("/api/directory?")).length).toBe(6));
   });
 
   it("links back to the moved case list", async () => {

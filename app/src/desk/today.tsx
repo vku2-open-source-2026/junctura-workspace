@@ -3,14 +3,11 @@
 
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { Badge, Button, Card, SelectField, TextAreaField, TextField, formatDateTime } from "@junctura/ui";
-import { fieldsOf, labelOf, openableWorkflows, recordTypeOf, usePack } from "../pack/data";
+import { fieldsOf, openableWorkflows, recordTypeOf, unitGroupIds, usePack } from "../pack/data";
 import type { PackFormField, PackStep } from "../pack/types";
-import { isDeskApiError, useDesk } from "./context";
+import { isDeskApiError, useDesk, useLabel, type DeskLabel } from "./context";
 import {
-  latestDefinitionBy,
-  waitsForStaff,
   type CaseListPage,
-  type DefinitionItem,
   type ExecutionDetail,
   type ExecutionItem,
   type ExecutionList,
@@ -29,24 +26,25 @@ import { deskStrings as s } from "./strings";
 export function TodayPage() {
   const pack = usePack();
   const { sameClient, staff } = useDesk();
+  const label = useLabel();
+  const roles = unitGroupIds(staff).flatMap(id => pack?.groups.find(group => group.id === id)?.name ?? []);
   const canOpen = openableWorkflows(pack, staff).length > 0;
   const canOperate = staff.capabilities?.operations === true;
   return (
-    <DeskPage title={s.today.title} lead={s.today.lead} current="/lam-viec">
-      <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-line bg-surface px-3.5 py-1.5 text-sm text-ink-2 shadow-card">
-        <span>{s.today.greeting}</span>
-        <span className="font-semibold text-ink">{staff.displayName}</span>
-        <span aria-hidden className="text-muted">·</span>
-        <span className="text-muted">{labelOf(pack)(staff.facility)}</span>
-      </div>
+    <DeskPage title={s.today.title} current="/lam-viec">
+      <p className="text-sm text-ink-2">
+        {s.today.greeting} <strong className="font-semibold text-ink">{staff.fullName ?? staff.displayName}</strong>
+        {" · "}{[roles.join(", "), label(staff.facility, "unit")].filter(Boolean).join(" · ")}
+      </p>
+      <TodayTasks />
+      {sameClient ? <SameClientToday /> : <GatewayToday />}
+      <TodayNotices />
       <StartHere
+        key={staff.username}
         canOpen={canOpen}
         canOperate={canOperate}
         storageKey={`junctura.start-here.hidden:${staff.username}`}
       />
-      <TodayTasks />
-      {sameClient ? <SameClientToday /> : <GatewayToday />}
-      <TodayNotices />
     </DeskPage>
   );
 }
@@ -70,7 +68,7 @@ const taskError = (error: unknown): string => {
 };
 
 function TodayTasks() {
-  const pack = usePack();
+  const label = useLabel();
   const { api, staff } = useDesk();
   const [tasks, setTasks] = useState<readonly Task[] | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -193,7 +191,6 @@ function TodayTasks() {
   if (error) return <DeskError error={error} onRetry={() => void load()} />;
   if (!tasks) return <DeskLoading lines={5} />;
 
-  const label = labelOf(pack);
   // The Core holder label is its verified preferredUsername for portal users.
   const isMine = (task: Task) => hasClaim(task, now) && task.claimedBy === staff.displayName;
   const mine = tasks.filter(isMine);
@@ -203,7 +200,7 @@ function TodayTasks() {
   const overdue = tasks.filter(task => isDue(task, now));
 
   const column = (tasks: readonly Task[], empty: string, title: string) => (
-    <Card title={`${title} (${tasks.length})`}>
+    <Card title={title}>
       {tasks.length === 0 ? (
         <p className="mt-3 text-sm text-ink-2">{empty}</p>
       ) : (
@@ -247,39 +244,14 @@ function TodayTasks() {
 
       {view === "list" ? (
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
-          <Card title={s.today.mineTitle}>
-            <p className="text-xs text-muted">{s.today.mineLead}</p>
-            {mine.length === 0 ? (
-              <p className="mt-3 text-sm text-ink-2">{s.today.mineEmpty}</p>
-            ) : (
-              <ul className="mt-2 divide-y divide-line">
-                {mine.map(task => (
-                  <TaskItem key={task.taskId} task={task} label={label} mine
-                    now={now} claiming={claiming !== null} onClaim={() => void claim(task)} onCompleted={completed} onRefresh={load} />
-                ))}
-              </ul>
-            )}
-          </Card>
-
-          <Card title={s.today.groupTitle}>
-            <p className="text-xs text-muted">{s.today.groupLead}</p>
-            {group.length === 0 ? (
-              <p className="mt-3 text-sm text-ink-2">{s.today.groupEmpty}</p>
-            ) : (
-              <ul className="mt-2 divide-y divide-line">
-                {group.map(task => (
-                  <TaskItem key={task.taskId} task={task} label={label} mine={false}
-                    now={now} claiming={claiming !== null} onClaim={() => void claim(task)} onCompleted={completed} onRefresh={load} />
-                ))}
-              </ul>
-            )}
-          </Card>
+          {column(mine, s.today.mineEmpty, s.today.mineTitle)}
+          {column(group, s.today.groupEmpty, s.today.groupTitle)}
         </div>
       ) : (
         <div className="mt-4 grid gap-4 lg:grid-cols-3">
-          {column(waiting, s.today.boardEmpty, s.today.boardWaiting)}
-          {column(mineActive, s.today.boardEmpty, s.today.boardMine)}
-          {column(overdue, s.today.boardEmpty, s.today.boardOverdue)}
+          {column(waiting, s.today.boardEmpty, `${s.today.boardWaiting} (${waiting.length})`)}
+          {column(mineActive, s.today.boardEmpty, `${s.today.boardMine} (${mineActive.length})`)}
+          {column(overdue, s.today.boardEmpty, `${s.today.boardOverdue} (${overdue.length})`)}
         </div>
       )}
     </>
@@ -287,90 +259,50 @@ function TodayTasks() {
 }
 
 function GatewayToday() {
-  const pack = usePack();
   const { api, staff } = useDesk();
-  const [running, setRunning] = useState<readonly ExecutionItem[] | null>(null);
-  const [openers, setOpeners] = useState<ReadonlyMap<string, string | null>>(new Map());
-  const [definitions, setDefinitions] = useState<Readonly<Record<string, DefinitionItem>> | null>(null);
+  const [opened, setOpened] = useState<readonly ExecutionItem[] | null>(null);
   const [error, setError] = useState<unknown>(null);
 
-  const load = useCallback(() => {
+  const load = useCallback(async () => {
     setError(null);
-    setRunning(null);
-    const engineList = api.getJson<ExecutionList>("/v1/workflows/executions?limit=100&status=running");
-    // The engine list does not carry the input; read each case's openedBy from its own record.
-    const engineInputs = engineList.then(list => {
-      setRunning(list.items);
-      return Promise.all(
-        list.items.map(item => api.getJson<ExecutionDetail>(`/v1/workflows/executions/${item.id}`)
-          .then(detail => [item.id, typeof detail.input?.openedBy === "string" ? detail.input.openedBy : null] as const)
-          .catch(() => [item.id, null] as const)),
-      ).then(entries => setOpeners(new Map(entries)));
-    });
-    const definitionsList = api.getJson<{ items: readonly DefinitionItem[] }>("/v1/workflows/definitions")
-      .then(list => setDefinitions(latestDefinitionBy(list.items)))
-      .catch(() => setDefinitions({}));
-    return Promise.all([engineList, engineInputs, definitionsList]).then(() => undefined).catch(error => {
+    setOpened(null);
+    try {
+      const list = await api.getJson<ExecutionList>("/v1/workflows/executions?limit=100&status=running");
+      const openers = await Promise.all(list.items.map(item =>
+        api.getJson<ExecutionDetail>(`/v1/workflows/executions/${item.id}`)
+          .then(detail => detail.input?.openedBy).catch(() => null)));
+      setOpened(list.items.filter((_, index) => openers[index] === staff.facility));
+    } catch (error) {
       setError(error);
-    });
-  }, [api]);
+    }
+  }, [api, staff.facility]);
 
-  useEffect(() => { void load().catch(() => undefined); }, [load]);
+  useEffect(() => { void load(); }, [load]);
 
   if (error) return <DeskError error={error} onRetry={() => void load()} />;
-  if (!running) return <DeskLoading lines={5} />;
-
-  const waiting = running.filter(item => waitsForStaff(item, staff));
-  const openedByYou = running.filter(item => openers.get(item.id) === staff.facility);
-  const canOpen = openableWorkflows(pack, staff).some(workflow => definitions != null && workflow.id in definitions);
+  if (!opened) return <DeskLoading lines={5} />;
 
   return (
-    <div className="mt-8 grid gap-4 lg:grid-cols-2">
-      <Card title={s.today.waitingMine}>
-        {waiting.length === 0 ? (
-          <p className="text-sm text-ink-2">{s.today.waitingNone}</p>
-        ) : (
-          <ul className="divide-y divide-line">
-            {waiting.map(item => (
-              <li key={item.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3">
-                <a href={`#/ho-so/${item.id}`} className="font-medium text-brand hover:underline">{item.title ?? item.id}</a>
-                <span className="text-sm text-ink-2">{item.definition.name}</span>
-                <span className="text-sm text-muted">
-                  <span className="sr-only">{s.today.stepWaiting}: </span>
-                  {item.currentStep?.name ?? s.cases.noStep}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
-
-      <Card title={s.today.openedByYou}>
-        {openedByYou.length === 0 ? (
-          <p className="text-sm text-ink-2">{s.today.openedNone}</p>
-        ) : (
-          <ul className="divide-y divide-line">
-            {openedByYou.map(item => (
-              <li key={item.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3">
-                <a href={`#/ho-so/${item.id}`} className="font-medium text-brand hover:underline">{item.title ?? item.id}</a>
-                <span className="text-sm text-ink-2">{item.definition.name}</span>
-                <span className="text-sm text-muted">{item.updatedAt ? formatDateTime(item.updatedAt) : "—"}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-        {canOpen && (
-          <p className="mt-4">
-            <a href="#/ho-so/mo" className="text-sm font-medium text-brand hover:underline">{s.today.openCase} →</a>
-          </p>
-        )}
-      </Card>
-    </div>
+    <Card title={s.today.openedByYou} className="mt-8">
+      {opened.length === 0 ? (
+        <p className="text-sm text-ink-2">{s.today.openedNone}</p>
+      ) : (
+        <ul className="divide-y divide-line">
+          {opened.map(item => (
+            <li key={item.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3">
+              <a href={`#/ho-so/${item.id}`} className="font-medium text-brand hover:underline">{item.title ?? item.definition.name}</a>
+              {item.updatedAt && <span className="text-sm text-muted">{formatDateTime(item.updatedAt)}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
   );
 }
 
 function SameClientToday() {
   const pack = usePack();
+  const label = useLabel();
   const { api, staff } = useDesk();
   const [page, setPage] = useState<CaseListPage | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -387,38 +319,45 @@ function SameClientToday() {
   if (!page) return <DeskLoading lines={5} />;
 
   const openedByYou = page.items.filter(item => item.senderUnit === staff.facility);
-  const canOpen = openableWorkflows(pack, staff).length > 0;
 
   return (
-    <div className="mt-8">
-      <Card title={s.today.openedByYou}>
-        {openedByYou.length === 0 && page.nextCursor === null ? (
-          <p className="text-sm text-ink-2">{s.today.openedNone}</p>
-        ) : (
-          <ul className="divide-y divide-line">
-            {openedByYou.map(item => (
-              <li key={item.caseId} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3">
-                <a href={`#/ho-so/${item.caseId}`} className="font-mono text-xs font-medium text-brand hover:underline">{item.caseId}</a>
-                <span className="text-sm text-ink-2">{(pack ? recordTypeOf(pack, item.recordType)?.name : undefined) ?? item.recordType}</span>
-                <span className="text-sm text-muted">
-                  {item.overdue ? <span className="font-medium text-danger">{s.cases.overdue}</span> : (item.updatedAt ? formatDateTime(item.updatedAt) : "—")}
-                </span>
+    <Card title={s.today.openedByYou} className="mt-8">
+      {openedByYou.length === 0 && page.nextCursor == null ? (
+        <p className="text-sm text-ink-2">{s.today.openedNone}</p>
+      ) : (
+        <ul className="divide-y divide-line">
+          {openedByYou.map(item => {
+            const updatedAt = item.updatedAt ? formatDateTime(item.updatedAt) : null;
+            const subject = item.subject?.trim();
+            const title = pack && recordTypeOf(pack, item.recordType)?.name;
+            return (
+              <li key={item.caseId} className="py-3">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                  <a href={`#/ho-so/${item.caseId}`} className="font-medium text-brand hover:underline">
+                    {title || s.today.caseFallback}
+                  </a>
+                  {item.overdue
+                    ? <Badge tone="danger">{s.today.overdue}</Badge>
+                    : <span className="text-xs text-muted">{s.today.caseActive}</span>}
+                </div>
+                <p className="mt-0.5 text-sm text-ink-2">
+                  {subject && subject !== item.caseId ? subject : `${s.today.caseFallback} · ${item.caseId.slice(0, 8)}`}
+                </p>
+                <p className="mt-1 text-xs text-muted">
+                  {s.today.sentTo} {label(item.receiverUnit, "unit")}
+                  {updatedAt && ` · ${s.today.updatedAt} ${updatedAt}`}
+                </p>
               </li>
-            ))}
-          </ul>
-        )}
-        {page.nextCursor !== null && (
-          <p className="mt-4">
-            <a href="#/ho-so" className="text-sm font-medium text-brand hover:underline">{s.cases.title} →</a>
-          </p>
-        )}
-        {canOpen && (
-          <p className="mt-4">
-            <a href="#/ho-so/mo" className="text-sm font-medium text-brand hover:underline">{s.today.openCase} →</a>
-          </p>
-        )}
-      </Card>
-    </div>
+            );
+          })}
+        </ul>
+      )}
+      {page.nextCursor != null && (
+        <p className="mt-4">
+          <a href="#/ho-so" className="text-sm font-medium text-brand hover:underline">{s.cases.title} →</a>
+        </p>
+      )}
+    </Card>
   );
 }
 
@@ -467,7 +406,7 @@ function TodayNotices() {
 
 function TaskItem({ task, label, mine, now, claiming, onClaim, onCompleted, onRefresh }: {
   task: Task;
-  label: (id: string) => string;
+  label: DeskLabel;
   mine: boolean;
   now: number;
   claiming: boolean;
@@ -490,7 +429,7 @@ function TaskItem({ task, label, mine, now, claiming, onClaim, onCompleted, onRe
           {detailId ? (
             <a href={`#/ho-so/${detailId}`} className="font-medium text-brand hover:underline">{step?.name ?? task.name}</a>
           ) : <span className="font-medium">{step?.name ?? task.name}</span>}
-          <p className="mt-0.5 text-sm text-ink-2">{label(task.unit)}</p>
+          <p className="mt-0.5 text-sm text-ink-2">{label(task.unit, "unit")}</p>
         </div>
         {overdue && <Badge tone="danger">{s.today.overdue}</Badge>}
       </div>
@@ -500,7 +439,7 @@ function TaskItem({ task, label, mine, now, claiming, onClaim, onCompleted, onRe
       </p>
       <p className="mt-0.5 text-xs text-muted">
         <span className="font-medium">{s.today.groups}: </span>
-        {task.candidateGroups.map(label).join(", ")}
+        {task.candidateGroups.map(id => label(id)).join(", ")}
       </p>
       {held && !mine && (
         <p className="mt-1 text-xs text-warn">
