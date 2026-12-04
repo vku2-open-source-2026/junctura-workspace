@@ -25,11 +25,10 @@ const UNIT_PATH = /^\/[a-z][a-z0-9-]{0,62}\/[a-z][a-z0-9-]{1,63}$/;
 const GROUP_PATH = /^\/[a-z][a-z0-9-]{1,63}\/[a-z][a-z0-9-]{1,63}$/;
 
 /**
- * Publication right of the board: the verified group `boardGroup` of the
- * selected unit `boardUnit`, so mere membership of the unit is not enough to
- * write (provisioning grants it deliberately). Both come from deployment
- * configuration (`JUNCTURA_BOARD_UNIT`, `JUNCTURA_BOARD_GROUP`); with neither
- * set nobody can publish and the board stays read-only.
+ * Rights inside the Workspace come from the roles the Workspace itself stores
+ * (server/roles.mjs), never from a Directory group: `rolesFor` answers with
+ * the roles and permissions of one account on its selected unit. Without it
+ * nobody holds any permission and the board stays read-only.
  */
 
 const fail = (status, code) => ({ ok: false, status, code });
@@ -69,10 +68,9 @@ export function isVerifiedIdentity(identity) {
  * are the verified token claims: a nonempty `sub` bound exactly to the
  * response `subject` is required before any membership is granted.
  */
-export function createStaffFor({ expectedTenant, fetchIdentity, facilities = null, boardUnit = null, boardGroup = null } = {}) {
+export function createStaffFor({ expectedTenant, fetchIdentity, facilities = null, rolesFor = null } = {}) {
   if (!isText(expectedTenant) || typeof fetchIdentity !== "function") throw new TypeError("expectedTenant and fetchIdentity are required");
-  if ((boardUnit === null) !== (boardGroup === null)) throw new TypeError("boardUnit and boardGroup are set together");
-  if (boardUnit !== null && !(UNIT.test(boardUnit) && UNIT.test(boardGroup))) throw new TypeError("boardUnit and boardGroup must be unit identifiers");
+  if (rolesFor !== null && typeof rolesFor !== "function") throw new TypeError("rolesFor must be a function");
   return async function staffFor(token, claims, requestedUnit = null) {
     const sub = isText(claims?.sub) ? claims.sub : null;
     if (!sub) return fail(403, "forbidden");
@@ -100,6 +98,9 @@ export function createStaffFor({ expectedTenant, fetchIdentity, facilities = nul
     const displayName = isText(identity.preferredUsername) ? identity.preferredUsername : username;
     const name = typeof claims.name === "string" ? claims.name.replace(/\p{Cc}/gu, "").trim() : "";
     const fullName = [...name].slice(0, 120).join("").trimEnd() || displayName;
+    const held = rolesFor ? await rolesFor({ username, facility }) : null;
+    const roles = Array.isArray(held?.roles) ? held.roles : [];
+    const permissions = Array.isArray(held?.permissions) ? held.permissions : [];
     return {
       ok: true,
       staff: {
@@ -112,7 +113,9 @@ export function createStaffFor({ expectedTenant, fetchIdentity, facilities = nul
         // which matches their last segment against the role groups of the
         // installed pack (`groups[].id`).
         groups: [...identity.groups],
-        canPublish: boardUnit !== null && facility === boardUnit && identity.groups.includes(`/${boardUnit}/${boardGroup}`),
+        roles,
+        permissions,
+        canPublish: permissions.includes("notices.publish"),
       },
     };
   };

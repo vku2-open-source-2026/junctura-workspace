@@ -361,6 +361,39 @@ describe("today task inbox", () => {
     expect(within(mine).getByRole("link", { name: TASK_MINE.name }).getAttribute("href")).toBe(`#/ho-so/${TASK_MINE.executionId}`);
   });
 
+  it("lists pending group work from the task feed instead of the running cases feed", async () => {
+    const staff = staffOf("truong", ["/truong/van-thu"]);
+    const task = { ...TASK_MINE, unit: staff.facility, claimedBy: null, claimedUntil: null };
+    const api = makeApi(path => {
+      if (path.startsWith("/api/tasks?")) return { items: [task], nextCursor: null };
+      if (path.includes("/executions?")) return { items: [WAITING_VAN_THU, WAITING_LANH_DAO] };
+      return { items: [], nextCursor: null };
+    });
+    renderToday(api.api, staff);
+    await screen.findByRole("link", { name: task.name });
+    const group = cardOf(s.today.groupTitle);
+    expect(within(group).getByText(EDUCATION_PACK.groups.find(group => group.id === "van-thu")!.name)).toBeTruthy();
+    expect(screen.queryByText("CH-100002")).toBeNull();
+  });
+
+  it("links waiting group work to its case detail in same-client mode", async () => {
+    const task = { ...TASK_MINE, claimedBy: null, claimedUntil: null };
+    const api = makeTaskApi({ tasks: [task] });
+    renderDeskPack(EDUCATION_PACK, staffOf("phong-giao-duc", ["/phong-giao-duc/van-thu"]), <TodayPage />, api.api, () => {}, true);
+    const link = await screen.findByRole("link", { name: task.name });
+    expect(link.getAttribute("href")).toBe(`#/ho-so/${task.caseId}`);
+  });
+
+  it("shows tasks, same-client cases and bulletin notices together", async () => {
+    const api = makeTaskApi({ tasks: [TASK_MINE] });
+    const staff = staffOf("phong-giao-duc", ["/phong-giao-duc/van-thu"]);
+    renderDeskPack(EDUCATION_PACK, staff, <TodayPage />, api.api, () => {}, true);
+    expect((await screen.findByRole("link", { name: TASK_MINE.name })).getAttribute("href")).toBe(`#/ho-so/${TASK_MINE.caseId}`);
+    expect(await screen.findByText("Tin một")).toBeTruthy();
+    expect(await screen.findByText(s.today.openedByYou)).toBeTruthy();
+    expect(api.gets).toContain("/api/cases?status=running&limit=20");
+  });
+
   it("puts work before cases, notices and guidance, using verified names and all Directory pages", async () => {
     const staff = {
       ...staffOf("phong-giao-duc", ["/phong-giao-duc/van-thu", "/phong-giao-duc/unknown-role", "/truong/hoc-vu"]),
@@ -567,21 +600,19 @@ describe("notices page", () => {
     }
   });
 
-  it("posts a group notice to the chosen unit and reloads the board", async () => {
+  it("posts a group notice to the author's own unit and reloads the board", async () => {
     const api = makeApi(() => ({ items: [], nextCursor: null }), () => ({ id: "n1" }));
     renderDesk(<NoticesPage />, COORDINATOR, api.api);
     fireEvent.click(await screen.findByRole("button", { name: s.notices.compose }));
     fireEvent.change(screen.getByLabelText(s.notices.titleLabel), { target: { value: "Tin mới" } });
     fireEvent.change(screen.getByLabelText(s.notices.bodyLabel), { target: { value: "Nội dung." } });
     fireEvent.change(screen.getByLabelText(s.notices.audienceLabel), { target: { value: "group" } });
-    fireEvent.change(screen.getByLabelText(s.notices.unitLabel), { target: { value: "other" } });
-    fireEvent.change(screen.getByLabelText(s.notices.unitOtherLabel), { target: { value: "truong" } });
     fireEvent.change(screen.getByLabelText(s.notices.groupLabel), { target: { value: "hoc-vu" } });
     fireEvent.click(screen.getByLabelText(s.notices.pinOnPublish));
     fireEvent.click(screen.getByRole("button", { name: s.notices.submit }));
     await waitFor(() => expect(api.posts).toHaveLength(1));
     expect(api.posts[0].path).toBe("/api/notices");
-    expect(api.posts[0].body).toEqual({ title: "Tin mới", body: "Nội dung.", audience: { kind: "group", unit: "truong", group: "hoc-vu" }, pinned: true });
+    expect(api.posts[0].body).toEqual({ title: "Tin mới", body: "Nội dung.", audience: { kind: "group", unit: COORDINATOR.facility, group: "hoc-vu" }, pinned: true });
     await waitFor(() => expect(api.gets.filter(path => path === "/api/notices")).toHaveLength(2));
     expect(screen.getByRole("status").textContent).toBe(s.notices.posted);
     expect(screen.queryByText("Tin mới")).toBeNull();
@@ -594,7 +625,8 @@ describe("notices page", () => {
     fireEvent.change(screen.getByLabelText(s.notices.titleLabel), { target: { value: "Tin nhóm" } });
     fireEvent.change(screen.getByLabelText(s.notices.bodyLabel), { target: { value: "Nội dung." } });
     fireEvent.change(screen.getByLabelText(s.notices.audienceLabel), { target: { value: "group" } });
-    expect(screen.queryByLabelText(s.notices.unitOtherLabel)).toBeNull();
+    expect(screen.getAllByRole("textbox").map(box => box.getAttribute("type"))).not.toContain("search");
+    expect(screen.queryByLabelText(/Mã|Đơn vị nhận/)).toBeNull();
     fireEvent.change(screen.getByLabelText(s.notices.groupLabel), { target: { value: "hoc-vu" } });
     fireEvent.click(screen.getByRole("button", { name: s.notices.submit }));
     await waitFor(() => expect(api.posts).toHaveLength(1));

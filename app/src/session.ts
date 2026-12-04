@@ -27,6 +27,10 @@ export interface Staff {
   groups: readonly string[];
   /** True when the caller may publish to the shared bulletin board. */
   canPublish: boolean;
+  /** The Workspace roles the caller holds on the selected unit (names, for display). */
+  roles?: readonly { id: string; name: string }[];
+  /** The Workspace permissions those roles carry; absent means none. */
+  permissions?: readonly string[];
   /** Server-enabled opt-in features; absent means all of them are off. */
   features?: { assistant: boolean };
   /** Caller-verified operations capabilities; absent fails closed in the menu. */
@@ -40,12 +44,20 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 /** Validates a `/api/me` answer; anything else is unusable and means "not staff". */
 export function staffFromMe(value: unknown): Staff | null {
   if (!isRecord(value)) return null;
-  const { username, displayName, facility, groups, canPublish, features, capabilities } = value;
+  const { username, displayName, facility, groups, canPublish, features, capabilities, roles, permissions } = value;
   if (!isText(username) || !isText(displayName) || !isText(facility)) return null;
   if (!Array.isArray(groups) || !groups.every(isText)) return null;
   if (typeof canPublish !== "boolean") return null;
   const staff: Staff = { username, displayName, facility, groups, canPublish };
   if (isText(value.fullName)) staff.fullName = value.fullName;
+  if (roles !== undefined) {
+    if (!Array.isArray(roles) || !roles.every(role => isRecord(role) && isText(role.id) && isText(role.name))) return null;
+    staff.roles = roles.map(role => ({ id: role.id as string, name: role.name as string }));
+  }
+  if (permissions !== undefined) {
+    if (!Array.isArray(permissions) || !permissions.every(isText)) return null;
+    staff.permissions = permissions;
+  }
   if (features !== undefined) {
     if (!isRecord(features) || typeof features.assistant !== "boolean") return null;
     staff.features = { assistant: features.assistant };

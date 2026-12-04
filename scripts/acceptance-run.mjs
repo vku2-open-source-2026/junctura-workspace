@@ -468,7 +468,7 @@ async function fullRun(client, state, evidenceDir) {
     return `${page.items.length} tin`;
   });
 
-  report.skip("Bảng tin: đăng/ghim qua API", "chưa chạy — quyền đăng tin chỉ có khi người vận hành đặt JUNCTURA_BOARD_UNIT và JUNCTURA_BOARD_GROUP, mà môi trường nghiệm thu dùng chung cho hai gói không đặt đơn vị bảng tin; đường đọc bảng tin vẫn được kiểm bằng một tin do chính người nhận ghi qua bearer ủy quyền trong cùng đơn vị.");
+  report.skip("Bảng tin: đăng/ghim qua API", "chưa chạy — quyền đăng tin chỉ có khi người quản trị đã cấp vai trò đăng thông báo, mà môi trường nghiệm thu dùng chung cho hai gói chưa cấp vai trò nào; đường đọc bảng tin vẫn được kiểm bằng một tin do chính người nhận ghi qua bearer ủy quyền trong cùng đơn vị.");
 
   await report.check("Tìm kiếm hợp nhất: hồ sơ, tin, tài liệu", async () => {
     const caseHits = await waitFor("search case", async () => {

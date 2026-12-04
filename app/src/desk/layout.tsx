@@ -4,7 +4,7 @@
 import { useMemo, type ReactNode } from "react";
 import { AppShell, type NavGroup, type SearchResult } from "@junctura/ui";
 import {
-  ArrowLeftRight, BookUser, ClipboardList, Database, FilePlus2, FolderOpen, LayoutDashboard, Megaphone, MessageCircle, Network, ShieldAlert, ShieldCheck, Sun,
+  ArrowLeftRight, BookUser, ClipboardList, Database, FilePlus2, FolderOpen, KeyRound, LayoutDashboard, Megaphone, MessageCircle, Network, ShieldAlert, ShieldCheck, Sun,
 } from "lucide-react";
 import type { SearchPage as SearchApiPage } from "./data";
 import { searchTargetPath } from "./data";
@@ -21,6 +21,7 @@ const ICONS: Record<string, ReactNode> = {
   [ASSISTANT_ROUTE]: <MessageCircle className="size-4" />,
   "/ho-so": <ClipboardList className="size-4" />,
   "/ho-so/mo": <FilePlus2 className="size-4" />,
+  "/quan-tri/vai-tro": <KeyRound className="size-4" />,
   "/dieu-hanh": <LayoutDashboard className="size-4" />,
   "/dieu-hanh/doi-soat": <ShieldCheck className="size-4" />,
   "/dieu-hanh/hau-kiem": <ShieldAlert className="size-4" />,
@@ -52,13 +53,18 @@ function canSeeOperateRoute(path: string, capabilities: DeskStaff["capabilities"
 export function navFor(staff: DeskStaff, pack: PackProjection | null): NavGroup[] {
   const assistant = staff.features?.assistant === true;
   const canOpen = openableWorkflows(pack, staff).length > 0;
+  const permissions = staff.permissions ?? [];
   return DESK_ROUTES.flatMap(group => {
     let children = group.children;
     if (group.path === "/lam-viec") {
       if (!canOpen) children = children.filter(child => child.path !== "/ho-so/mo");
       if (assistant) children = [...children, { path: ASSISTANT_ROUTE, label: s.nav.assistant }];
+    } else if (group.path === "/lam-viec/bang-tin" && permissions.length === 0) {
+      children = children.filter(child => child.path !== "/lam-viec/danh-ba");
     } else if (group.path === "/dieu-hanh") {
-      children = children.filter(child => canSeeOperateRoute(child.path, staff.capabilities));
+      children = children.filter(child => child.path === "/quan-tri/vai-tro"
+        ? permissions.includes("roles.manage")
+        : canSeeOperateRoute(child.path, staff.capabilities));
     }
     if (children.length === 0) return [];
     return [{
