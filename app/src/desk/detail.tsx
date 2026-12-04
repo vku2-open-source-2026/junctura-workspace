@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Badge, Button, ConfirmDialog, TextAreaField, Timeline, formatDateTime, formatNumber, type TimelineItem, type Tone } from "@junctura/ui";
+import { Badge, Button, ConfirmDialog, Dialog, IdChip, ProvenanceLink, TextAreaField, Timeline, formatDateTime, formatNumber, type TimelineItem, type Tone } from "@junctura/ui";
 import { actorIdsOf, labelOf, usePack, workflowsOfRecordType } from "../pack/data";
 import { isDeskApiError, useDesk } from "./context";
 import {
@@ -252,7 +252,12 @@ function GatewayCaseDetail({ id }: { id: string }) {
  */
 function SameClientDetail({ id }: { id: string }) {
   const pack = usePack();
-  const { api } = useDesk();
+  const { api, provenance } = useDesk();
+  const [selectedRecord, setSelectedRecord] = useState<
+    | { collection: "ws_case_notes"; item: CaseNoteEntry }
+    | { collection: "ws_case_files"; item: CaseAttachment }
+    | null
+  >(null);
   const [detail, setDetail] = useState<SameClientCaseDetail | null>(null);
   const [history, setHistory] = useState<readonly CaseHistoryEntry[] | null>(null);
   const [historyCursor, setHistoryCursor] = useState<string | null>(null);
@@ -450,6 +455,12 @@ function SameClientDetail({ id }: { id: string }) {
           <span className="mt-1 block text-xs text-muted">
             {note.author.displayName} · {label(note.author.unit)} · {formatDateTime(note.createdAt)}
           </span>
+          {provenance && (
+            <button type="button" aria-haspopup="dialog" className="mt-1 text-xs font-medium text-brand hover:underline"
+              onClick={() => setSelectedRecord({ collection: "ws_case_notes", item: note })}>
+              {s.detail.recordDetails}
+            </button>
+          )}
         </>
       ),
       tone: "neutral" as const,
@@ -470,6 +481,12 @@ function SameClientDetail({ id }: { id: string }) {
           >
             {s.detail.files.download}
           </button>
+          {provenance && (
+            <button type="button" aria-haspopup="dialog" className="ml-3 text-xs font-medium text-brand hover:underline"
+              onClick={() => setSelectedRecord({ collection: "ws_case_files", item: meta })}>
+              {s.detail.recordDetails}
+            </button>
+          )}
         </>
       ),
       tone: "ok" as const,
@@ -481,6 +498,25 @@ function SameClientDetail({ id }: { id: string }) {
 
   return (
     <DeskPage title={s.detail.title} current={`/ho-so/${id}`}>
+      {provenance && (
+        <Dialog open={selectedRecord !== null}
+          title={selectedRecord?.collection === "ws_case_files" ? selectedRecord.item.name : s.detail.notes.entryTitle}
+          onClose={() => setSelectedRecord(null)}
+          footer={<Button variant="secondary" onClick={() => setSelectedRecord(null)}>{s.detail.closeRecordDetails}</Button>}>
+          {selectedRecord && (
+            <>
+              <div className="flex flex-wrap items-center gap-2">
+                <IdChip value={selectedRecord.item.id} />
+                <ProvenanceLink {...provenance} collection={selectedRecord.collection} recordId={selectedRecord.item.id} />
+              </div>
+              {selectedRecord.collection === "ws_case_notes" && <p className="mt-3 whitespace-pre-line">{selectedRecord.item.text}</p>}
+              {selectedRecord.collection === "ws_case_files" && (
+                <p className="mt-3">{formatNumber(selectedRecord.item.size)} {s.detail.files.bytes} · {selectedRecord.item.mediaType}</p>
+              )}
+            </>
+          )}
+        </Dialog>
+      )}
       <p><a href="#/ho-so" className="text-sm font-medium text-brand hover:underline">← {s.detail.backToList}</a></p>
 
       <div className="mt-6 rounded-lg border border-line bg-surface p-5 shadow-card">

@@ -279,6 +279,8 @@ export const deskStrings = {
   detail: {
     title: "Chi tiết hồ sơ liên thông",
     backToList: "Về danh sách hồ sơ",
+    recordDetails: "Chi tiết bản ghi",
+    closeRecordDetails: "Đóng",
     status: "Trạng thái",
     reference: "Mã tham chiếu",
     openedBy: "Đơn vị mở hồ sơ",
