@@ -26,23 +26,27 @@ export function StartHere({ canOpen = true, canOperate = true, storageKey }: {
   storageKey?: string;
 } = {}) {
   const [hidden, setHidden] = useState(() => readHidden(storageKey));
-  if (hidden) return null;
+  const setVisibility = (hidden: boolean) => {
+    setHidden(hidden);
+    if (!storageKey) return;
+    try {
+      if (hidden) localStorage.setItem(storageKey, "1");
+      else localStorage.removeItem(storageKey);
+    } catch { /* ignore storage restrictions */ }
+  };
+  if (hidden) {
+    return <Button className="mt-5" variant="ghost" onClick={() => setVisibility(false)}>{s.today.startShow}</Button>;
+  }
 
   const steps = s.today.startSteps
     .map((step, index) => ({ ...step, href: stepLinks[index], key: index }))
     .filter(step => (step.key !== 1 || canOpen) && (step.key !== 3 || canOperate));
 
-  const dismiss = () => {
-    setHidden(true);
-    if (!storageKey) return;
-    try { localStorage.setItem(storageKey, "1"); } catch { /* ignore storage restrictions */ }
-  };
-
   return (
     <Card
       title={s.today.startTitle}
       className="mt-5"
-      actions={<Button variant="ghost" onClick={dismiss}>{s.today.startHide}</Button>}
+      actions={<Button variant="ghost" onClick={() => setVisibility(true)}>{s.today.startHide}</Button>}
     >
       <p className="text-sm text-ink-2">
         {steps.length === s.today.startSteps.length ? s.today.startLead : s.today.startLeadFiltered}

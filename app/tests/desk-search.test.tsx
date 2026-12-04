@@ -1,9 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Junctura Contributors
 // SPDX-License-Identifier: Apache-2.0
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import type { DeskApi } from "../src/desk";
+import { deskPageFor, type DeskApi } from "../src/desk";
 import type { SearchItem } from "../src/desk/data";
+import { readHash } from "../src/router";
 import { SearchPage } from "../src/desk/search";
 import { deskStrings as s } from "../src/desk/strings";
 import { EDUCATION_PACK, EDUCATION_OFFICER, renderDeskPack } from "./helpers";
@@ -63,12 +64,21 @@ const search = (query: string) => {
 };
 
 describe("unified search", () => {
+  it("opens the old hash route with a breadcrumb and no search menu item", () => {
+    window.location.hash = "#/lam-viec/tim-kiem";
+    const fake = makeApi(() => ({ items: [], nextCursor: null }));
+    renderDeskPack(EDUCATION_PACK, EDUCATION_OFFICER, deskPageFor(readHash()), fake.api, () => {}, true);
+    expect(screen.getByRole("heading", { name: s.search.title })).toBeTruthy();
+    expect(within(screen.getByRole("navigation", { name: "Vị trí hiện tại" })).getByText(s.search.title)).toBeTruthy();
+    expect(within(screen.getByRole("navigation", { name: "Chức năng chính" })).queryByText(s.search.title)).toBeNull();
+  });
+
   it("shows the empty state when nothing matches", async () => {
     const fake = makeApi(() => ({ items: [], nextCursor: null }));
     renderSearch(fake.api);
     search("không có");
     await screen.findByText(s.search.empty);
-    const url = new URL(fake.gets[0] ?? "", "http://portal.local");
+    const url = new URL(fake.gets.find(path => path.startsWith("/api/search?")) ?? "", "http://portal.local");
     expect(url.searchParams.get("q")).toBe("không có");
   });
 

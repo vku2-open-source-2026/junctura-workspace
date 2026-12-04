@@ -20,25 +20,24 @@ export interface DeskSpaceRoute {
   children: readonly DeskChildRoute[];
 }
 
-/** The side menu: daily work, cross-facility cases, then operations figures. */
+/** The side menu: daily work, communication, then operations figures. */
 export const DESK_ROUTES: readonly DeskSpaceRoute[] = [
   {
     path: "/lam-viec",
     label: s.nav.work,
     children: [
       { path: "/lam-viec", label: s.nav.today },
-      { path: "/lam-viec/bang-tin", label: s.nav.notices },
-      { path: "/lam-viec/danh-ba", label: s.nav.directory },
-      { path: "/lam-viec/tai-lieu", label: s.nav.documents },
-      { path: "/lam-viec/tim-kiem", label: s.nav.search },
+      { path: "/ho-so", label: s.nav.caseList },
+      { path: "/ho-so/mo", label: s.nav.openCase },
     ],
   },
   {
-    path: "/ho-so",
-    label: s.nav.profile,
+    path: "/lam-viec/bang-tin",
+    label: s.nav.exchange,
     children: [
-      { path: "/ho-so", label: s.nav.caseList },
-      { path: "/ho-so/mo", label: s.nav.openCase },
+      { path: "/lam-viec/bang-tin", label: s.nav.notices },
+      { path: "/lam-viec/tai-lieu", label: s.nav.documents },
+      { path: "/lam-viec/danh-ba", label: s.nav.directory },
     ],
   },
   {

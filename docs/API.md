@@ -16,7 +16,7 @@ Repo đang có hai lớp API `/api` cần phân biệt:
 | Route cổng hiện có | Ý nghĩa |
 | --- | --- |
 | `GET /api/pack` | **Công khai, chỉ đọc**: phép chiếu trắng danh sách của cấu hình ngành đã cài (nhãn, loại hồ sơ, nhóm, loại đơn vị, biểu mẫu, hạn, sơ đồ nút–cạnh). Xem ranh giới công khai/không công khai trong [PORTAL.md](PORTAL.md). |
-| `GET /api/me` | Danh tính đã xác minh của người gọi (DX-OS `GET /v1/identity` bằng bearer người dùng; đơn vị là tư cách thành viên đã xác minh, kèm nhóm đã xác minh, quyền đăng bảng tin và cờ tính năng tuỳ chọn `features.assistant`) |
+| `GET /api/me` | Danh tính đã xác minh của người gọi (DX-OS `GET /v1/identity` bằng bearer người dùng; đơn vị là tư cách thành viên đã xác minh, kèm nhóm đã xác minh, quyền đăng bảng tin và cờ tính năng tuỳ chọn `features.assistant`). `fullName` lấy từ trường `name` của token đã xác minh, bỏ ký tự điều khiển và giới hạn 120 ký tự. Khi tên trống hoặc thiếu, dùng `displayName`. `username` và `displayName` giữ nguyên. |
 | `GET`/`POST` `/api/bang-tin` | Bảng tin phối hợp; đăng chỉ với tư cách thành viên đơn vị `JUNCTURA_BOARD_UNIT` kèm nhóm đã xác minh `/{đơn vị}/{JUNCTURA_BOARD_GROUP}` (chưa cấu hình thì chỉ đọc) |
 | `GET`/`POST` `/api/ho-so/{executionId}/ghi-chu` | Ghi chú trên hồ sơ |
 | `GET`/`POST` `/api/ho-so/{executionId}/tep` | Tệp đính kèm trên hồ sơ |

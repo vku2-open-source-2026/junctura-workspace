@@ -3,8 +3,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Badge, Button, ConfirmDialog, Dialog, IdChip, ProvenanceLink, TextAreaField, Timeline, formatDateTime, formatNumber, type TimelineItem, type Tone } from "@junctura/ui";
-import { actorIdsOf, labelOf, usePack, workflowsOfRecordType } from "../pack/data";
-import { isDeskApiError, useDesk } from "./context";
+import { actorIdsOf, usePack, workflowsOfRecordType } from "../pack/data";
+import { isDeskApiError, useDesk, useLabel } from "./context";
 import {
   waitsForStaff,
   type CaseDetail as SameClientCaseDetail,
@@ -54,6 +54,7 @@ export function CaseDetailPage({ id }: { id: string }) {
 }
 
 function GatewayCaseDetail({ id }: { id: string }) {
+  const label = useLabel();
   const pack = usePack();
   const { api, staff } = useDesk();
   const [detail, setDetail] = useState<ExecutionDetail | null>(null);
@@ -107,7 +108,6 @@ function GatewayCaseDetail({ id }: { id: string }) {
     );
   }
 
-  const label = labelOf(pack);
   const workflow = pack && item ? pack.workflows.find(candidate => candidate.id === item.definition.key) : undefined;
   const currentName = item?.currentStep?.name ?? null;
   // The manifest steps are the presentation order; the engine names the current step as the BPMN task name.
@@ -143,7 +143,7 @@ function GatewayCaseDetail({ id }: { id: string }) {
           </div>
           <div>
             <dt className="text-xs uppercase tracking-wide text-muted">{s.detail.openedBy}</dt>
-            <dd className="mt-0.5 text-sm">{openedBy ? label(openedBy) : "—"}</dd>
+            <dd className="mt-0.5 text-sm">{openedBy ? label(openedBy, "unit") : "—"}</dd>
           </div>
           <div>
             <dt className="text-xs uppercase tracking-wide text-muted">{s.detail.workflow}</dt>
@@ -251,6 +251,7 @@ function GatewayCaseDetail({ id }: { id: string }) {
  * `/api/cases*` routes; the legacy app-authority flows never run here.
  */
 function SameClientDetail({ id }: { id: string }) {
+  const label = useLabel();
   const pack = usePack();
   const { api, provenance } = useDesk();
   const [selectedRecord, setSelectedRecord] = useState<
@@ -421,7 +422,6 @@ function SameClientDetail({ id }: { id: string }) {
     );
   }
 
-  const label = labelOf(pack);
   const workflow = pack ? workflowsOfRecordType(pack, detail.recordType)[0] : undefined;
   const openFields = workflow ? workflow.open.form.fields : [];
   const formLines = Object.entries(detail.input)
@@ -437,7 +437,7 @@ function SameClientDetail({ id }: { id: string }) {
         title: step?.name ?? entry.stepKey,
         description: (
           <>
-            <span>{label(entry.unit)}</span>
+            <span>{label(entry.unit, "unit")}</span>
             {entry.decision && <span className="ml-2">{decision?.label ?? entry.decision}</span>}
             {entry.reason && <span className="mt-1 block whitespace-pre-line">{entry.reason}</span>}
           </>
@@ -453,7 +453,7 @@ function SameClientDetail({ id }: { id: string }) {
         <>
           <span className="block whitespace-pre-line">{note.text}</span>
           <span className="mt-1 block text-xs text-muted">
-            {note.author.displayName} · {label(note.author.unit)} · {formatDateTime(note.createdAt)}
+            {note.author.displayName} · {label(note.author.unit, "unit")} · {formatDateTime(note.createdAt)}
           </span>
           {provenance && (
             <button type="button" aria-haspopup="dialog" className="mt-1 text-xs font-medium text-brand hover:underline"
@@ -472,7 +472,7 @@ function SameClientDetail({ id }: { id: string }) {
       description: (
         <>
           <span className="block text-xs text-muted">
-            {meta.uploadedBy.displayName} · {label(meta.uploadedBy.unit)} · {formatNumber(meta.size)} {s.detail.files.bytes}
+            {meta.uploadedBy.displayName} · {label(meta.uploadedBy.unit, "unit")} · {formatNumber(meta.size)} {s.detail.files.bytes}
           </span>
           <button
             type="button"
@@ -539,16 +539,16 @@ function SameClientDetail({ id }: { id: string }) {
           <div>
             <dt className="text-xs uppercase tracking-wide text-muted">{s.detail.openedBy}</dt>
             <dd className="mt-0.5 text-sm">
-              {detail.openedBy.displayName} · {label(detail.openedBy.unit)}
+              {detail.openedBy.displayName} · {label(detail.openedBy.unit, "unit")}
             </dd>
           </div>
           <div>
             <dt className="text-xs uppercase tracking-wide text-muted">{s.cases.sender}</dt>
-            <dd className="mt-0.5 text-sm">{label(detail.senderUnit)}</dd>
+            <dd className="mt-0.5 text-sm">{label(detail.senderUnit, "unit")}</dd>
           </div>
           <div>
             <dt className="text-xs uppercase tracking-wide text-muted">{s.cases.receiver}</dt>
-            <dd className="mt-0.5 text-sm">{label(detail.receiverUnit)}</dd>
+            <dd className="mt-0.5 text-sm">{label(detail.receiverUnit, "unit")}</dd>
           </div>
           <div>
             <dt className="text-xs uppercase tracking-wide text-muted">{s.cases.due}</dt>
@@ -659,7 +659,6 @@ const recordTypeName = (pack: ReturnType<typeof usePack>, recordType: string): s
 /** P · Trao đổi: the exchange notes of the case, oldest first, plus the input for a new note. */
 function CaseNotes({ id }: { id: string }) {
   const { api } = useDesk();
-  const pack = usePack();
   const [notes, setNotes] = useState<readonly CaseNote[] | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [text, setText] = useState("");
@@ -692,7 +691,7 @@ function CaseNotes({ id }: { id: string }) {
     }
   };
 
-  const label = labelOf(pack);
+  const label = useLabel();
 
   return (
     <div className="rounded-lg border border-line bg-surface shadow-card">
@@ -713,7 +712,7 @@ function CaseNotes({ id }: { id: string }) {
               <li key={note.id} className="rounded-lg border border-line bg-surface-2 px-4 py-3">
                 <p className="whitespace-pre-line text-sm">{note.text}</p>
                 <p className="mt-1 text-xs text-muted">
-                  {note.author.displayName} · {label(note.author.facility)} · {formatDateTime(note.createdAt)}
+                  {note.author.displayName} · {label(note.author.facility, "unit")} · {formatDateTime(note.createdAt)}
                 </p>
               </li>
             ))}

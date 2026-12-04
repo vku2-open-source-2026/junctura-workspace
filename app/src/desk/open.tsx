@@ -4,9 +4,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ShieldAlert } from "lucide-react";
 import { Button, Card, ErrorState, SelectField, TextAreaField, TextField } from "@junctura/ui";
-import { generateReference, labelOf, referencePrefix, unitGroupIds, usePack, usePackState, type PackWorkflow } from "../pack/data";
+import { generateReference, referencePrefix, unitGroupIds, usePack, usePackState, type PackWorkflow } from "../pack/data";
 import type { PackFormField } from "../pack/types";
-import { isDeskApiError, useDesk } from "./context";
+import { isDeskApiError, useDesk, useLabel } from "./context";
 import { latestDefinitionBy, type CaseDetail, type CaseOptions, type DefinitionItem } from "./data";
 import { REFERENCE_PATTERN } from "../pack/data";
 import { DeskPage } from "./layout";
@@ -66,8 +66,7 @@ function PackOpenFields({ fields, values, onChange }: {
 
 /** Contextual side panel for opening a case: workflow steps preview and privacy notice. */
 function OpenCaseAside({ workflow }: { workflow?: PackWorkflow }) {
-  const pack = usePack();
-  const label = labelOf(pack);
+  const label = useLabel();
   return (
     <aside className="space-y-4">
       <div className="flex items-start gap-3 rounded-xl border border-warn-line bg-warn-soft p-4 text-sm text-ink">

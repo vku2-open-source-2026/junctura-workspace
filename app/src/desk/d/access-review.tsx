@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Badge, Button, Card, formatDateTime, SelectField, TextAreaField } from "@junctura/ui";
-import { useDesk, isDeskApiError, type DeskApi } from "../context";
+import { useDesk, useLabel, isDeskApiError, type DeskApi } from "../context";
 import { DeskPage } from "../layout";
 import { DeskError, DeskLoading } from "../states";
 import { dataStrings as d } from "./strings";
@@ -101,6 +101,7 @@ function ReviewCard({ item, api, onSaved }: {
   api: DeskApi;
   onSaved: (result: ExceptionalAccessReviewResult) => void;
 }) {
+  const label = useLabel();
   return (
     <Card
       title={formatDateTime(item.accessedAt)}
@@ -126,7 +127,7 @@ function ReviewCard({ item, api, onSaved }: {
               {item.reviewedAt && <span className="ml-2 text-xs text-muted">{formatDateTime(item.reviewedAt)}</span>}
             </dd>
             <dt className="text-muted">{d.review.columnReviewer}</dt>
-            <dd>{item.reviewer ? `${item.reviewer.displayName} · ${item.reviewer.subject} · ${item.reviewer.unit}` : d.review.reviewerUnknown}</dd>
+            <dd>{item.reviewer ? `${item.reviewer.displayName} · ${item.reviewer.subject} · ${label(item.reviewer.unit, "unit")}` : d.review.reviewerUnknown}</dd>
           </>
         )}
       </dl>
@@ -143,6 +144,7 @@ function ReviewCard({ item, api, onSaved }: {
  * chain; a caller outside the role or the selected unit sees a refusal.
  */
 export function AccessReviewPage() {
+  const label = useLabel();
   const { api } = useDesk();
   const [page, setPage] = useState<ExceptionalAccessReviewPage | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -192,7 +194,7 @@ export function AccessReviewPage() {
         <>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-ink-2">
-              {page.unit} · {page.items.length}
+              {label(page.unit, "unit")} · {page.items.length}
             </p>
             <Button variant="secondary" loading={loading} onClick={() => void load()}>
               {loading ? d.review.loading : d.review.refresh}

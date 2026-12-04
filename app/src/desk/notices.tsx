@@ -3,11 +3,11 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Badge, Button, Card, SelectField, TextField, TextAreaField, formatDateTime } from "@junctura/ui";
-import { isDeskApiError, useDesk } from "./context";
+import { isDeskApiError, useDesk, useLabel } from "./context";
 import type { Notice, NoticeAudience, NoticeList } from "./data";
 import { DeskPage } from "./layout";
 import { DeskEmpty, DeskError, DeskLoading } from "./states";
-import { labelOf, usePack } from "../pack/data";
+import { usePack } from "../pack/data";
 import { deskStrings as s } from "./strings";
 
 const DIRECTORY_ID = /^[a-z][a-z0-9-]{1,63}$/;
@@ -25,7 +25,7 @@ const OTHER_UNIT = "other";
  */
 export function NoticesPage({ focusId = null }: { focusId?: string | null }) {
   const { api, staff } = useDesk();
-  const label = labelOf(usePack());
+  const label = useLabel();
   const [notices, setNotices] = useState<readonly Notice[] | null>(null);
   const [focused, setFocused] = useState<Notice | null>(null);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -68,7 +68,7 @@ export function NoticesPage({ focusId = null }: { focusId?: string | null }) {
   }, [load]);
 
   // Plain words for the reader: the unit of the caller is "your unit", never an identifier.
-  const unitText = (unit: string): string => unit === staff.facility ? "" : label(unit);
+  const unitText = (unit: string): string => unit === staff.facility ? "" : label(unit, "unit");
   const audienceText = (audience: NoticeAudience): string =>
     audience.kind === "all" ? s.notices.toAll
       : audience.kind === "unit"

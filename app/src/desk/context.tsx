@@ -1,15 +1,16 @@
 // SPDX-FileCopyrightText: 2026 Junctura Contributors
 // SPDX-License-Identifier: Apache-2.0
 
-import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { usePack } from "../pack/data";
+import type { DirectoryList } from "./directory";
 import type { PortalConfig } from "../config";
 
 /**
  * The signed-in desk staff member, as `GET /api/me` resolved it from the
  * verified Directory membership: the unit they work for, the group paths their
  * membership carries, and whether they may publish to the bulletin board.
- * There is no client-side unit vocabulary — labels of units and role groups
- * come from the pack, and the ids are whatever the Directory verifies.
+ * Unit names come from the Directory and role names come from the pack.
  */
 export interface DeskCapabilities {
   operations: boolean;
@@ -21,6 +22,7 @@ export interface DeskCapabilities {
 export interface DeskStaff {
   username: string;
   displayName: string;
+  fullName?: string;
   facility: string;
   groups: readonly string[];
   canPublish: boolean;
@@ -58,6 +60,8 @@ export const isDeskApiError = (value: unknown): value is DeskApiError =>
 interface DeskContextValue {
   api: DeskApi;
   staff: DeskStaff;
+  unitNames: ReadonlyMap<string, string>;
+  getDirectoryUnits: (cursor?: string) => Promise<DirectoryList>;
   signOut: () => void;
   provenance?: PortalConfig["provenance"];
   /**
@@ -77,12 +81,60 @@ export interface DeskProviderProps {
   signOut: () => void;
   sameClient?: boolean;
   provenance?: PortalConfig["provenance"];
+  directoryCache?: DeskDirectoryCache;
   children: ReactNode;
 }
 
+const emptyUnitNames: ReadonlyMap<string, string> = new Map();
+
+export interface DeskDirectoryCache {
+  names?: Promise<ReadonlyMap<string, string>>;
+  pages?: Map<string, Promise<DirectoryList>>;
+}
+
+async function loadUnitNames(getPage: DeskContextValue["getDirectoryUnits"]): Promise<ReadonlyMap<string, string>> {
+  const names = new Map<string, string>();
+  const seen = new Set<string>();
+  let cursor: string | null = null;
+  do {
+    const page = await getPage(cursor ?? undefined);
+    for (const entry of page.items) {
+      if (entry.kind === "unit" && entry.unit && entry.name) names.set(entry.unit, entry.name);
+    }
+    cursor = page.nextCursor ?? null;
+    if (cursor && seen.has(cursor)) break;
+    if (cursor) seen.add(cursor);
+  } while (cursor);
+  return names;
+}
+
 /** Provides the signed-in staff member, the API transport and sign-out to the desk pages. */
-export const DeskProvider = ({ staff, api, signOut, sameClient = false, provenance, children }: DeskProviderProps) => {
-  const value = useMemo(() => ({ staff, api, signOut, sameClient, provenance }), [staff, api, signOut, sameClient, provenance]);
+export const DeskProvider = ({ staff, api, signOut, sameClient = false, provenance, directoryCache, children }: DeskProviderProps) => {
+  const localCache = useMemo<DeskDirectoryCache>(() => ({}), [api, staff.username, staff.facility]);
+  const cache = directoryCache ?? localCache;
+  const getDirectoryUnits = useCallback((cursor = "") => {
+    const pages = cache.pages ??= new Map();
+    const existing = pages.get(cursor);
+    if (existing) return existing;
+    const params = new URLSearchParams({ type: "units" });
+    if (cursor) params.set("cursor", cursor);
+    const page = api.getJson<DirectoryList>(`/api/directory?${params}`).catch(error => {
+      pages.delete(cursor);
+      throw error;
+    });
+    pages.set(cursor, page);
+    return page;
+  }, [api, cache]);
+  const [directory, setDirectory] = useState<{ cache: DeskDirectoryCache; names: ReadonlyMap<string, string> }>();
+  useEffect(() => {
+    let active = true;
+    cache.names ??= loadUnitNames(getDirectoryUnits).catch(() => emptyUnitNames);
+    void cache.names.then(names => { if (active) setDirectory({ cache, names }); });
+    return () => { active = false; };
+  }, [cache, getDirectoryUnits]);
+  const unitNames = directory?.cache === cache ? directory.names : emptyUnitNames;
+  const value = useMemo(() => ({ staff, api, signOut, sameClient, provenance, unitNames, getDirectoryUnits }),
+    [staff, api, signOut, sameClient, provenance, unitNames, getDirectoryUnits]);
   return <DeskContext.Provider value={value}>{children}</DeskContext.Provider>;
 };
 
@@ -91,4 +143,21 @@ export function useDesk(): DeskContextValue {
   const value = useContext(DeskContext);
   if (!value) throw new Error("useDesk chỉ dùng được bên trong DeskProvider");
   return value;
+}
+
+export type DeskLabel = (id: string, kind?: "unit") => string;
+
+/** Looks up a role, unit type or unit name. A known unit can share an id with its type. */
+export function useLabel(): DeskLabel {
+  const pack = usePack();
+  const { unitNames } = useDesk();
+  return useMemo<DeskLabel>(() => (id, kind) => {
+    const unitName = unitNames.get(id);
+    if (kind === "unit" && unitName) return unitName;
+    const groupId = /^\/[^/]+\/([^/]+)$/.exec(id)?.[1] ?? id;
+    return pack?.groups.find(group => group.id === groupId)?.name
+      ?? pack?.unitTypes.find(unitType => unitType.id === id)?.name
+      ?? unitName
+      ?? id;
+  }, [pack, unitNames]);
 }

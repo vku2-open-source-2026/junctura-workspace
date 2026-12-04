@@ -3,11 +3,10 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Badge, Button, Card, ProvenanceLink, SelectField, Tabs, TextField, formatDateTime, formatNumber } from "@junctura/ui";
-import { isDeskApiError, useDesk } from "./context";
+import { isDeskApiError, useDesk, useLabel } from "./context";
 import type { CaseListPage, UnitDocument, UnitDocumentPage } from "./data";
 import { DeskPage } from "./layout";
 import { DeskEmpty, DeskError, DeskLoading } from "./states";
-import { labelOf, usePack } from "../pack/data";
 import { deskStrings as s } from "./strings";
 
 const ALLOWED_FILE_TYPES = new Set(["application/pdf", "image/png", "image/jpeg"]);
@@ -28,7 +27,7 @@ function labelsOf(input: string): string[] | null {
 /** One document list item with the owner controls and the shared note. */
 function DocumentItem({ document, onChanged, detail = false }: { document: UnitDocument; onChanged: (next: UnitDocument) => void; detail?: boolean }) {
   const { api, staff, provenance } = useDesk();
-  const label = labelOf(usePack());
+  const label = useLabel();
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -104,9 +103,9 @@ function DocumentItem({ document, onChanged, detail = false }: { document: UnitD
         {document.labels.map(item => <Badge key={item} tone="neutral">{item}</Badge>)}
       </div>
       <p className="mt-2 text-xs text-muted">
-        {document.uploadedBy.displayName} · {label(document.ownerUnit)} · {formatDateTime(document.uploadedAt)}
-        {document.shared && <> · {s.documents.fromUnit} {label(document.ownerUnit)}</>}
-        {owner && document.sharedWith && <> · {s.documents.sharedWith} {label(document.sharedWith)}</>}
+        {document.uploadedBy.displayName} · {label(document.ownerUnit, "unit")} · {formatDateTime(document.uploadedAt)}
+        {document.shared && <> · {s.documents.fromUnit} {label(document.ownerUnit, "unit")}</>}
+        {owner && document.sharedWith && <> · {s.documents.sharedWith} {label(document.sharedWith, "unit")}</>}
       </p>
       {document.record && (
         <p className="mt-1 text-xs">

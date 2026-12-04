@@ -144,18 +144,10 @@ describe("today page", () => {
     const api = todayApi({ items: [WAITING_VAN_THU] });
     const view = renderDesk(<TodayPage />, EDUCATION_OFFICER, api.api);
     expect(api.gets).toContain("/v1/workflows/executions?limit=100&status=running");
-    await screen.findByText(s.today.waitingMine);
+    await screen.findByText(s.today.openedByYou);
     expect(view.container.textContent).toContain(s.today.greeting);
     expect(view.container.textContent).toContain("Nguyễn Văn A");
     expect(view.container.textContent).toContain("Trường học");
-  });
-
-  it("lists only the running cases waiting at the staff's groups", async () => {
-    const api = todayApi({ items: [WAITING_VAN_THU, WAITING_LANH_DAO] });
-    renderDesk(<TodayPage />, staffOf("truong", ["/truong/hoc-vu", "/truong/van-thu"]), api.api);
-    await screen.findByText("CH-100001");
-    expect(screen.getByText(STEP_VAN_THU)).toBeTruthy();
-    expect(screen.queryByText("CH-100002")).toBeNull();
   });
 
   it("lists the running cases the unit itself opened, read from each case input", async () => {
@@ -197,21 +189,21 @@ describe("today page", () => {
     const api = todayApi({ items: [] });
     renderDesk(<TodayPage />, EDUCATION_OFFICER, api.api);
     await screen.findByText("Tin một");
-    expect(screen.getByRole("link", { name: `${s.today.openCase} →` }).getAttribute("href")).toBe("#/ho-so/mo");
+    expect(screen.getByRole("link", { name: new RegExp(`^2. ${s.nav.openCase}`) }).getAttribute("href")).toBe("#/ho-so/mo");
   });
 
   it("hides the open-case shortcut when no pack workflow is openable", async () => {
     const api = todayApi({ items: [] });
     renderDesk(<TodayPage />, COORDINATOR, api.api);
     await screen.findByText("Tin một");
-    expect(screen.queryByRole("link", { name: `${s.today.openCase} →` })).toBeNull();
+    expect(screen.queryByRole("link", { name: new RegExp(`^2. ${s.nav.openCase}`) })).toBeNull();
   });
 
-  it("links the waiting cases to the moved detail route", async () => {
-    const api = todayApi({ items: [WAITING_VAN_THU] });
-    renderDesk(<TodayPage />, staffOf("truong", ["/truong/hoc-vu", "/truong/van-thu"]), api.api);
-    await screen.findByText("CH-100001");
-    expect(screen.getByRole("link", { name: "CH-100001" }).getAttribute("href")).toBe("#/ho-so/11111111-1111-4111-8111-111111111111");
+  it("links opened cases to the detail route", async () => {
+    const api = todayApi({ items: [OPENED_BY_UNIT] });
+    renderDesk(<TodayPage />, EDUCATION_OFFICER, api.api);
+    const link = await screen.findByRole("link", { name: "CH-100003" });
+    expect(link.getAttribute("href")).toBe(`#/ho-so/${OPENED_BY_UNIT.id}`);
   });
 
   it("renders the 403 message as plain Vietnamese", async () => {
@@ -358,7 +350,7 @@ describe("today task inbox", () => {
     const api = makeTaskApi();
     renderToday(api.api);
     expect(api.gets).toContain("/api/tasks?limit=100");
-    await screen.findByText(s.today.mineTitle);
+    await screen.findByRole("heading", { name: s.today.mineTitle });
     const mine = cardOf(s.today.mineTitle);
     const group = cardOf(s.today.groupTitle);
     expect(within(mine).getByRole("link", { name: TASK_MINE.name })).toBeTruthy();
@@ -369,20 +361,89 @@ describe("today task inbox", () => {
     expect(within(mine).getByRole("link", { name: TASK_MINE.name }).getAttribute("href")).toBe(`#/ho-so/${TASK_MINE.executionId}`);
   });
 
-  it("shows tasks, same-client cases and bulletin notices together", async () => {
-    const api = makeTaskApi({ tasks: [TASK_MINE] });
-    const staff = staffOf("phong-giao-duc", ["/phong-giao-duc/van-thu"]);
+  it("puts work before cases, notices and guidance, using verified names and all Directory pages", async () => {
+    const staff = {
+      ...staffOf("phong-giao-duc", ["/phong-giao-duc/van-thu", "/phong-giao-duc/unknown-role", "/truong/hoc-vu"]),
+      fullName: "Nguyễn Văn An",
+    };
+    const receiver = "truong-noi-thanh";
+    const recordType = EDUCATION_PACK.workflows[0].recordType;
+    const { name: recordName } = EDUCATION_PACK.recordTypes.find(type => type.id === recordType)!;
+    const role = EDUCATION_PACK.groups.find(group => group.id === "van-thu")!.name;
+    const fallbackId = "abcdef12-1234-4234-8234-123456789abc";
+    const summary = {
+      caseId: TASK_MINE.caseId,
+      recordType,
+      subject: "Hồ sơ chuyển đến tháng 11",
+      senderUnit: staff.facility,
+      receiverUnit: receiver,
+      overdue: true,
+      updatedAt: "2026-11-30T09:00:00Z",
+    };
+    const api = makeApi(path => {
+      if (path === "/api/tasks?limit=100") {
+        return { items: [TASK_MINE, { ...TASK_GROUP, unit: "unknown-unit" }], nextCursor: null };
+      }
+      if (path === "/api/cases?status=running&limit=20") {
+        return { items: [summary, { ...summary, caseId: fallbackId, subject: "", overdue: false }], nextCursor: null };
+      }
+      if (path === "/api/notices?limit=3") return NOTICES;
+      if (path === "/api/directory?type=units") {
+        return { items: [{ kind: "unit", unit: staff.facility, name: "Phòng Giáo dục Nội Thành" }], nextCursor: "page+2" };
+      }
+      if (path === "/api/directory?type=units&cursor=page%2B2") {
+        return { items: [{ kind: "unit", unit: receiver, name: "Trường Nội Thành" }], nextCursor: null };
+      }
+      throw new Error(`Unexpected path ${path}`);
+    });
+    const view = renderDeskPack(EDUCATION_PACK, staff, <TodayPage />, api.api, () => {}, true);
+    const main = screen.getByRole("main");
+    const greeting = await within(main).findByText((_, element) =>
+      element?.tagName === "P" && element.textContent === `Chào, Nguyễn Văn An · ${role} · Phòng Giáo dục Nội Thành`);
+    const account = screen.getAllByRole("button", { name: "Tài khoản Nguyễn Văn An" });
+    expect(account.some(button => button.textContent?.includes("Phòng Giáo dục Nội Thành"))).toBe(true);
+
+    const mine = cardOf(s.today.mineTitle);
+    expect(within(mine).getByRole("link", { name: TASK_MINE.name }).getAttribute("href")).toBe(`#/ho-so/${TASK_MINE.caseId}`);
+    expect(within(mine).getByText("Phòng Giáo dục Nội Thành")).toBeTruthy();
+    expect(within(mine).getByText(role)).toBeTruthy();
+    expect(within(cardOf(s.today.groupTitle)).getByText("unknown-unit")).toBeTruthy();
+
+    const cases = cardOf(s.today.openedByYou);
+    expect(within(cases).getAllByRole("link", { name: recordName }).map(link => link.getAttribute("href")))
+      .toEqual([`#/ho-so/${TASK_MINE.caseId}`, `#/ho-so/${fallbackId}`]);
+    expect(within(cases).getByText(summary.subject)).toBeTruthy();
+    expect(within(cases).getByText("Hồ sơ · abcdef12")).toBeTruthy();
+    expect(within(cases).getAllByText(/Gửi tới: Trường Nội Thành · Cập nhật/)).toHaveLength(2);
+    expect(within(cases).getByText(s.today.overdue)).toBeTruthy();
+    expect(within(cases).getByText(s.today.caseActive)).toBeTruthy();
+    expect(cases.textContent).not.toContain(TASK_MINE.caseId);
+    expect(cases.textContent).not.toContain(fallbackId);
+    expect(greeting.compareDocumentPosition(mine) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(main).getAllByRole("heading", { level: 2 }).map(heading => heading.textContent)).toEqual([
+      s.today.mineTitle, s.today.groupTitle, s.today.openedByYou, s.today.latestNotices, s.today.startTitle,
+    ]);
+    expect(api.gets.filter(path => path.startsWith("/api/directory?"))).toHaveLength(2);
+    view.unmount();
+  });
+
+  it("keeps identifiers and the existing staff name when Directory access is refused", async () => {
+    const staff = staffOf("unknown-unit", ["/unknown-unit/unknown-role"]);
+    const api = makeApi(path => path.startsWith("/api/directory?")
+      ? failure(403)
+      : { items: [], nextCursor: null });
     renderDeskPack(EDUCATION_PACK, staff, <TodayPage />, api.api, () => {}, true);
-    expect((await screen.findByRole("link", { name: TASK_MINE.name })).getAttribute("href")).toBe(`#/ho-so/${TASK_MINE.caseId}`);
-    expect(await screen.findByText("Tin một")).toBeTruthy();
-    expect(await screen.findByText(s.today.openedByYou)).toBeTruthy();
-    expect(api.gets).toContain("/api/cases?status=running&limit=20");
+    await screen.findByRole("heading", { name: s.today.latestNotices });
+    const main = screen.getByRole("main");
+    expect(main.textContent).toContain(`Chào, ${staff.displayName} · unknown-unit`);
+    expect(main.textContent).not.toContain("unknown-role");
+    expect(api.gets.filter(path => path.startsWith("/api/directory?"))).toHaveLength(1);
   });
 
   it("flags tasks whose handling deadline has passed", async () => {
     const api = makeTaskApi();
     renderToday(api.api);
-    await screen.findByText(s.today.mineTitle);
+    await screen.findByRole("heading", { name: s.today.mineTitle });
     const mine = cardOf(s.today.mineTitle);
     const group = cardOf(s.today.groupTitle);
     expect(within(mine).getByText(s.today.overdue)).toBeTruthy();
@@ -406,7 +467,7 @@ describe("today task inbox", () => {
   it("completes a task with the pack step form and an idempotency key", async () => {
     const api = makeTaskApi({ tasks: [TASK_MINE] });
     renderToday(api.api);
-    await screen.findByText(s.today.mineTitle);
+    await screen.findByRole("heading", { name: s.today.mineTitle });
     fireEvent.change(screen.getByLabelText(fieldLabel(s.today.decisionLabel)), { target: { value: "tiep-nhan" } });
     fireEvent.change(screen.getByLabelText("Ghi chú tiếp nhận"), { target: { value: "Đã nhận hồ sơ" } });
     fireEvent.click(screen.getByRole("button", { name: s.today.submit }));
@@ -420,7 +481,7 @@ describe("today task inbox", () => {
   it("requires a reason when the selected pack decision declares one", async () => {
     const api = makeTaskApi({ tasks: [TASK_MINE] });
     renderToday(api.api);
-    await screen.findByText(s.today.mineTitle);
+    await screen.findByRole("heading", { name: s.today.mineTitle });
     fireEvent.change(screen.getByLabelText(fieldLabel(s.today.decisionLabel)), { target: { value: "tu-choi-tiep-nhan" } });
     expect(screen.getByLabelText(fieldLabel(s.today.reasonLabel))).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: s.today.submit }));
@@ -468,7 +529,7 @@ describe("notices page", () => {
   it("lists the notices addressed to the caller and marks the pinned ones", async () => {
     const api = makeApi(() => NOTICES);
     const view = renderDesk(<NoticesPage />, EDUCATION_OFFICER, api.api);
-    expect(api.gets).toEqual(["/api/notices"]);
+    expect(api.gets.filter(path => path === "/api/notices")).toHaveLength(1);
     await screen.findByText("Tin một");
     expect(screen.getByText("Tin bốn")).toBeTruthy();
     expect(screen.getByText("Nội dung tin hai.")).toBeTruthy();
@@ -521,7 +582,7 @@ describe("notices page", () => {
     await waitFor(() => expect(api.posts).toHaveLength(1));
     expect(api.posts[0].path).toBe("/api/notices");
     expect(api.posts[0].body).toEqual({ title: "Tin mới", body: "Nội dung.", audience: { kind: "group", unit: "truong", group: "hoc-vu" }, pinned: true });
-    await waitFor(() => expect(api.gets.length).toBe(2));
+    await waitFor(() => expect(api.gets.filter(path => path === "/api/notices")).toHaveLength(2));
     expect(screen.getByRole("status").textContent).toBe(s.notices.posted);
     expect(screen.queryByText("Tin mới")).toBeNull();
   });
@@ -631,7 +692,7 @@ describe("directory page", () => {
     const api = makeApi(() => DIR_UNITS);
     const view = renderDesk(<DirectoryPage />, EDUCATION_OFFICER, api.api);
     expect(api.gets).toEqual(["/api/directory?type=units"]);
-    await screen.findByText("Đơn vị Một");
+    await within(screen.getByRole("main")).findByText("Đơn vị Một");
     expect(screen.getByText("Đơn vị Hai")).toBeTruthy();
     expect(view.container.textContent).toContain(s.directory.kindUnit);
     expect(view.container.textContent).not.toContain("subject-1");
@@ -645,7 +706,7 @@ describe("directory page", () => {
         : DIR_MEMBERS;
     });
     renderDesk(<DirectoryPage />, EDUCATION_OFFICER, api.api);
-    await screen.findByText("Đơn vị Một");
+    await within(screen.getByRole("main")).findByText("Đơn vị Một");
     fireEvent.change(screen.getByLabelText(s.directory.typeLabel), { target: { value: "members" } });
     await waitFor(() => expect(api.gets).toContain("/api/directory?type=members&unit=truong"));
     fireEvent.change(screen.getByLabelText(s.directory.memberSearchLabel), { target: { value: "nguyen" } });
@@ -660,7 +721,7 @@ describe("directory page", () => {
       ? { items: [{ kind: "unit", unit: "phong-giao-duc", unitType: "phong-giao-duc", name: "Đơn vị Hai" }], nextCursor: null }
       : { items: [{ kind: "unit", unit: "truong", unitType: "phong-giao-duc", name: "Đơn vị Một" }], nextCursor: "next" });
     renderDesk(<DirectoryPage />, EDUCATION_OFFICER, api.api);
-    await screen.findByText("Đơn vị Một");
+    await within(screen.getByRole("main")).findByText("Đơn vị Một");
     fireEvent.click(screen.getByRole("button", { name: s.directory.loadMore }));
     await screen.findByText("Đơn vị Hai");
     expect(api.gets[1]).toBe("/api/directory?type=units&cursor=next");
@@ -675,7 +736,7 @@ describe("directory page", () => {
       return { items: DIR_UNITS.items.slice(0, 1), nextCursor: "next" };
     });
     renderDesk(<DirectoryPage />, EDUCATION_OFFICER, api.api);
-    await screen.findByText("Đơn vị Một");
+    await within(screen.getByRole("main")).findByText("Đơn vị Một");
     fireEvent.click(screen.getByRole("button", { name: s.directory.loadMore }));
     fireEvent.change(screen.getByLabelText(s.directory.searchLabel), { target: { value: "none" } });
     fireEvent.click(screen.getByRole("button", { name: s.directory.search }));

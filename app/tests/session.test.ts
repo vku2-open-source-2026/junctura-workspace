@@ -14,6 +14,7 @@ const me = {
 describe("staffFromMe", () => {
   it("accepts the verified identity the backend answers for the caller", () => {
     expect(staffFromMe(me)).toEqual(me);
+    expect(staffFromMe({ ...me, fullName: "Nguyễn Văn An" })).toEqual({ ...me, fullName: "Nguyễn Văn An" });
     const withCaps = {
       ...me,
       features: { assistant: true },

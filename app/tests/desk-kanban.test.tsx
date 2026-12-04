@@ -71,28 +71,28 @@ const cardOf = (title: string): HTMLElement => {
 describe("today kanban view", () => {
   it("starts on the list view with the list button pressed", async () => {
     renderToday();
-    await screen.findByText(s.today.mineTitle);
+    await screen.findByRole("heading", { name: s.today.mineTitle });
     expect(screen.getByRole("button", { name: s.today.viewList }).getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByRole("button", { name: s.today.viewBoard }).getAttribute("aria-pressed")).toBe("false");
-    expect(screen.getByText(s.today.mineTitle)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: s.today.mineTitle })).toBeTruthy();
     expect(screen.getByText(s.today.groupTitle)).toBeTruthy();
   });
 
   it("switches to the board view with three titled columns", async () => {
     renderToday();
-    await screen.findByText(s.today.mineTitle);
+    await screen.findByRole("heading", { name: s.today.mineTitle });
     fireEvent.click(screen.getByRole("button", { name: s.today.viewBoard }));
     expect(screen.getByRole("button", { name: s.today.viewBoard }).getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByRole("button", { name: s.today.viewList }).getAttribute("aria-pressed")).toBe("false");
     expect(cardOf(s.today.boardWaiting)).toBeTruthy();
     expect(cardOf(s.today.boardMine)).toBeTruthy();
     expect(cardOf(s.today.boardOverdue)).toBeTruthy();
-    expect(screen.queryByText(s.today.mineTitle)).toBeNull();
+    expect(screen.queryByRole("heading", { name: s.today.mineTitle })).toBeNull();
   });
 
   it("puts an overdue task in the overdue column", async () => {
     renderToday();
-    await screen.findByText(s.today.mineTitle);
+    await screen.findByRole("heading", { name: s.today.mineTitle });
     fireEvent.click(screen.getByRole("button", { name: s.today.viewBoard }));
     const overdue = cardOf(s.today.boardOverdue);
     expect(within(overdue).getAllByText(TASK_MINE_OVERDUE.name).length).toBeGreaterThan(0);

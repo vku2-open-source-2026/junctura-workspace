@@ -3,7 +3,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Badge, Button, Tabs, TextField } from "@junctura/ui";
-import { useDesk } from "./context";
+import { useDesk, useLabel } from "./context";
 import type { SearchItem, SearchPage as SearchResultPage } from "./data";
 import { searchTargetPath } from "./data";
 import { DeskPage } from "./layout";
@@ -25,6 +25,7 @@ const pathOf = (query: string, type: SearchType, cursor?: string): string => {
 /** H · Tìm kiếm: cases, notices and unit documents in one permission-scoped list. */
 export function SearchPage({ focus = null }: { focus?: string | null }) {
   const { api } = useDesk();
+  const label = useLabel();
   const [draft, setDraft] = useState(focus ?? "");
   const [query, setQuery] = useState(focus ?? "");
   const [type, setType] = useState<SearchType>("all");
@@ -133,7 +134,7 @@ export function SearchPage({ focus = null }: { focus?: string | null }) {
                   <Badge tone={typeTone(item.type)}>{s.search.types[item.type]}</Badge>
                   <span className="min-w-0 break-all font-semibold text-ink">{item.title}</span>
                 </span>
-                {item.subtitle && <span className="mt-1 block line-clamp-2 text-sm text-ink-2">{item.subtitle}</span>}
+                {item.subtitle && <span className="mt-1 block line-clamp-2 text-sm text-ink-2">{item.type === "document" ? label(item.subtitle, "unit") : item.subtitle}</span>}
               </a>
             </li>
           ))}

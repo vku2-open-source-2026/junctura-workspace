@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Badge, Button, Card, formatDateTime, formatNumber, TextField } from "@junctura/ui";
 import { downloadBlob } from "../../download";
-import { useDesk, isDeskApiError } from "../context";
+import { useLabel, useDesk, isDeskApiError } from "../context";
 import { DeskPage } from "../layout";
 import { DeskError, DeskLoading } from "../states";
 import { dataStrings as d, outcomeLabel } from "./strings";
@@ -74,12 +74,13 @@ const filterLabel = (key: DraftKey): string => {
 
 /** One row of the inspection result, with the fields the audit projection actually carries. */
 const EventRow = ({ entry }: { entry: AuditEntry }) => {
+  const label = useLabel();
   const reason = entry.reason ?? entry.reasonCode ?? entry.purpose ?? "—";
   return (
     <tr className="align-top hover:bg-surface-2/60">
       <td className="px-3 py-3 text-sm text-ink-2">{formatDateTime(entry.occurredAt)}</td>
       <td className="px-3 py-3 font-medium">{auditEntryTitle(entry)}</td>
-      <td className="px-3 py-3 text-sm text-ink-2">{auditEntryUnit(entry)}</td>
+      <td className="px-3 py-3 text-sm text-ink-2">{label(auditEntryUnit(entry), "unit")}</td>
       <td className="px-3 py-3 text-sm text-ink-2">{auditEntrySubject(entry)}</td>
       <td className="px-3 py-3 font-mono text-xs text-ink-2">{auditEntryResource(entry)}</td>
       <td className="px-3 py-3">

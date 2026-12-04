@@ -1,12 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Junctura Contributors
 // SPDX-License-Identifier: Apache-2.0
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Badge, Button, Card, PermissionState, SelectField, TextField } from "@junctura/ui";
-import { isDeskApiError, useDesk } from "./context";
+import { isDeskApiError, useDesk, useLabel } from "./context";
 import { DeskPage } from "./layout";
 import { DeskEmpty, DeskError, DeskLoading } from "./states";
-import { labelOf, usePack } from "../pack/data";
 import { deskStrings as s } from "./strings";
 
 /** One entry of the shared directory, as `GET /api/directory` returns it. */
@@ -65,8 +64,8 @@ function entryName(entry: DirectoryEntry, label: (id: string) => string) {
 
 /** H · Danh bạ: search the Layer 1 directory by name, scoped by the caller's own token. */
 export function DirectoryPage() {
-  const { api, staff } = useDesk();
-  const label = labelOf(usePack());
+  const { api, staff, getDirectoryUnits } = useDesk();
+  const label = useLabel();
   const [draft, setDraft] = useState<DirectoryFilters>({ type: "units", q: "", unit: staff.facility });
   const [filters, setFilters] = useState<DirectoryFilters>({ type: "units", q: "", unit: staff.facility });
   const [entries, setEntries] = useState<readonly DirectoryEntry[] | null>(null);
@@ -74,6 +73,9 @@ export function DirectoryPage() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const request = useRef(0);
+  const getEntries = useCallback((cursor?: string) => filters.type === "units" && !filters.q
+    ? getDirectoryUnits(cursor)
+    : api.getJson<DirectoryList>(pathOf(filters, cursor)), [api, filters, getDirectoryUnits]);
 
   useEffect(() => {
     const id = ++request.current;
@@ -81,7 +83,7 @@ export function DirectoryPage() {
     setEntries(null);
     setNextCursor(null);
     setLoadingMore(false);
-    api.getJson<DirectoryList>(pathOf(filters))
+    getEntries()
       .then(list => {
         if (id !== request.current) return;
         setEntries(list.items);
@@ -91,14 +93,14 @@ export function DirectoryPage() {
         if (id === request.current) setError(error);
       });
     return () => { request.current += 1; };
-  }, [api, filters]);
+  }, [getEntries]);
 
   const loadMore = () => {
     if (!nextCursor) return;
     const id = ++request.current;
     setLoadingMore(true);
     setError(null);
-    api.getJson<DirectoryList>(pathOf(filters, nextCursor))
+    getEntries(nextCursor)
       .then(list => {
         if (id !== request.current) return;
         setEntries(current => [...(current ?? []), ...list.items]);
@@ -184,14 +186,14 @@ export function DirectoryPage() {
                 )}
                 {entry.kind === "member" && (
                   <p className="mt-1 text-sm text-ink-2">
-                    {entry.unit ? label(entry.unit) : ""}
+                    {entry.unit ? label(entry.unit, "unit") : ""}
                     {entry.groups && entry.groups.length > 0
                       ? ` · ${entry.groups.map(group => label(group)).join(", ")}`
                       : ""}
                   </p>
                 )}
                 {entry.kind === "group" && entry.unit && (
-                  <p className="mt-1 text-sm text-ink-2">{label(entry.unit)}</p>
+                  <p className="mt-1 text-sm text-ink-2">{label(entry.unit, "unit")}</p>
                 )}
               </li>
             ))}

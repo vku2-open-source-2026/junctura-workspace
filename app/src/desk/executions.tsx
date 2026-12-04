@@ -3,8 +3,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Badge, Button, formatDateTime, type Tone } from "@junctura/ui";
-import { labelOf, openableWorkflows, recordTypeOf, usePack } from "../pack/data";
-import { useDesk } from "./context";
+import { openableWorkflows, recordTypeOf, usePack } from "../pack/data";
+import { useDesk, useLabel } from "./context";
 import { isPackKey, waitsForStaff, type CaseListPage, type CaseSummary, type ExecutionItem, type ExecutionList } from "./data";
 import { DeskPage } from "./layout";
 import { DeskEmpty, DeskError, DeskLoading } from "./states";
@@ -68,7 +68,7 @@ function GatewayCasesPage() {
 
   useEffect(() => { void load(); }, [load]);
 
-  const label = labelOf(pack);
+  const label = useLabel();
   const shown = (items ?? []).filter(item => !mineOnly || waitsForStaff(item, staff));
   const canOpen = openableWorkflows(pack, staff).length > 0;
 
@@ -122,7 +122,7 @@ function GatewayCasesPage() {
                         {item.currentStep.name}
                         <span className="block text-xs text-muted">
                           <span className="sr-only">{s.cases.currentStep}: </span>
-                          {(item.currentStep.groups ?? []).map(label).join(", ")}
+                          {(item.currentStep.groups ?? []).map(id => label(id)).join(", ")}
                         </span>
                       </>
                     ) : (
@@ -211,7 +211,7 @@ function SameClientCasesPage() {
   }, [api, nextCursor, loadingMore, query]);
 
   const shown = (items ?? []).filter(item => !mineOnly || item.senderUnit === staff.facility);
-  const label = labelOf(pack);
+  const label = useLabel();
   const canOpen = openableWorkflows(pack, staff).length > 0;
 
   return (
@@ -266,8 +266,8 @@ function SameClientCasesPage() {
                       <Badge tone={STATUS_TONES[item.status]}>{statusLabel[item.status]}</Badge>
                       {item.overdue && <span className="ml-2 text-xs font-medium text-danger">{s.cases.overdue}</span>}
                     </td>
-                    <td className="px-4 py-3 text-ink-2">{label(item.senderUnit)}</td>
-                    <td className="px-4 py-3 text-ink-2">{label(item.receiverUnit)}</td>
+                    <td className="px-4 py-3 text-ink-2">{label(item.senderUnit, "unit")}</td>
+                    <td className="px-4 py-3 text-ink-2">{label(item.receiverUnit, "unit")}</td>
                     <td className="px-4 py-3 text-ink-2">{item.dueAt ? formatDateTime(item.dueAt) : <span className="text-muted">{s.cases.noStep}</span>}</td>
                     <td className="px-4 py-3 text-ink-2">{formatDateTime(item.updatedAt)}</td>
                   </tr>

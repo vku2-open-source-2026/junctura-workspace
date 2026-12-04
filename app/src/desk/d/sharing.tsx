@@ -3,7 +3,8 @@
 
 import { useEffect } from "react";
 import { Card } from "@junctura/ui";
-import { labelOf, usePack } from "../../pack/data";
+import { usePack } from "../../pack/data";
+import { useLabel } from "../context";
 import { DeskPage } from "../layout";
 import { dataStrings as d } from "./strings";
 
@@ -21,7 +22,7 @@ export function CatalogRedirect() {
  */
 export function DataSharingPage() {
   const pack = usePack();
-  const label = labelOf(pack);
+  const label = useLabel();
 
   return (
     <DeskPage title={d.sharing.title} lead={d.sharing.lead} current="/dieu-hanh/chia-se">
@@ -41,9 +42,9 @@ export function DataSharingPage() {
               <tbody className="divide-y divide-line">
                 {pack.workflows.map(workflow => (
                   <tr key={workflow.id} className="hover:bg-surface-2/60">
-                    <td className="px-4 py-3">{workflow.senderUnitTypes.map(label).join(", ")}</td>
+                    <td className="px-4 py-3">{workflow.senderUnitTypes.map(id => label(id)).join(", ")}</td>
                     <td className="px-4 py-3 font-medium">{workflow.name}</td>
-                    <td className="px-4 py-3">{workflow.receiverUnitTypes.map(label).join(", ")}</td>
+                    <td className="px-4 py-3">{workflow.receiverUnitTypes.map(id => label(id)).join(", ")}</td>
                   </tr>
                 ))}
               </tbody>

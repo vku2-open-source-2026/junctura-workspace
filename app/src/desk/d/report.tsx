@@ -4,6 +4,7 @@
 import { Button, Card, formatNumber } from "@junctura/ui";
 import { usePack } from "../../pack/data";
 import { downloadText } from "../../download";
+import { useLabel } from "../context";
 import { DeskLoading } from "../states";
 import { deskStrings as s } from "../strings";
 import { dataStrings as d } from "./strings";
@@ -34,6 +35,7 @@ function SourceNote({ source, query }: { source: OperationsSource; query: string
 /** One dimension table, in the exact order the CSV uses. */
 function DimensionTable({ dimension }: { dimension: OperationsDimension }) {
   const pack = usePack();
+  const label = useLabel();
   const groups = orderedGroups(dimension.id, dimension.items);
   return (
     <div className="rounded-lg border border-line bg-surface p-4">
@@ -51,7 +53,7 @@ function DimensionTable({ dimension }: { dimension: OperationsDimension }) {
           <tbody className="divide-y divide-line">
             {groups.map(group => (
               <tr key={`${dimension.id}-${group.key.map(String).join("|")}`}>
-                <td className="py-2 pr-3">{groupValueLabel(dimension.id, group, pack)}</td>
+                <td className="py-2 pr-3">{groupValueLabel(dimension.id, group, pack, label)}</td>
                 <td className="py-2 text-right font-semibold tabular-nums">{formatNumber(group.count)}</td>
               </tr>
             ))}
@@ -77,6 +79,7 @@ export function OperationsReport({ summary, error = null, onRetry }: {
   onRetry?: () => void;
 }) {
   const pack = usePack();
+  const label = useLabel();
   if (error != null) {
     return (
       <Card title={d.report.title} className="mt-4">
@@ -96,7 +99,7 @@ export function OperationsReport({ summary, error = null, onRetry }: {
   }
   const download = () => {
     const stamp = summary.generatedAt.replace(/[:.]/g, "-");
-    downloadText(`bao-cao-dieu-hanh-${stamp}.csv`, operationsCsv(summary, pack), "text/csv;charset=utf-8");
+    downloadText(`bao-cao-dieu-hanh-${stamp}.csv`, operationsCsv(summary, pack, label), "text/csv;charset=utf-8");
   };
   return (
     <Card
