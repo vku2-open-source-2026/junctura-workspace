@@ -146,10 +146,30 @@ describe("space navigation", () => {
       ["/lam-viec", s.nav.work],
       ["/ho-so", s.nav.profile],
       ["/dieu-hanh", s.nav.operate],
+      ["/quan-tri", s.nav.admin],
     ]);
     for (const space of DESK_ROUTES) expect(space.label).not.toMatch(/^[HPD] ·/);
     expect(DESK_ROUTES[0].children.map(child => child.label)).toEqual([s.nav.today, s.nav.notices, s.nav.directory, s.nav.documents, s.nav.search]);
     expect(DESK_ROUTES[1].children.map(child => child.label)).toEqual([s.nav.caseList, s.nav.openCase]);
+  });
+
+  it("shows a doctor or nurse only the screens they work in, and the directory and administration by role", () => {
+    const member = staffOf("truong", ["/truong/hoc-vu"]);
+    const memberNav = navFor(member, EDUCATION_PACK);
+    const memberIds = memberNav.flatMap(group => group.items.map(item => item.id));
+    expect(memberIds).not.toContain("/lam-viec/danh-ba");
+    expect(memberIds).not.toContain("/quan-tri/vai-tro");
+    expect(memberIds).toEqual(expect.arrayContaining(["/lam-viec", "/lam-viec/bang-tin", "/lam-viec/tai-lieu", "/lam-viec/tim-kiem", "/ho-so"]));
+
+    const publisher = { ...member, permissions: ["notices.publish"] };
+    const publisherIds = navFor(publisher, EDUCATION_PACK).flatMap(group => group.items.map(item => item.id));
+    expect(publisherIds).toContain("/lam-viec/danh-ba");
+    expect(publisherIds).not.toContain("/quan-tri/vai-tro");
+
+    const admin = { ...member, permissions: ["roles.manage"] };
+    const adminNav = navFor(admin, EDUCATION_PACK);
+    expect(adminNav.at(-1)?.label).toBe(s.nav.admin);
+    expect(adminNav.at(-1)?.items.map(item => item.id)).toEqual(["/quan-tri/vai-tro"]);
   });
 
   it("hides operations and unreachable open-case items from unit staff, while showing specialists only authorized operations", () => {

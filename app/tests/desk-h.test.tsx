@@ -506,21 +506,19 @@ describe("notices page", () => {
     }
   });
 
-  it("posts a group notice to the chosen unit and reloads the board", async () => {
+  it("posts a group notice to the author's own unit and reloads the board", async () => {
     const api = makeApi(() => ({ items: [], nextCursor: null }), () => ({ id: "n1" }));
     renderDesk(<NoticesPage />, COORDINATOR, api.api);
     fireEvent.click(await screen.findByRole("button", { name: s.notices.compose }));
     fireEvent.change(screen.getByLabelText(s.notices.titleLabel), { target: { value: "Tin mới" } });
     fireEvent.change(screen.getByLabelText(s.notices.bodyLabel), { target: { value: "Nội dung." } });
     fireEvent.change(screen.getByLabelText(s.notices.audienceLabel), { target: { value: "group" } });
-    fireEvent.change(screen.getByLabelText(s.notices.unitLabel), { target: { value: "other" } });
-    fireEvent.change(screen.getByLabelText(s.notices.unitOtherLabel), { target: { value: "truong" } });
     fireEvent.change(screen.getByLabelText(s.notices.groupLabel), { target: { value: "hoc-vu" } });
     fireEvent.click(screen.getByLabelText(s.notices.pinOnPublish));
     fireEvent.click(screen.getByRole("button", { name: s.notices.submit }));
     await waitFor(() => expect(api.posts).toHaveLength(1));
     expect(api.posts[0].path).toBe("/api/notices");
-    expect(api.posts[0].body).toEqual({ title: "Tin mới", body: "Nội dung.", audience: { kind: "group", unit: "truong", group: "hoc-vu" }, pinned: true });
+    expect(api.posts[0].body).toEqual({ title: "Tin mới", body: "Nội dung.", audience: { kind: "group", unit: COORDINATOR.facility, group: "hoc-vu" }, pinned: true });
     await waitFor(() => expect(api.gets.length).toBe(2));
     expect(screen.getByRole("status").textContent).toBe(s.notices.posted);
     expect(screen.queryByText("Tin mới")).toBeNull();
@@ -533,7 +531,8 @@ describe("notices page", () => {
     fireEvent.change(screen.getByLabelText(s.notices.titleLabel), { target: { value: "Tin nhóm" } });
     fireEvent.change(screen.getByLabelText(s.notices.bodyLabel), { target: { value: "Nội dung." } });
     fireEvent.change(screen.getByLabelText(s.notices.audienceLabel), { target: { value: "group" } });
-    expect(screen.queryByLabelText(s.notices.unitOtherLabel)).toBeNull();
+    expect(screen.getAllByRole("textbox").map(box => box.getAttribute("type"))).not.toContain("search");
+    expect(screen.queryByLabelText(/Mã|Đơn vị nhận/)).toBeNull();
     fireEvent.change(screen.getByLabelText(s.notices.groupLabel), { target: { value: "hoc-vu" } });
     fireEvent.click(screen.getByRole("button", { name: s.notices.submit }));
     await waitFor(() => expect(api.posts).toHaveLength(1));

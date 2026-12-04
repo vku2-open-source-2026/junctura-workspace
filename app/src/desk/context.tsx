@@ -24,6 +24,8 @@ export interface DeskStaff {
   facility: string;
   groups: readonly string[];
   canPublish: boolean;
+  roles?: readonly { id: string; name: string }[];
+  permissions?: readonly string[];
   /** Optional server-enabled features; absent means every opt-in feature is off. */
   features?: { assistant: boolean };
   /** Caller-verified operations capabilities from `/api/me`; absent hides operations items. */

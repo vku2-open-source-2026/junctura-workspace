@@ -322,6 +322,16 @@ test("POST /api/notices publishes with the author from the token and enforces th
   }, { staff: { ...STAFF, canPublish: false } });
 });
 
+test("the author line of a notice names the role that lets the account publish", async () => {
+  const core = createCore();
+  const staff = { ...STAFF, roles: [{ id: "publisher", name: "Người đăng thông báo", permissions: ["notices.publish"] }], permissions: ["notices.publish"] };
+  await withHandler(core, async request => {
+    const response = await post(request, "/api/notices", { title: "Tin", body: "Nội dung", audience: { kind: "all" } });
+    assert.equal(response.status, 201);
+    assert.equal((await response.json()).author.displayName, `${STAFF.displayName} · Người đăng thông báo`);
+  }, { staff });
+});
+
 test("POST /api/notices rejects invalid input before any write", async () => {
   const core = createCore();
   await withHandler(core, async request => {

@@ -46,4 +46,9 @@ export const DESK_ROUTES: readonly DeskSpaceRoute[] = [
     label: s.nav.operate,
     children: DATA_ROUTES.map(route => ({ path: route.path, label: route.label })),
   },
+  {
+    path: "/quan-tri",
+    label: s.nav.admin,
+    children: [{ path: "/quan-tri/vai-tro", label: s.nav.roles }],
+  },
 ];
