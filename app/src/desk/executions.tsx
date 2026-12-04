@@ -122,7 +122,7 @@ function GatewayCasesPage() {
                         {item.currentStep.name}
                         <span className="block text-xs text-muted">
                           <span className="sr-only">{s.cases.currentStep}: </span>
-                          {(item.currentStep.groups ?? []).map(id => label(id)).join(", ")}
+                          {(item.currentStep.groups ?? []).map(id => label(id)).filter(Boolean).join(", ")}
                         </span>
                       </>
                     ) : (

@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { Badge, Button, Card, SelectField, TextAreaField, TextField, formatDateTime } from "@junctura/ui";
-import { fieldsOf, openableWorkflows, recordTypeOf, unitGroupIds, usePack } from "../pack/data";
+import { fieldsOf, openableWorkflows, recordTypeOf, usePack } from "../pack/data";
 import type { PackFormField, PackStep } from "../pack/types";
 import { isDeskApiError, useDesk, useLabel, type DeskLabel } from "./context";
 import {
@@ -26,15 +26,12 @@ import { deskStrings as s } from "./strings";
 export function TodayPage() {
   const pack = usePack();
   const { sameClient, staff } = useDesk();
-  const label = useLabel();
-  const roles = unitGroupIds(staff).flatMap(id => pack?.groups.find(group => group.id === id)?.name ?? []);
   const canOpen = openableWorkflows(pack, staff).length > 0;
   const canOperate = staff.capabilities?.operations === true;
   return (
     <DeskPage title={s.today.title} current="/lam-viec">
       <p className="text-sm text-ink-2">
         {s.today.greeting} <strong className="font-semibold text-ink">{staff.fullName ?? staff.displayName}</strong>
-        {" · "}{[roles.join(", "), label(staff.facility, "unit")].filter(Boolean).join(" · ")}
       </p>
       <TodayTasks />
       {sameClient ? <SameClientToday /> : <GatewayToday />}
@@ -330,6 +327,7 @@ function SameClientToday() {
             const updatedAt = item.updatedAt ? formatDateTime(item.updatedAt) : null;
             const subject = item.subject?.trim();
             const title = pack && recordTypeOf(pack, item.recordType)?.name;
+            const receiver = label(item.receiverUnit, "unit");
             return (
               <li key={item.caseId} className="py-3">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
@@ -344,8 +342,7 @@ function SameClientToday() {
                   {subject && subject !== item.caseId ? subject : `${s.today.caseFallback} · ${item.caseId.slice(0, 8)}`}
                 </p>
                 <p className="mt-1 text-xs text-muted">
-                  {s.today.sentTo} {label(item.receiverUnit, "unit")}
-                  {updatedAt && ` · ${s.today.updatedAt} ${updatedAt}`}
+                  {[receiver && `${s.today.sentTo} ${receiver}`, updatedAt && `${s.today.updatedAt} ${updatedAt}`].filter(Boolean).join(" · ")}
                 </p>
               </li>
             );
@@ -422,6 +419,8 @@ function TaskItem({ task, label, mine, now, claiming, onClaim, onCompleted, onRe
     .find(candidate => candidate.id === task.stepKey);
   const overdue = isDue(task, now);
   const held = hasClaim(task, now);
+  const unit = label(task.unit, "unit");
+  const groups = task.candidateGroups.map(id => label(id)).filter(Boolean).join(", ");
   return (
     <li className="py-4">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
@@ -429,7 +428,7 @@ function TaskItem({ task, label, mine, now, claiming, onClaim, onCompleted, onRe
           {detailId ? (
             <a href={`#/ho-so/${detailId}`} className="font-medium text-brand hover:underline">{step?.name ?? task.name}</a>
           ) : <span className="font-medium">{step?.name ?? task.name}</span>}
-          <p className="mt-0.5 text-sm text-ink-2">{label(task.unit, "unit")}</p>
+          {unit && <p className="mt-0.5 text-sm text-ink-2">{unit}</p>}
         </div>
         {overdue && <Badge tone="danger">{s.today.overdue}</Badge>}
       </div>
@@ -437,10 +436,10 @@ function TaskItem({ task, label, mine, now, claiming, onClaim, onCompleted, onRe
         <span className="font-medium">{s.today.dueAt}: </span>
         {task.dueAt ? formatDateTime(task.dueAt) : s.today.noDue}
       </p>
-      <p className="mt-0.5 text-xs text-muted">
+      {groups && <p className="mt-0.5 text-xs text-muted">
         <span className="font-medium">{s.today.groups}: </span>
-        {task.candidateGroups.map(id => label(id)).join(", ")}
-      </p>
+        {groups}
+      </p>}
       {held && !mine && (
         <p className="mt-1 text-xs text-warn">
           {s.today.heldBy}: {task.claimedBy}

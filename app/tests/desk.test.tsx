@@ -152,6 +152,26 @@ describe("space navigation", () => {
     expect(DESK_ROUTES[1].children.map(child => child.label)).toEqual([s.nav.notices, s.nav.documents, s.nav.directory]);
   });
 
+  it("shows a doctor or nurse only the screens they work in, and the directory and administration by role", () => {
+    const member = staffOf("truong", ["/truong/hoc-vu"]);
+    const memberNav = navFor(member, EDUCATION_PACK);
+    const memberIds = memberNav.flatMap(group => group.items.map(item => item.id));
+    expect(memberIds).not.toContain("/lam-viec/danh-ba");
+    expect(memberIds).not.toContain("/quan-tri/vai-tro");
+    expect(memberIds).not.toContain("/lam-viec/tim-kiem");
+    expect(memberIds).toEqual(expect.arrayContaining(["/lam-viec", "/lam-viec/bang-tin", "/lam-viec/tai-lieu", "/ho-so"]));
+
+    const publisher = { ...member, permissions: ["notices.publish"] };
+    const publisherIds = navFor(publisher, EDUCATION_PACK).flatMap(group => group.items.map(item => item.id));
+    expect(publisherIds).toContain("/lam-viec/danh-ba");
+    expect(publisherIds).not.toContain("/quan-tri/vai-tro");
+
+    const admin = { ...member, permissions: ["roles.manage"] };
+    const adminNav = navFor(admin, EDUCATION_PACK);
+    expect(adminNav.at(-1)?.label).toBe(s.nav.operate);
+    expect(adminNav.at(-1)?.items.map(item => item.id)).toEqual(["/quan-tri/vai-tro"]);
+  });
+
   it("hides operations and unreachable open-case items from unit staff, while showing specialists only authorized operations", () => {
     const unitViewer = staffOf("truong", []);
     const viewerNav = navFor(unitViewer, EDUCATION_PACK);
@@ -164,7 +184,7 @@ describe("space navigation", () => {
 
     const assistantNav = navFor({ ...unitViewer, features: { assistant: true } }, EDUCATION_PACK);
     expect(assistantNav[0].items.map(item => item.id)).toEqual(["/lam-viec", "/ho-so", "/lam-viec/tro-ly"]);
-    expect(assistantNav[1].items.map(item => item.id)).toEqual(["/lam-viec/bang-tin", "/lam-viec/tai-lieu", "/lam-viec/danh-ba"]);
+    expect(assistantNav[1].items.map(item => item.id)).toEqual(["/lam-viec/bang-tin", "/lam-viec/tai-lieu"]);
 
     const auditor = {
       ...staffOf("phong-giao-duc", ["/phong-giao-duc/lanh-dao"]),
@@ -455,7 +475,7 @@ describe("case detail page", () => {
     await waitFor(() => expect(api.posts).toHaveLength(1));
     expect(api.posts[0].path).toBe(`/v1/workflows/executions/${DETAIL_ID}/complete`);
     expect(api.posts[0].body).toEqual({});
-    await waitFor(() => expect(api.gets.filter(path => !path.startsWith("/api/directory?")).length).toBe(6));
+    await waitFor(() => expect(api.gets.filter(path => path !== "/api/unit-names" && !path.startsWith("/api/directory?")).length).toBe(6));
   });
 
   it("links back to the moved case list", async () => {

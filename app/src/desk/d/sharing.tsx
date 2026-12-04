@@ -42,9 +42,9 @@ export function DataSharingPage() {
               <tbody className="divide-y divide-line">
                 {pack.workflows.map(workflow => (
                   <tr key={workflow.id} className="hover:bg-surface-2/60">
-                    <td className="px-4 py-3">{workflow.senderUnitTypes.map(id => label(id)).join(", ")}</td>
+                    <td className="px-4 py-3">{workflow.senderUnitTypes.map(id => label(id)).filter(Boolean).join(", ")}</td>
                     <td className="px-4 py-3 font-medium">{workflow.name}</td>
-                    <td className="px-4 py-3">{workflow.receiverUnitTypes.map(id => label(id)).join(", ")}</td>
+                    <td className="px-4 py-3">{workflow.receiverUnitTypes.map(id => label(id)).filter(Boolean).join(", ")}</td>
                   </tr>
                 ))}
               </tbody>

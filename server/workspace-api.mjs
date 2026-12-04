@@ -62,6 +62,12 @@ export class WorkspaceError extends Error {
 }
 
 const invalid = () => new WorkspaceError(400, "invalid_input");
+
+/** The author line of a notice: the login plus the role that lets the account publish. */
+const authorName = staff => {
+  const role = (staff.roles ?? []).find(item => item.permissions?.includes("notices.publish"));
+  return [...(role ? `${staff.displayName} · ${role.name}` : staff.displayName)].slice(0, 120).join("");
+};
 const unavailable = () => new WorkspaceError(503, "junctura_unavailable");
 const lengthOf = value => [...String(value)].length;
 const within = (value, { min, max }) => typeof value === "string" && value.isWellFormed()
@@ -365,7 +371,7 @@ export function createWorkspace({ junctura, baseUrl, fetcher = globalThis.fetch,
       const data = {
         title: input.title,
         body: input.body,
-        author: { displayName: [...staff.displayName].slice(0, 120).join(""), unit: staff.facility },
+        author: { displayName: authorName(staff), unit: staff.facility },
         pinned: input.pinned === true,
         audienceKey,
       };

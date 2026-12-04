@@ -127,7 +127,7 @@ function ReviewCard({ item, api, onSaved }: {
               {item.reviewedAt && <span className="ml-2 text-xs text-muted">{formatDateTime(item.reviewedAt)}</span>}
             </dd>
             <dt className="text-muted">{d.review.columnReviewer}</dt>
-            <dd>{item.reviewer ? `${item.reviewer.displayName} · ${item.reviewer.subject} · ${label(item.reviewer.unit, "unit")}` : d.review.reviewerUnknown}</dd>
+            <dd>{item.reviewer ? [item.reviewer.displayName, item.reviewer.subject, label(item.reviewer.unit, "unit")].filter(Boolean).join(" · ") : d.review.reviewerUnknown}</dd>
           </>
         )}
       </dl>
@@ -194,7 +194,7 @@ export function AccessReviewPage() {
         <>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-ink-2">
-              {label(page.unit, "unit")} · {page.items.length}
+              {[label(page.unit, "unit"), String(page.items.length)].filter(Boolean).join(" · ")}
             </p>
             <Button variant="secondary" loading={loading} onClick={() => void load()}>
               {loading ? d.review.loading : d.review.refresh}

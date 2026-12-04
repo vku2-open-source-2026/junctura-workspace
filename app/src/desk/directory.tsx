@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Badge, Button, Card, PermissionState, SelectField, TextField } from "@junctura/ui";
-import { isDeskApiError, useDesk, useLabel } from "./context";
+import { isDeskApiError, useDesk, useLabel, visibleLabel, type DeskLabel } from "./context";
 import { DeskPage } from "./layout";
 import { DeskEmpty, DeskError, DeskLoading } from "./states";
 import { deskStrings as s } from "./strings";
@@ -55,18 +55,19 @@ const kindLabel = (entry: DirectoryEntry): string =>
       : entry.kind === "group" ? s.directory.kindGroup
         : s.directory.kindMember;
 
-function entryName(entry: DirectoryEntry, label: (id: string) => string) {
+function entryName(entry: DirectoryEntry, label: DeskLabel) {
   if (entry.kind === "member") return entry.subject;
-  const id = entry.kind === "group" ? entry.group : entry.kind === "unit-type" ? entry.unitType : undefined;
-  const packLabel = id && label(id);
-  return packLabel && packLabel !== id ? packLabel : entry.name;
+  const id = entry.kind === "group" ? entry.group : entry.kind === "unit-type" ? entry.unitType : entry.unit;
+  if (!id) return entry.name;
+  const name = visibleLabel(id, entry.name);
+  return entry.kind === "unit" ? name || label(id, "unit") : label(id) || name;
 }
 
 /** H · Danh bạ: search the Layer 1 directory by name, scoped by the caller's own token. */
 export function DirectoryPage() {
   const { api, staff, getDirectoryUnits } = useDesk();
   const label = useLabel();
-  const [draft, setDraft] = useState<DirectoryFilters>({ type: "units", q: "", unit: staff.facility });
+  const [draft, setDraft] = useState<DirectoryFilters>({ type: "units", q: "", unit: "" });
   const [filters, setFilters] = useState<DirectoryFilters>({ type: "units", q: "", unit: staff.facility });
   const [entries, setEntries] = useState<readonly DirectoryEntry[] | null>(null);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -117,7 +118,7 @@ export function DirectoryPage() {
   const search = (input: DirectoryFilters) => {
     request.current += 1;
     setNextCursor(null);
-    setFilters({ ...input, q: input.q.trim(), unit: input.unit.trim() });
+    setFilters({ ...input, q: input.q.trim(), unit: input.unit.trim() || staff.facility });
   };
 
   const submit = (event: FormEvent) => {
@@ -151,6 +152,7 @@ export function DirectoryPage() {
             <TextField
               label={s.directory.unitLabel}
               hint={s.directory.unitHint}
+              placeholder={label(staff.facility, "unit") || s.roles.unitOwn}
               value={draft.unit}
               maxLength={64}
               onChange={event => setDraft(current => ({ ...current, unit: event.target.value }))}
@@ -186,10 +188,8 @@ export function DirectoryPage() {
                 )}
                 {entry.kind === "member" && (
                   <p className="mt-1 text-sm text-ink-2">
-                    {entry.unit ? label(entry.unit, "unit") : ""}
-                    {entry.groups && entry.groups.length > 0
-                      ? ` · ${entry.groups.map(group => label(group)).join(", ")}`
-                      : ""}
+                    {[entry.unit && label(entry.unit, "unit"),
+                      entry.groups?.map(group => label(group)).filter(Boolean).join(", ")].filter(Boolean).join(" · ")}
                   </p>
                 )}
                 {entry.kind === "group" && entry.unit && (

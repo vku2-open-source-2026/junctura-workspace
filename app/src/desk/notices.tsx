@@ -11,13 +11,13 @@ import { usePack } from "../pack/data";
 import { deskStrings as s } from "./strings";
 
 const DIRECTORY_ID = /^[a-z][a-z0-9-]{1,63}$/;
+// A notice reaches the people of the author's own unit only: DX-OS keeps a
+// record inside the unit that created it. So the form offers the whole unit or
+// one group of it, and the unit is never typed.
 const AUDIENCE_OPTIONS = [
-  { value: "all", label: s.notices.audienceAll },
   { value: "unit", label: s.notices.audienceUnit },
   { value: "group", label: s.notices.audienceGroup },
 ];
-const OWN_UNIT = "own";
-const OTHER_UNIT = "other";
 
 /**
  * H · Bảng tin: notices addressed to the caller's unit and groups. Only accounts
@@ -69,11 +69,16 @@ export function NoticesPage({ focusId = null }: { focusId?: string | null }) {
 
   // Plain words for the reader: the unit of the caller is "your unit", never an identifier.
   const unitText = (unit: string): string => unit === staff.facility ? "" : label(unit, "unit");
-  const audienceText = (audience: NoticeAudience): string =>
-    audience.kind === "all" ? s.notices.toAll
-      : audience.kind === "unit"
-        ? (unitText(audience.unit) ? `${s.notices.toUnit} ${unitText(audience.unit)}` : s.notices.toOwnUnit)
-        : `${s.notices.toGroup} ${label(audience.group)}${unitText(audience.unit) ? ` · ${unitText(audience.unit)}` : ""}`;
+  const audienceText = (audience: NoticeAudience): string => {
+    if (audience.kind === "all") return s.notices.toAll;
+    const unit = unitText(audience.unit);
+    if (audience.kind === "group") {
+      const group = label(audience.group);
+      return [[s.notices.toGroup, group].filter(Boolean).join(" "), unit].filter(Boolean).join(" · ");
+    }
+    if (audience.unit === staff.facility) return s.notices.toOwnUnit;
+    return [s.notices.toUnit, unit].filter(Boolean).join(" ");
+  };
   const byline = (notice: Notice): string =>
     `${s.notices.postedBy} ${notice.author.displayName}${unitText(notice.author.unit) ? ` · ${unitText(notice.author.unit)}` : ""}`;
 
@@ -189,9 +194,7 @@ function NoticeForm({ onPosted, onClose }: { onPosted: () => void; onClose: () =
   const pack = usePack();
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
-  const [kind, setKind] = useState<NoticeAudience["kind"]>("all");
-  const [unitChoice, setUnitChoice] = useState(OWN_UNIT);
-  const [otherUnit, setOtherUnit] = useState("");
+  const [kind, setKind] = useState<"unit" | "group">("unit");
   const [group, setGroup] = useState("");
   const [pinned, setPinned] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -200,7 +203,7 @@ function NoticeForm({ onPosted, onClose }: { onPosted: () => void; onClose: () =
   const [submitting, setSubmitting] = useState(false);
 
   const pending = useRef<{ input: string; key: string } | null>(null);
-  const unit = unitChoice === OWN_UNIT ? staff.facility : otherUnit;
+  const unit = staff.facility;
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -210,13 +213,13 @@ function NoticeForm({ onPosted, onClose }: { onPosted: () => void; onClose: () =
       setFormError(s.notices.invalid);
       return;
     }
-    if ((kind !== "all" && !DIRECTORY_ID.test(unit)) || (kind === "group" && !DIRECTORY_ID.test(group))) {
+    if (!DIRECTORY_ID.test(unit) || (kind === "group" && !DIRECTORY_ID.test(group))) {
       setFormError(s.notices.invalidAudience);
       return;
     }
     setFormError(null);
     setSubmitting(true);
-    const audience: NoticeAudience = kind === "all" ? { kind } : kind === "unit" ? { kind, unit } : { kind, unit, group };
+    const audience: NoticeAudience = kind === "unit" ? { kind, unit } : { kind, unit, group };
     const payload = { title, body, audience, ...(pinned ? { pinned } : {}) };
     const input = JSON.stringify(payload);
     try {
@@ -225,9 +228,7 @@ function NoticeForm({ onPosted, onClose }: { onPosted: () => void; onClose: () =
       pending.current = null;
       setTitle("");
       setBody("");
-      setKind("all");
-      setUnitChoice(OWN_UNIT);
-      setOtherUnit("");
+      setKind("unit");
       setGroup("");
       setPinned(false);
       setPosted(true);
@@ -273,21 +274,8 @@ function NoticeForm({ onPosted, onClose }: { onPosted: () => void; onClose: () =
           options={AUDIENCE_OPTIONS}
           value={kind}
           disabled={submitting}
-          onChange={event => { setKind(event.target.value as NoticeAudience["kind"]); setFormError(null); }}
+          onChange={event => { setKind(event.target.value as "unit" | "group"); setFormError(null); }}
         />
-        {kind !== "all" && (
-          <SelectField
-            label={s.notices.unitLabel}
-            options={[{ value: OWN_UNIT, label: s.notices.unitOwn }, { value: OTHER_UNIT, label: s.notices.unitOther }]}
-            value={unitChoice}
-            disabled={submitting}
-            onChange={event => { setUnitChoice(event.target.value); setFormError(null); }}
-          />
-        )}
-        {kind !== "all" && unitChoice === OTHER_UNIT && (
-          <TextField label={s.notices.unitOtherLabel} hint={s.notices.unitOtherHint} value={otherUnit} maxLength={64} disabled={submitting}
-            onChange={event => { setOtherUnit(event.target.value.trim()); setFormError(null); }} />
-        )}
         {kind === "group" && (
           <SelectField
             label={s.notices.groupLabel}

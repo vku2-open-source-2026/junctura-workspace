@@ -4,14 +4,14 @@
 import { useMemo, type ReactNode } from "react";
 import { AppShell, type NavGroup, type SearchResult } from "@junctura/ui";
 import {
-  ArrowLeftRight, BookUser, ClipboardList, Database, FilePlus2, FolderOpen, LayoutDashboard, Megaphone, MessageCircle, Network, ShieldAlert, ShieldCheck, Sun,
+  ArrowLeftRight, BookUser, ClipboardList, Database, FilePlus2, FolderOpen, KeyRound, LayoutDashboard, Megaphone, MessageCircle, Network, ShieldAlert, ShieldCheck, Sun,
 } from "lucide-react";
 import type { SearchPage as SearchApiPage } from "./data";
 import { searchTargetPath } from "./data";
-import { openableWorkflows, usePack, type PackProjection } from "../pack/data";
+import { openableWorkflows, unitGroupIds, usePack, type PackProjection } from "../pack/data";
 import { ASSISTANT_ROUTE, DESK_ROUTES } from "./routes";
 import { deskStrings as s } from "./strings";
-import { useDesk, useLabel, type DeskStaff } from "./context";
+import { useDesk, useLabel, visibleLabel, type DeskStaff } from "./context";
 
 const ICONS: Record<string, ReactNode> = {
   "/lam-viec": <Sun className="size-4" />,
@@ -21,6 +21,7 @@ const ICONS: Record<string, ReactNode> = {
   [ASSISTANT_ROUTE]: <MessageCircle className="size-4" />,
   "/ho-so": <ClipboardList className="size-4" />,
   "/ho-so/mo": <FilePlus2 className="size-4" />,
+  "/quan-tri/vai-tro": <KeyRound className="size-4" />,
   "/dieu-hanh": <LayoutDashboard className="size-4" />,
   "/dieu-hanh/doi-soat": <ShieldCheck className="size-4" />,
   "/dieu-hanh/hau-kiem": <ShieldAlert className="size-4" />,
@@ -52,13 +53,18 @@ function canSeeOperateRoute(path: string, capabilities: DeskStaff["capabilities"
 export function navFor(staff: DeskStaff, pack: PackProjection | null): NavGroup[] {
   const assistant = staff.features?.assistant === true;
   const canOpen = openableWorkflows(pack, staff).length > 0;
+  const permissions = staff.permissions ?? [];
   return DESK_ROUTES.flatMap(group => {
     let children = group.children;
     if (group.path === "/lam-viec") {
       if (!canOpen) children = children.filter(child => child.path !== "/ho-so/mo");
       if (assistant) children = [...children, { path: ASSISTANT_ROUTE, label: s.nav.assistant }];
+    } else if (group.path === "/lam-viec/bang-tin" && permissions.length === 0) {
+      children = children.filter(child => child.path !== "/lam-viec/danh-ba");
     } else if (group.path === "/dieu-hanh") {
-      children = children.filter(child => canSeeOperateRoute(child.path, staff.capabilities));
+      children = children.filter(child => child.path === "/quan-tri/vai-tro"
+        ? permissions.includes("roles.manage")
+        : canSeeOperateRoute(child.path, staff.capabilities));
     }
     if (children.length === 0) return [];
     return [{
@@ -84,10 +90,14 @@ export function DeskPage({ title, lead, current, children }: { title: string; le
   const { api, staff, signOut } = useDesk();
   const pack = usePack();
   const label = useLabel();
+  const roleNames = unitGroupIds(staff)
+    .map(id => visibleLabel(id, pack?.groups.find(group => group.id === id)?.name))
+    .filter(Boolean);
+  if (staff.canPublish) roleNames.push(s.notices.publishRole);
   const nav = useMemo(() => navFor(staff, pack), [staff, pack]);
   const itemIds = useMemo(() => nav.flatMap(group => group.items.map(entry => entry.id)), [nav]);
   const item = menuItemFor(current && current.split("?")[0], itemIds);
-  const extra = current && current !== item ? [title] : undefined;
+  const extra = current && current !== item && visibleLabel(title) ? [title] : undefined;
   const search = useMemo(() => ({
     placeholder: s.search.placeholder,
     hint: s.search.hint,
@@ -113,7 +123,7 @@ export function DeskPage({ title, lead, current, children }: { title: string; le
       nav={nav}
       current={item}
       onNavigate={id => { window.location.hash = `#${id}`; }}
-      user={{ name: staff.fullName ?? staff.displayName, unit: label(staff.facility, "unit") }}
+      user={{ name: staff.fullName ?? staff.displayName, role: roleNames.join(", "), unit: label(staff.facility, "unit") }}
       onSignOut={signOut}
       breadcrumbs={extra}
       search={search}

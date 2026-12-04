@@ -154,6 +154,10 @@ describe("workspace gate", () => {
           username: "nv-truong", displayName: "Nguyễn Văn A", facility: "truong", groups: ["/truong/hoc-vu"], canPublish: false,
         }), { status: 200 });
       }
+      if (url.endsWith("api/unit-names")) {
+        return Response.json({ items: [{ id: "truong", name: "Trường Nội Thành" }] });
+      }
+      if (url.includes("api/directory?")) return new Response("{}", { status: 403 });
       if (url.endsWith("api/pack")) return new Response(JSON.stringify(EDUCATION_PACK), { status: 200 });
       return new Response("{}", { status: 404 });
     }));
@@ -166,7 +170,7 @@ describe("workspace gate", () => {
     await vi.waitFor(() => {
       expect(screen.getAllByText("Nguyễn Văn A").length).toBeGreaterThan(0);
     });
-    expect(screen.getAllByText("Trường học").length).toBeGreaterThan(0);
+    expect((await screen.findAllByText("Học vụ · Trường Nội Thành")).length).toBeGreaterThan(0);
     expect(screen.queryByText(strings.signIn.notStaff)).toBeNull();
   });
 });

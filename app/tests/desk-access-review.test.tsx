@@ -61,6 +61,7 @@ function makeApi({ items = [pending(), reviewed()], fail }: { items?: Exceptiona
     getJson: async path => {
       gets.push(path);
       if (fail) throw fail;
+      if (path === "/api/unit-names") return { items: [{ id: UNIT, name: "Phòng Điều hành" }] } as never;
       if (path === "/api/exceptional-accesses") return page() as never;
       throw new Error(`unexpected ${path}`);
     },
@@ -103,7 +104,7 @@ describe("exceptional access review page", () => {
     renderPage(fake.api);
     await screen.findByText(pending().justification);
     expect(fake.gets.filter(path => path.startsWith("/api/exceptional-accesses"))).toEqual(["/api/exceptional-accesses"]);
-    expect(screen.getByText(`${UNIT} · 2`)).toBeTruthy();
+    expect(await screen.findByText("Phòng Điều hành · 2")).toBeTruthy();
     expect(screen.getByText(pending().executionId)).toBeTruthy();
     expect(screen.getByText(pending().actor)).toBeTruthy();
     expect(screen.getByText(reviewed().reason!)).toBeTruthy();
@@ -129,7 +130,7 @@ describe("exceptional access review page", () => {
     }]));
     expect(await screen.findByText(d.review.saved)).toBeTruthy();
     expect(screen.getByText(d.review.stateInvalid)).toBeTruthy();
-    expect(screen.getByText("Nguyễn Văn A · login-42 · phong-dieu-hanh")).toBeTruthy();
+    expect(screen.getByText("Nguyễn Văn A · login-42 · Phòng Điều hành")).toBeTruthy();
     expect(screen.queryByRole("button", { name: d.review.submit })).toBeNull();
     expect(fake.gets.filter(path => path.startsWith("/api/exceptional-accesses"))).toHaveLength(1);
   });

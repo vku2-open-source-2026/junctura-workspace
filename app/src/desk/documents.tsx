@@ -32,8 +32,10 @@ function DocumentItem({ document, onChanged, detail = false }: { document: UnitD
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(document.labels.join(", "));
-  const [share, setShare] = useState(document.sharedWith ?? "");
+  const [share, setShare] = useState("");
   const owner = !document.shared && document.ownerUnit === staff.facility;
+  const ownerUnit = label(document.ownerUnit, "unit");
+  const sharedUnit = document.sharedWith ? label(document.sharedWith, "unit") : "";
 
   const download = async () => {
     setMessage(null);
@@ -82,7 +84,7 @@ function DocumentItem({ document, onChanged, detail = false }: { document: UnitD
     setBusy(true);
     try {
       const updated = await api.patchJson<UnitDocument>(`/api/documents/${document.id}`, { sharedUnit: value === "" ? null : value });
-      setShare(updated.sharedWith ?? "");
+      setShare("");
       onChanged(updated);
     } catch {
       setMessage(s.documents.editFailed);
@@ -103,9 +105,10 @@ function DocumentItem({ document, onChanged, detail = false }: { document: UnitD
         {document.labels.map(item => <Badge key={item} tone="neutral">{item}</Badge>)}
       </div>
       <p className="mt-2 text-xs text-muted">
-        {document.uploadedBy.displayName} · {label(document.ownerUnit, "unit")} · {formatDateTime(document.uploadedAt)}
-        {document.shared && <> · {s.documents.fromUnit} {label(document.ownerUnit, "unit")}</>}
-        {owner && document.sharedWith && <> · {s.documents.sharedWith} {label(document.sharedWith, "unit")}</>}
+        {[document.uploadedBy.displayName,
+          document.shared && ownerUnit ? `${s.documents.fromUnit} ${ownerUnit}` : ownerUnit,
+          formatDateTime(document.uploadedAt),
+          owner && document.sharedWith && [s.documents.sharedWith, sharedUnit].filter(Boolean).join(" ")].filter(Boolean).join(" · ")}
       </p>
       {document.record && (
         <p className="mt-1 text-xs">
@@ -137,10 +140,13 @@ function DocumentItem({ document, onChanged, detail = false }: { document: UnitD
           <TextField
             label={s.documents.shareLabel}
             hint={s.documents.shareHint}
+            placeholder={sharedUnit || undefined}
             value={share}
             onChange={event => setShare(event.target.value)}
           />
-          <Button variant="secondary" loading={busy} onClick={() => void saveShare()}>{s.documents.saveShare}</Button>
+          <Button variant="secondary" loading={busy} disabled={!share.trim() && !document.sharedWith} onClick={() => void saveShare()}>
+            {!share.trim() && document.sharedWith ? s.documents.revokeShare : s.documents.saveShare}
+          </Button>
         </div>
       )}
       {message && <p role="alert" className="mt-2 text-sm text-danger">{message}</p>}
