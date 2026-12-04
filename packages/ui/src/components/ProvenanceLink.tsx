@@ -13,6 +13,13 @@ export function isProvenanceConfig(value: unknown): value is { consoleUrl: strin
     && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(ownerAppId);
 }
 
+/** Drops trailing "/" characters with a linear scan (a `/\/+$/` regex backtracks quadratically on long runs). */
+function withoutTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value.charCodeAt(end - 1) === 47) end -= 1;
+  return value.slice(0, end);
+}
+
 type ProvenanceTarget = {
   consoleUrl?: string | null;
   ownerAppId?: string | null;
@@ -24,7 +31,7 @@ export function provenanceHref({ consoleUrl, ownerAppId, collection, id }: Prove
   if (!isProvenanceConfig(config) || !/^[a-z][a-z0-9_-]{0,62}$/.test(collection) || !id) return null;
 
   const params = new URLSearchParams({ ownerAppId: config.ownerAppId, collection, id });
-  const consoleBase = config.consoleUrl.trim().split(/[?#]/, 1)[0]!.replace(/\/+$/, "");
+  const consoleBase = withoutTrailingSlashes(config.consoleUrl.trim().split(/[?#]/, 1)[0]!);
   return `${consoleBase}/#/lineage?${params}`;
 }
 

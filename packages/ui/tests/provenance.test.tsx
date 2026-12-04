@@ -22,6 +22,13 @@ it("uses the Console route and encodes the Core record ID", () => {
   expect(link.getAttribute("rel")).toBe("noopener noreferrer");
 });
 
+it("strips a very long run of trailing slashes without backtracking", () => {
+  const start = performance.now();
+  const href = provenanceHref({ ...config, consoleUrl: `https://console.example.test/${"/".repeat(200_000)}`, id: "r1" });
+  expect(href).toBe(`https://console.example.test/#/lineage?ownerAppId=${config.ownerAppId}&collection=example_records&id=r1`);
+  expect(performance.now() - start).toBeLessThan(1000);
+});
+
 it.each([
   { consoleUrl: undefined },
   { ownerAppId: undefined },
