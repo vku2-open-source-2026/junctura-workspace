@@ -1,6 +1,6 @@
 {
   "name": "junctura-workspace-portal",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Cổng Junctura Workspace, the GUI of Layer 2: public pages presenting the installed industry pack and the signed-in workspace (H work, P cases, D operations) where unit staff and the coordinating unit work on Junctura.",
   "license": "Apache-2.0",
