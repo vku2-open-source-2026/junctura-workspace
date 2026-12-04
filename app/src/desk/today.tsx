@@ -243,6 +243,7 @@ function TodayTasks() {
           {s.today.viewBoard}
         </button>
       </div>
+      <p className="mt-2 text-xs text-muted">{view === "list" ? s.today.viewHintList : s.today.viewHintBoard}</p>
 
       {view === "list" ? (
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
@@ -422,7 +423,6 @@ function SameClientToday() {
 }
 
 function TodayNotices() {
-  const pack = usePack();
   const { api } = useDesk();
   const [notices, setNotices] = useState<readonly Notice[] | null>(null);
   const [noticeError, setNoticeError] = useState<unknown>(null);
@@ -435,7 +435,6 @@ function TodayNotices() {
   }, [api]);
 
   useEffect(() => { void loadNotices(); }, [loadNotices]);
-  const label = labelOf(pack);
   return (
     <Card title={s.today.latestNotices} className="mt-4">
       {noticeError ? (
@@ -448,10 +447,12 @@ function TodayNotices() {
         <ul className="divide-y divide-line">
           {notices.slice(0, 3).map(notice => (
             <li key={notice.id} className="py-3">
-              <p className="font-medium">{notice.title}</p>
+              <a href={`#/lam-viec/bang-tin/${notice.id}`} className="font-medium text-ink hover:text-brand hover:underline">{notice.title}</a>
               <p className="mt-0.5 line-clamp-2 text-sm text-ink-2">{notice.body}</p>
               <p className="mt-0.5 text-xs text-muted">
-                {notice.author.displayName} · {label(notice.author.unit)} · {formatDateTime(notice.createdAt)}
+                {s.notices.postedBy} {notice.author.displayName} · {formatDateTime(notice.createdAt)}
+                {" · "}
+                <a href={`#/lam-viec/bang-tin/${notice.id}`} className="font-medium text-brand hover:underline">{s.notices.readFull}</a>
               </p>
             </li>
           ))}

@@ -175,6 +175,8 @@ describe("today page", () => {
     expect(screen.getByText("Tin ba")).toBeTruthy();
     expect(screen.queryByText("Tin bốn")).toBeNull();
     expect(screen.getByRole("link", { name: `${s.today.allNotices} →` }).getAttribute("href")).toBe("#/lam-viec/bang-tin");
+    expect(screen.getByRole("link", { name: "Tin một" }).getAttribute("href")).toBe("#/lam-viec/bang-tin/n1");
+    expect(screen.getAllByRole("link", { name: s.notices.readFull })).toHaveLength(3);
   });
 
   it("shows a bulletin failure and retries just that feed", async () => {
@@ -472,7 +474,7 @@ describe("notices page", () => {
     expect(screen.getByText("Nội dung tin hai.")).toBeTruthy();
     expect(screen.getByText(s.notices.pinned)).toBeTruthy();
     expect(view.container.textContent).toContain("Phòng Giáo dục");
-    expect(view.container.textContent).toContain("Trường học · Học vụ");
+    expect(view.container.textContent).toContain(`${s.notices.toGroup} Học vụ`);
   });
 
   it("opens the exact notice a search result points at, even when it is not on the first board page", async () => {
@@ -490,10 +492,13 @@ describe("notices page", () => {
       const { unmount } = renderDesk(<NoticesPage />, staff, api.api);
       await screen.findByText("Tin một");
       if (staff.canPublish) {
+        expect(screen.queryByText(s.notices.formTitle)).toBeNull();
+        fireEvent.click(screen.getByRole("button", { name: s.notices.compose }));
         expect(screen.getByText(s.notices.formTitle)).toBeTruthy();
         expect(screen.getByRole("button", { name: s.notices.submit })).toBeTruthy();
         expect(screen.getByRole("button", { name: s.notices.unpin })).toBeTruthy();
       } else {
+        expect(screen.queryByRole("button", { name: s.notices.compose })).toBeNull();
         expect(screen.queryByText(s.notices.formTitle)).toBeNull();
         expect(screen.queryByRole("button", { name: s.notices.unpin })).toBeNull();
       }
@@ -504,12 +509,13 @@ describe("notices page", () => {
   it("posts a group notice to the chosen unit and reloads the board", async () => {
     const api = makeApi(() => ({ items: [], nextCursor: null }), () => ({ id: "n1" }));
     renderDesk(<NoticesPage />, COORDINATOR, api.api);
-    await screen.findByText(s.notices.formTitle);
+    fireEvent.click(await screen.findByRole("button", { name: s.notices.compose }));
     fireEvent.change(screen.getByLabelText(s.notices.titleLabel), { target: { value: "Tin mới" } });
     fireEvent.change(screen.getByLabelText(s.notices.bodyLabel), { target: { value: "Nội dung." } });
     fireEvent.change(screen.getByLabelText(s.notices.audienceLabel), { target: { value: "group" } });
-    fireEvent.change(screen.getByLabelText(s.notices.unitId), { target: { value: "truong" } });
-    fireEvent.change(screen.getByLabelText(s.notices.groupId), { target: { value: "hoc-vu" } });
+    fireEvent.change(screen.getByLabelText(s.notices.unitLabel), { target: { value: "other" } });
+    fireEvent.change(screen.getByLabelText(s.notices.unitOtherLabel), { target: { value: "truong" } });
+    fireEvent.change(screen.getByLabelText(s.notices.groupLabel), { target: { value: "hoc-vu" } });
     fireEvent.click(screen.getByLabelText(s.notices.pinOnPublish));
     fireEvent.click(screen.getByRole("button", { name: s.notices.submit }));
     await waitFor(() => expect(api.posts).toHaveLength(1));
@@ -518,6 +524,41 @@ describe("notices page", () => {
     await waitFor(() => expect(api.gets.length).toBe(2));
     expect(screen.getByRole("status").textContent).toBe(s.notices.posted);
     expect(screen.queryByText("Tin mới")).toBeNull();
+  });
+
+  it("addresses a group of the caller's own unit without asking for any identifier", async () => {
+    const api = makeApi(() => ({ items: [], nextCursor: null }), () => ({ id: "n1" }));
+    renderDesk(<NoticesPage />, COORDINATOR, api.api);
+    fireEvent.click(await screen.findByRole("button", { name: s.notices.compose }));
+    fireEvent.change(screen.getByLabelText(s.notices.titleLabel), { target: { value: "Tin nhóm" } });
+    fireEvent.change(screen.getByLabelText(s.notices.bodyLabel), { target: { value: "Nội dung." } });
+    fireEvent.change(screen.getByLabelText(s.notices.audienceLabel), { target: { value: "group" } });
+    expect(screen.queryByLabelText(s.notices.unitOtherLabel)).toBeNull();
+    fireEvent.change(screen.getByLabelText(s.notices.groupLabel), { target: { value: "hoc-vu" } });
+    fireEvent.click(screen.getByRole("button", { name: s.notices.submit }));
+    await waitFor(() => expect(api.posts).toHaveLength(1));
+    expect(api.posts[0].body).toEqual({ title: "Tin nhóm", body: "Nội dung.", audience: { kind: "group", unit: COORDINATOR.facility, group: "hoc-vu" } });
+  });
+
+  it("asks to choose a group instead of posting an empty one", async () => {
+    const api = makeApi(() => ({ items: [], nextCursor: null }), () => ({ id: "n1" }));
+    renderDesk(<NoticesPage />, COORDINATOR, api.api);
+    fireEvent.click(await screen.findByRole("button", { name: s.notices.compose }));
+    fireEvent.change(screen.getByLabelText(s.notices.titleLabel), { target: { value: "Tin nhóm" } });
+    fireEvent.change(screen.getByLabelText(s.notices.bodyLabel), { target: { value: "Nội dung." } });
+    fireEvent.change(screen.getByLabelText(s.notices.audienceLabel), { target: { value: "group" } });
+    fireEvent.click(screen.getByRole("button", { name: s.notices.submit }));
+    await screen.findByText(s.notices.invalidAudience);
+    expect(api.posts).toHaveLength(0);
+  });
+
+  it("reads each notice with plain words: who posted it and who it goes to, never identifiers", async () => {
+    const api = makeApi(() => NOTICES);
+    renderDesk(<NoticesPage />, COORDINATOR, api.api);
+    await screen.findByText("Tin một");
+    expect(screen.getAllByText(s.notices.toAll).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/hoc-vu/)).toBeNull();
+    expect(screen.getAllByText(new RegExp(`${s.notices.postedBy} Phòng Giáo dục`)).length).toBeGreaterThan(0);
   });
 
   it("pins and unpins a notice through the pin route", async () => {
@@ -543,7 +584,7 @@ describe("notices page", () => {
     let calls = 0;
     const api = makeApi(() => NOTICES, () => ++calls === 1 ? failure(503) : NOTICES.items[0]);
     renderDesk(<NoticesPage />, COORDINATOR, api.api);
-    await screen.findByText(s.notices.formTitle);
+    fireEvent.click(await screen.findByRole("button", { name: s.notices.compose }));
     fireEvent.change(screen.getByLabelText(s.notices.titleLabel), { target: { value: "Tin mới" } });
     fireEvent.change(screen.getByLabelText(s.notices.bodyLabel), { target: { value: "Nội dung." } });
     const submit = screen.getByRole("button", { name: s.notices.submit });
@@ -558,7 +599,7 @@ describe("notices page", () => {
   it("blocks an out-of-range title or body before sending", async () => {
     const api = makeApi(() => NOTICES, () => null);
     renderDesk(<NoticesPage />, COORDINATOR, api.api);
-    await screen.findByText(s.notices.formTitle);
+    fireEvent.click(await screen.findByRole("button", { name: s.notices.compose }));
     fireEvent.change(screen.getByLabelText(s.notices.titleLabel), { target: { value: "" } });
     fireEvent.change(screen.getByLabelText(s.notices.bodyLabel), { target: { value: "Nội dung." } });
     fireEvent.click(screen.getByRole("button", { name: s.notices.submit }));
@@ -569,7 +610,7 @@ describe("notices page", () => {
   it("tells the publisher when publishing is refused", async () => {
     const api = makeApi(() => NOTICES, () => failure(403, "forbidden"));
     renderDesk(<NoticesPage />, COORDINATOR, api.api);
-    await screen.findByText(s.notices.formTitle);
+    fireEvent.click(await screen.findByRole("button", { name: s.notices.compose }));
     fireEvent.change(screen.getByLabelText(s.notices.titleLabel), { target: { value: "Tin mới" } });
     fireEvent.change(screen.getByLabelText(s.notices.bodyLabel), { target: { value: "Nội dung." } });
     fireEvent.click(screen.getByRole("button", { name: s.notices.submit }));
