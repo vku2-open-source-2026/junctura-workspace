@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { ReactElement, ReactNode } from "react";
 import { render } from "@testing-library/react";
+import type { PortalConfig } from "../src/config";
 import { DeskProvider } from "../src/desk/context";
 import { PackContext } from "../src/pack/data";
 import type { PackFieldType, PackOutcome, PackProjection, PackWorkflow } from "../src/pack/types";
@@ -153,10 +154,10 @@ export const renderPack = (pack: PackProjection, ui: ReactElement) =>
   render(<PackContext.Provider value={{ pack, failed: false }}>{ui}</PackContext.Provider>);
 
 /** Wraps children in the desk and pack contexts at once; `sameClient` selects the desk's case mode. */
-export function renderDeskPack(pack: PackProjection, staff: DeskStaff, ui: ReactNode, api: unknown, signOut = () => {}, sameClient = false): ReturnType<typeof render> {
+export function renderDeskPack(pack: PackProjection, staff: DeskStaff, ui: ReactNode, api: unknown, signOut = () => {}, sameClient = false, provenance?: PortalConfig["provenance"]): ReturnType<typeof render> {
   return render(
     <PackContext.Provider value={{ pack, failed: false }}>
-      <DeskProvider staff={staff} api={api as never} signOut={signOut} sameClient={sameClient}>{ui}</DeskProvider>
+      <DeskProvider staff={staff} api={api as never} signOut={signOut} sameClient={sameClient} provenance={provenance}>{ui}</DeskProvider>
     </PackContext.Provider>,
   );
 }

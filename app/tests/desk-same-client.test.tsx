@@ -431,8 +431,32 @@ describe("same-client case detail", () => {
     expect(screen.getByText(s.detail.notes.entryTitle)).toBeTruthy();
     expect(screen.getByText(s.detail.notes.title)).toBeTruthy();
     expect(screen.getByText(s.detail.files.title)).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /Xem nguồn gốc/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: s.detail.recordDetails })).toBeNull();
     expect(screen.queryByRole("button", { name: new RegExp(s.detail.completeStep) })).toBeNull();
     expect(screen.getByRole("link", { name: `← ${s.detail.backToList}` }).getAttribute("href")).toBe("#/ho-so");
+  });
+
+  it("links each individual note and attachment detail to its Core record", async () => {
+    const api = makeApi({ get: detailGet(CASE_ID) });
+    const provenance = { consoleUrl: "https://console.example.test///", ownerAppId: "00000000-0000-4000-8000-000000000001" };
+    renderDeskPack(EDUCATION_PACK, EDUCATION_OFFICER, <CaseDetailPage id={CASE_ID} />, api.api, () => {}, true, provenance);
+    await screen.findByText(DETAIL.subject);
+    expect(screen.queryByRole("link", { name: /Xem nguồn gốc/ })).toBeNull();
+
+    for (const { content, collection, id } of [
+      { content: NOTE.text, collection: "ws_case_notes", id: NOTE.id },
+      { content: FILE.name, collection: "ws_case_files", id: FILE.id },
+    ]) {
+      const entry = screen.getByText(content).closest("li")!;
+      fireEvent.click(within(entry).getByRole("button", { name: s.detail.recordDetails }));
+      const dialog = screen.getByRole("dialog");
+      expect(within(dialog).getByRole("link", { name: `Xem nguồn gốc của ${id}` }).getAttribute("href")).toBe(
+        `https://console.example.test/#/lineage?ownerAppId=${provenance.ownerAppId}&collection=${collection}&id=${id}`,
+      );
+      fireEvent.click(within(dialog).getByRole("button", { name: s.detail.closeRecordDetails }));
+      expect(screen.queryByRole("link", { name: /Xem nguồn gốc/ })).toBeNull();
+    }
   });
 
   it("downloads an authorized attachment through the portal blob route", async () => {
