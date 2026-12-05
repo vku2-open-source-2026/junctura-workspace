@@ -3,12 +3,14 @@
 # Send only the source and demo inputs required to build the two images.
 **
 !Caddyfile
+!LICENSE
+!NOTICE
 !app/index.html
 !app/package*.json
 !app/tsconfig.json
 !app/vite.config.ts
 !app/public/**
-!app/scripts/copy-font-notices.mjs
+!app/scripts/copy-notices.mjs
 !app/src/**
 !server/*.mjs
 !server/package*.json
