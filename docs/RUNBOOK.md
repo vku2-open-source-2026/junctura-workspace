@@ -65,7 +65,9 @@ Lặp lại cho từng cấu hình ngành:
 2. Cấu hình Giáo dục: dừng backend, chạy lại với `JUNCTURA_PACK_DIR=examples/packs/education`; tải lại trang, không build lại giao diện.
 3. Kiểm tra trang công khai `#/hop-dong`, `#/quy-trinh`, `#/co-so` đổi đúng loại hồ sơ, quy trình và loại đơn vị của cấu hình ngành; đăng nhập, xem `#/lam-viec`, `#/lam-viec/bang-tin`, `#/lam-viec/tim-kiem`, `#/ho-so`.
 
-Với cấu hình đăng nhập cùng client (`OIDC_PORTAL_MODE=same-client`), cài và kích hoạt gói bằng cùng định danh backend chạy Workspace. Chuẩn bị biến môi trường và quyền vận hành theo [hướng dẫn cài gói](PACK_FORMAT.md#cài-thật-và-kiểm-tra-bản-đã-cài-issue-12). `PACK_DIR` phải trỏ tới thư mục gói mà backend dùng. Với Health `0.2.0`, dùng thư mục `pack/` của [bản Health v0.2.0](https://github.com/vku2-open-source-2026/junctura-health/releases/tag/v0.2.0).
+Với cấu hình đăng nhập cùng client (`OIDC_PORTAL_MODE=same-client`), cài và kích hoạt gói bằng cùng định danh backend chạy Workspace. Chuẩn bị biến môi trường và quyền vận hành theo [hướng dẫn cài gói](PACK_FORMAT.md#cài-thật-và-kiểm-tra-bản-đã-cài-issue-12). `PACK_DIR` phải trỏ tới thư mục gói mà backend dùng.
+
+Archive của repo Health gắn tag `v0.2.0` chứa **pack `0.1.0`**. Để dựng cùng pack `0.2.0` đang chạy trên live, lấy thư mục `pack/` từ [commit Health `55ac969`](https://github.com/vku2-open-source-2026/junctura-health/tree/55ac969f9398bc2ef9b60b5688687b7a20b1099a/pack). Dùng SHA này cả khi dựng từ archive Workspace `v0.2.0`, vốn được đóng gói với ghim CI cũ.
 
 ```sh
 node scripts/pack-install.mjs "$PACK_DIR"
@@ -73,7 +75,7 @@ node scripts/pack-install.mjs "$PACK_DIR" --select
 node scripts/pack-install.mjs --list
 ```
 
-Đối chiếu `selection.version` và `selection.contentHash` với gói đã cài. `GET /api/pack` hiển thị gói đang được gắn vào Workspace. Đăng nhập bằng tài khoản nghiệp vụ và xác nhận `GET /api/cases/options` trả `200` cùng quy trình và đơn vị nhận.
+Đối chiếu `selection.version` và `selection.contentHash` với gói đã cài. Mã băm của pack Health `0.2.0` đã nghiệm thu là `49a9ae8351e40df128782b5548caf31e06f2e0867c33095483c73361cc435060`. `GET /api/pack` hiển thị gói đang được gắn vào Workspace. Đăng nhập bằng tài khoản nghiệp vụ và xác nhận `GET /api/cases/options` trả `200` cùng quy trình và đơn vị nhận.
 
 Tài khoản chỉ xem: dùng một tài khoản thành viên đơn vị không có nhóm vai trò của cấu hình ngành. Tài khoản này xem được việc, bảng tin, danh bạ, tài liệu được chia sẻ và hồ sơ tham gia, nhưng không mở được hồ sơ mới hay hoàn tất bước vì thiếu nhóm. Nếu cần một tài khoản chỉ xem cho người xem bấm thử, tạo trước bằng API Directory của DX-OS và chỉ gán tư cách thành viên đơn vị, không gán nhóm nghiệp vụ.
 
