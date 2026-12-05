@@ -1,207 +1,123 @@
 <!-- SPDX-FileCopyrightText: 2026 Junctura Contributors -->
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 
-<div align="center">
-
-<img src="app/public/favicon.svg" alt="Junctura" width="88" height="88">
-
 # Junctura Workspace
 
-**Tầng 2 của Junctura: không gian làm việc chung, trung lập ngành, để nhiều đơn vị cùng xử lý hồ sơ, công việc và thông tin — trên nền Junctura DX-OS.**
+**Tầng 2 của Junctura: không gian làm việc chung để các đơn vị giao việc, xử lý hồ sơ liên thông và theo dõi kết quả trên cùng một nền tảng.**
+
+[Thử cổng công khai](https://workspace.junctura.studio/) · [Bắt đầu nhanh](#bắt-đầu-nhanh) · [Tài liệu kỹ thuật](#tài-liệu-kỹ-thuật) · [Bản phát hành v0.2.0](https://github.com/vku2-open-source-2026/junctura-workspace/releases/tag/v0.2.0)
 
 [![Checks](https://github.com/vku2-open-source-2026/junctura-workspace/actions/workflows/ci.yml/badge.svg)](https://github.com/vku2-open-source-2026/junctura-workspace/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/vku2-open-source-2026/junctura-workspace?color=176B80)](https://github.com/vku2-open-source-2026/junctura-workspace/releases)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
-[![REUSE compliant](https://img.shields.io/badge/REUSE-compliant-18877A.svg)](REUSE.toml)
 
-[Bản đang chạy](https://workspace.junctura.studio) · [Giới thiệu](#giới-thiệu) · [Kiến trúc](#kiến-trúc) · [Bắt đầu nhanh](#bắt-đầu-nhanh) · [API](#api-chính) · [Tài liệu](#tài-liệu) · [Tầng 1](https://github.com/vku2-open-source-2026/junctura-dxos)
+## Workspace giải quyết việc gì?
 
-</div>
+Một đơn vị mở hồ sơ, đơn vị tiếp theo nhận đúng việc được giao, và các bên tham gia theo dõi cùng một mã hồ sơ đến lúc hoàn tất. Nhân viên xử lý công việc ở Workspace; [Junctura DX-OS](https://github.com/vku2-open-source-2026/junctura-dxos) ở Tầng 1 xác thực, chạy BPMN, lưu dữ liệu và tệp, ghi nhật ký. Workspace **không có cơ sở dữ liệu nghiệp vụ riêng**.
 
----
+Cùng mã nguồn có thể dùng cấu hình **Y tế** cho chuyển tuyến hoặc **Giáo dục** cho chuyển trường. Cấu hình ngành khai loại hồ sơ, biểu mẫu, nhóm được làm, hạn xử lý và quy trình; không cần build lại giao diện khi chuyển sang một cấu hình đã được cài đặt phù hợp.
 
-## Giới thiệu
-
-Tầng 1 ([Junctura DX-OS](https://github.com/vku2-open-source-2026/junctura-dxos)) là nền tảng **headless**: có định danh, dữ liệu, tệp, quy trình và kiểm toán nhưng không có giao diện cho người dùng cuối. Mỗi ứng dụng ngành (Tầng 3) lại không nên tự xây lại hồ sơ, danh bạ, bảng tin và bảng công việc. Khoảng trống ở giữa là **Tầng 2**.
-
-**Junctura Workspace** lấp khoảng trống đó: một không gian làm việc dùng chung, **không ghi cứng tên ngành nào**. Ngành nào dùng thì cài một *cấu hình ngành* (nhãn, vai trò, loại đơn vị, loại hồ sơ, biểu mẫu, quy trình BPMN); Workspace đọc cấu hình đó để hiển thị và chạy. Mọi trạng thái lưu ở Tầng 1; Workspace **không có cơ sở dữ liệu riêng** và không ghi tệp lên đĩa.
-
-Workspace đi theo thang bốn chiều **H–P–D–I**:
-
-- **H · Con người số, Làm việc:** việc hôm nay của đơn vị, bảng tin, danh bạ liên thông, kho tài liệu đơn vị.
-- **P · Quy trình số, Hồ sơ:** mở hồ sơ theo biểu mẫu, chuyển giữa các đơn vị, hoàn tất từng bước.
-- **D · Dữ liệu số, Điều hành:** số liệu sống theo trạng thái, loại hồ sơ, đơn vị gửi và nhận.
-- **I · Trí tuệ số:** trợ lý hỏi đáp tuỳ chọn, tắt mặc định, chỉ trả lời từ nội dung người hỏi được phép đọc.
-
-### Ví dụ
-
-Đơn vị A mở một hồ sơ theo biểu mẫu của cấu hình ngành và gửi cho đơn vị B. Đơn vị B thấy việc "Tiếp nhận" trong **Việc hôm nay**, xử lý từng bước, rồi kết quả quay về đơn vị A; cả hai đơn vị cùng thấy một dòng thời gian, mỗi bước đều có người thực hiện và nhật ký. Với cấu hình mẫu Y tế, A là trạm y tế và B là bệnh viện (chuyển tuyến); với cấu hình mẫu Giáo dục, đó là chuyển trường. Cùng một mã nguồn, không sửa dòng nào.
-
-## Tính năng nổi bật
-
-**Không gian làm việc**
-- Hồ sơ liên đơn vị theo quy trình BPMN: mở, giao việc, quyết định (kèm lý do khi từ chối), biểu mẫu từng bước, ghi chú và tệp đính kèm.
-- Bảng tin theo đối tượng (toàn bộ, một đơn vị, một nhóm), có ghim; danh bạ liên thông; kho tài liệu của đơn vị, có chia sẻ chỉ đọc.
-- Tìm kiếm hợp nhất hồ sơ, bảng tin và tài liệu, luôn qua kiểm tra quyền của người hỏi.
-- Giao diện tiếng Việt, dùng được bằng bàn phím (có liên kết bỏ qua điều hướng), chế độ sáng/tối, chọn cỡ chữ, báo lỗi dễ hiểu và nút thử lại.
-
-**Trung lập ngành, cắm-rút**
-- Cài hoặc đổi cấu hình ngành mà không đổi mã nguồn; hai cấu hình mẫu (Giáo dục, Y tế) kèm sẵn để thử.
-- `npm run check:neutral` chặn từ ngữ riêng của ngành lọt vào mã chạy; danh sách ngoại lệ hiện để trống.
-- Hợp đồng API cho ứng dụng Tầng 3 (OpenAPI 3.1) và kiểm tra hợp đồng trong CI.
-
-**An toàn và vận hành**
-- Danh tính và nhóm lấy từ DX-OS bằng chính bearer của người gọi; quyền hành động chỉ tính theo nhóm của đơn vị đang chọn.
-- Ghi dữ liệu bằng khoá lặp an toàn (`Idempotency-Key`), gửi lại không nhân đôi; giới hạn tần suất theo phiên, địa chỉ và lần đăng nhập thất bại (429 kèm `Retry-After`).
-- Ảnh container ghim theo digest, bỏ mọi capability, giới hạn bộ nhớ và số tiến trình, có kiểm tra sức khoẻ; tiêu đề bảo mật và CSP chặt ở Caddy.
-- CI: kiểm tra kiểu, kiểm thử, quét bí mật, CodeQL, SPDX SBOM, kiểm lỗ hổng phụ thuộc, REUSE/SPDX và kiểm tra lịch sử commit.
-
-## Kiến trúc
-
-<p align="center">
-  <a href="docs/images/architecture.svg"><img src="docs/images/architecture.svg" alt="Vị trí của Junctura Workspace trong mô hình ba tầng: ứng dụng Tầng 3 gọi API Workspace, Workspace gọi Junctura DX-OS ở Tầng 1 bằng SDK server-client." width="860"></a>
-</p>
-
-- **Tầng 1 · Junctura DX-OS.** Nền tảng headless; mọi trạng thái của Workspace nằm ở đây.
-- **Tầng 2 · Junctura Workspace (repo này).** Giao diện người dùng cuối trung lập ngành, cộng API cho Tầng 3.
-- **Tầng 3 · Nghiệp vụ ngành.** Ứng dụng ngành ở repo riêng; không gọi thẳng nhau mà đi qua vé dùng một lần của Tầng 1.
-
-| Luật | Cách thực hiện ở Tầng 2 |
+| Không gian | Người dùng làm gì? |
 | --- | --- |
-| Tầng 2 → Tầng 1 | Backend gọi DX-OS qua `@junctura/server-client`: bằng bearer của người dùng khi đọc danh tính, hồ sơ, việc; bằng định danh ứng dụng khi ghi dữ liệu của ứng dụng |
-| Tầng 3 → Tầng 2 | API Workspace: hồ sơ, việc, bảng tin, danh bạ, tài liệu đơn vị |
-| Không ghi cứng tên ngành | `check:neutral` chạy trong CI |
-| Không lưu trữ cục bộ | `check:storage` chạy trong CI; dữ liệu nằm ở các collection `ws_*` của Tầng 1 |
+| **H · Con người** | Mở **Việc hôm nay** để biết phần việc của mình và của nhóm; đọc bảng tin, tìm tài liệu theo quyền. |
+| **P · Quy trình** | Mở hồ sơ liên thông, nhận việc, điền biểu mẫu của bước, chọn quyết định và theo dõi lịch sử. |
+| **D · Dữ liệu** | Theo dõi số hồ sơ theo trạng thái và đơn vị; xem nguồn số liệu hoặc đối soát nhật ký nếu có quyền. |
+| **I · Trí tuệ** | Dùng trợ lý hỏi đáp tùy chọn về các tài liệu và bảng tin được phép đọc. Trợ lý mặc định tắt. |
 
-### Bốn mô-đun H–P–D–I
+## Thử theo vai
 
-<p align="center">
-  <a href="docs/images/architecture-hpdi.svg"><img src="docs/images/architecture-hpdi.svg" alt="Kiến trúc Tầng 2: bốn mô-đun H Làm việc, P Hồ sơ, D Điều hành, I Trợ lý, mỗi mô-đun với các tuyến API và các dịch vụ Tầng 1 mà nó dùng." width="860"></a>
-</p>
+Trang [Workspace](https://workspace.junctura.studio/) có danh mục loại hồ sơ và quy trình xem được không cần đăng nhập. Để xử lý hồ sơ, dùng tài khoản Junctura thuộc đúng đơn vị và nhóm nghiệp vụ trên một stack demo. Chỉ sử dụng dữ liệu giả lập.
 
-| Mô-đun | Màn hình | Tuyến API | Dịch vụ Tầng 1 dùng |
-| --- | --- | --- | --- |
-| **H · Con người số** (Làm việc) | Việc hôm nay, Bảng tin, Danh bạ, Tài liệu đơn vị, Tìm kiếm | `/api/tasks`, `/api/notices`, `/api/directory`, `/api/documents`, `/api/search` | Định danh, Danh bạ, Dữ liệu, Tệp, Tìm kiếm |
-| **P · Quy trình số** (Hồ sơ) | Mở hồ sơ mới, Danh sách hồ sơ, chi tiết và lịch sử | `/api/cases`, `/api/tasks/{id}/complete`, `…/notes`, `…/files` | Quy trình, Dữ liệu, Tệp |
-| **D · Dữ liệu số** (Điều hành) | Số liệu điều hành, Đối soát nhật ký, Rà soát truy cập ngoại lệ | `/api/operations/summary`, `/api/audit/*`, `/api/exceptional-accesses` | Quy trình (tổng hợp), Kiểm toán |
-| **I · Trí tuệ số** (Trợ lý) | Hỏi đáp trong cổng (tuỳ chọn, tắt mặc định) | `/api/assistant/ask` | Tìm kiếm (kiểm quyền từng kết quả) |
-
-### Bên trong Tầng 2
-
-| Thành phần | Công nghệ | Vai trò |
+| Bước | Vai | Màn hình và dấu hiệu cần thấy |
 | --- | --- | --- |
-| `app/` | React, Vite, TypeScript | Cổng web: trang công khai và không gian làm việc |
-| `packages/ui` | React, Tailwind, `lucide-react` | Thư viện giao diện dùng chung `@junctura/ui` (khung ứng dụng, bảng, form, trạng thái, trang đăng nhập) |
-| `server/` | Node.js 24 (`node:http`), `@junctura/server-client`, `ajv`, `saxes` | API `/api`: xác minh token, kiểm quyền, ghi dữ liệu vào Tầng 1, giới hạn tần suất |
-| `Caddyfile`, `Dockerfile` | Caddy 2 | Phục vụ cổng tĩnh, tiêu đề bảo mật, chuyển `/api` và OIDC cùng origin |
-| `examples/packs/` | JSON, BPMN | Hai cấu hình ngành mẫu; cấu hình thật được cài vào Tầng 1 và chọn bằng `JUNCTURA_PACK_DIR` |
+| 1 | Nhân viên đơn vị gửi | **Mở hồ sơ mới** → chọn loại **Chuyển tuyến** và đơn vị nhận → lưu mã hồ sơ để đối chiếu các bước sau. |
+| 2 | Nhóm tiếp nhận của bệnh viện | **Việc hôm nay** → nhận đúng mã hồ sơ → hoàn tất bước tiếp nhận. |
+| 3 | Nhóm khám của bệnh viện | Nhận bước khám/chỉ định → điền phần việc được giao → xác nhận quyết định theo BPMN. |
+| 4 | Nhóm phản hồi của trạm | Mở cùng mã hồ sơ → hoàn tất bước phản hồi → kiểm tra lịch sử. |
 
-Phiên bản và giấy phép từng phụ thuộc: [THIRD-PARTY.md](THIRD-PARTY.md).
-
-### Một hồ sơ liên đơn vị diễn ra thế nào
-
-1. Nhân viên đơn vị gửi mở hồ sơ theo biểu mẫu của cấu hình ngành, kèm `Idempotency-Key`; Workspace kiểm vai trò và đơn vị nhận rồi khởi chạy quy trình ở Tầng 1.
-2. Tầng 1 giao việc cho nhóm phụ trách ở đơn vị nhận; việc hiện trong **Việc hôm nay** của họ.
-3. Người nhận chọn quyết định và điền biểu mẫu; Workspace chuyển quyết định tới động cơ quy trình.
-4. Ghi chú và tệp đính kèm (quét mã độc trước khi công bố) nằm trên cùng hồ sơ, cả hai đơn vị tham gia đều thấy.
-5. Mọi bước ghi vào nhật ký kiểm toán của Tầng 1; **Điều hành** đếm lại từ dữ liệu thật.
+Đây là quy trình mở **trong Workspace**, không phải phiếu tạo trong Junctura Clinic rồi tự xuất hiện ở Workspace. Các vai và nhánh cụ thể phụ thuộc cấu hình được cài. [Hướng dẫn theo vai](docs/ROLES.md) · [Biên bản chạy với cấu hình Y tế ngày 30/11/2026](evidence/20261130T181036Z/run-health.md) (bằng chứng của lần chạy ghi trong biên bản, không phải kết quả của bản đang triển khai).
 
 ## Bắt đầu nhanh
 
-### Thử ngay, không cần cài
+### 1. Lấy mã nguồn và cài phụ thuộc
 
-Một tuyến công khai chỉ đọc cho biết cấu hình ngành đang chạy:
-
-```sh
-curl -fsS https://workspace.junctura.studio/api/pack
-```
-
-Mở [workspace.junctura.studio](https://workspace.junctura.studio) và đăng nhập bằng tài khoản Junctura để vào không gian làm việc.
-
-### Chạy trên máy của bạn
-
-**Yêu cầu:** Node.js 24 (xem `.node-version`) và một stack Junctura DX-OS 0.4.0 trở lên đang chạy ([hướng dẫn cài Tầng 1](https://github.com/vku2-open-source-2026/junctura-dxos#bắt-đầu-nhanh)).
+Dùng **Node.js 24** theo [`.node-version`](.node-version). Để chạy các màn hình cần đăng nhập, cần thêm một DX-OS đang chạy, một Workspace client đã đăng ký, cấu hình ngành đã cài và tài khoản đúng quyền. Xem [ma trận phiên bản Suite](https://github.com/vku2-open-source-2026/junctura-health/blob/main/docs/SUITE.md) khi dựng các repo cùng nhau.
 
 ```sh
-git clone https://github.com/vku2-open-source-2026/junctura-workspace.git
+git clone --branch v0.2.0 https://github.com/vku2-open-source-2026/junctura-workspace.git
 cd junctura-workspace
-npm --prefix packages/ui ci && npm --prefix packages/ui run build
+npm --prefix packages/ui ci
+npm --prefix packages/ui run build
 npm --prefix server ci
 npm --prefix app ci
-mkdir -p .junctura && cp .env.example .junctura/portal-api.env   # điền giá trị, xem docs/PORTAL.md
-node --env-file=.junctura/portal-api.env server/main.mjs &
-npm --prefix app run dev                                          # http://localhost:5180
 ```
 
-**Bằng Docker:** `compose.yaml` dựng cổng (Caddy); API chạy từ `server/Dockerfile` với tệp env của bạn.
+Nếu đóng góp vào bản đang phát triển, checkout `main` thay cho tag. Không cần checkout Junctura Health chỉ để build giao diện.
+
+### 2. Chọn cách chạy
+
+**Kiểm tra cổng công khai, không cần DX-OS:** dùng mục [Kiểm tra nhanh không cần stack](docs/PORTAL.md#kiểm-tra-nhanh-không-cần-stack) để chạy backend với cấu hình mẫu và gọi `GET /api/pack`. Kiểm tra này chỉ xác nhận phép chiếu công khai của gói, không kiểm tra đăng nhập, quyền hay chạy quy trình.
+
+**Chạy đầy đủ với DX-OS:** dựng [Tầng 1](https://github.com/vku2-open-source-2026/junctura-dxos), rồi theo [Cổng và cấu hình đăng nhập](docs/PORTAL.md) để chuẩn bị `.junctura/portal-api.env` cùng cấu hình công khai của trình duyệt. Với suite Y tế, lệnh `npm run demo:setup` trong repo Junctura Health tạo môi trường đăng ký và tệp env cho backend. Chọn đúng thư mục gói bằng `JUNCTURA_PACK_DIR`; với luồng hồ sơ liên thông mới dùng chế độ `same-client` và đăng ký đúng origin/redirect. Không commit env đã điền hoặc đưa secret vào cấu hình trình duyệt.
+
+Sau khi cấu hình, mở hai terminal ở thư mục Workspace:
 
 ```sh
+# Terminal 1: backend mặc định 127.0.0.1:5190
+node --env-file=.junctura/portal-api.env server/main.mjs
+```
+
+```sh
+# Terminal 2: cổng web tại http://localhost:5180
+npm --prefix app run dev
+```
+
+Mở `http://localhost:5180`, xem danh mục công khai trước, rồi đăng nhập bằng vai demo để kiểm tra **Việc hôm nay** và **Mở hồ sơ mới**. Nếu danh mục tải nhưng màn hình nghiệp vụ không tải, hai đường này kiểm tra các thành phần khác nhau; đối chiếu cấu hình DX-OS và quyền của tài khoản theo tài liệu cổng.
+
+**Chạy bằng Docker:** sau khi chuẩn bị tệp env và địa chỉ DX-OS mà container truy cập được theo [hướng dẫn Docker](docs/PORTAL.md#docker):
+
+```sh
+docker compose config --quiet
 docker compose up -d --build
 ```
 
-Các bước đầy đủ cho người vận hành, kể cả cấp tư cách thành viên đơn vị và chạy thử toàn bộ suite: [docs/PORTAL.md](docs/PORTAL.md) · [docs/RUNBOOK.md](docs/RUNBOOK.md). Mọi biến môi trường có mẫu ở [`.env.example`](.env.example).
-
-### Kiểm tra
+### 3. Kiểm thử và build
 
 ```sh
-npm --prefix packages/ui test && npm --prefix packages/ui run typecheck
+npm --prefix packages/ui test
+npm --prefix packages/ui run typecheck
 npm --prefix server test
-npm --prefix app test && npm --prefix app run typecheck && npm --prefix app run build
-npm run check:neutral && npm run check:storage && npm run test:guards
+npm --prefix app run typecheck
+npm --prefix app test
+npm --prefix app run build
+npm run check:neutral
+npm run check:storage
+npm run test:guards
 ```
 
-### Hướng dẫn theo vai trò
+Các lệnh này không thay thế kiểm thử tích hợp có DX-OS. Xem [báo cáo nghiệm thu](docs/ACCEPTANCE.md) để biết môi trường, các ca đã chạy và các ca chưa chạy.
 
-| Vai trò | Làm gì |
+## Kiến trúc và API
+
+![Sơ đồ ranh giới giữa Tầng 1, Workspace và ứng dụng ngành](docs/images/architecture.svg)
+
+- **Trình duyệt:** `app/` (React, Vite, TypeScript) hiển thị cấu hình ngành và gọi backend cùng origin. Các thành phần giao diện dùng chung ở `packages/ui/`.
+- **Workspace API:** `server/` (Node.js) xác minh phiên, kiểm tra ngữ cảnh người dùng và đơn vị, rồi gọi DX-OS. Việc mở/hoàn tất hồ sơ dùng `Idempotency-Key` để gửi lại an toàn. Trạng thái quy trình, bản ghi nghiệp vụ và tệp do DX-OS giữ.
+- **Cấu hình và đóng gói:** `examples/packs/` có các gói mẫu; `scripts/` có kiểm tra ranh giới lưu trữ, tính trung lập ngành và công cụ đóng gói.
+
+`GET /api/pack` là đường công khai chỉ đọc để xem phép chiếu gói. Các tuyến nghiệp vụ yêu cầu xác thực. API cho ứng dụng Tầng 3 là **hợp đồng dự thảo**; tài liệu phân biệt tuyến đã có với tuyến dự kiến. [Hướng dẫn API](docs/API.md) · [OpenAPI 3.1](docs/contracts/workspace-api.openapi.json).
+
+## Tài liệu kỹ thuật
+
+| Khi cần | Đọc |
 | --- | --- |
-| Nhân viên đơn vị gửi | **Hồ sơ liên thông → Mở hồ sơ mới**: chọn quy trình và đơn vị nhận, nêu lý do và mức ưu tiên; theo dõi ở **Danh sách hồ sơ**. Không nhập dữ liệu nhạy cảm vào ô mô tả: hồ sơ chỉ mang mã tham chiếu |
-| Nhân viên đơn vị nhận | **Việc hôm nay**: nhận bước được giao, chọn quyết định (tiếp nhận, điều trị, từ chối kèm lý do), điền biểu mẫu của bước |
-| Người đăng bảng tin | Thuộc nhóm đăng tin của đơn vị đăng tin: đăng, ghim, chọn người nhận (toàn bộ, một đơn vị, một nhóm) |
-| Người vận hành | Cài cấu hình ngành, cấp tư cách thành viên đơn vị qua API Directory của DX-OS, đặt biến môi trường: [docs/PORTAL.md](docs/PORTAL.md) |
+| Cổng web, môi trường, Docker, OIDC | [Cổng và triển khai](docs/PORTAL.md) |
+| Phân quyền người dùng và đơn vị | [Vai trò và quyền](docs/ROLES.md) |
+| Viết pack, khai biểu mẫu và BPMN | [Định dạng cấu hình ngành](docs/PACK_FORMAT.md) |
+| Kiểm thử tích hợp và phạm vi bằng chứng | [Nghiệm thu](docs/ACCEPTANCE.md) |
+| Những gì thay đổi giữa các bản | [Changelog](CHANGELOG.md) · [Releases](https://github.com/vku2-open-source-2026/junctura-workspace/releases) |
 
-## API chính
+## Đóng góp và giấy phép
 
-API cho ứng dụng Tầng 3 đi qua `/api` của Workspace, xác thực bằng `Authorization: Bearer <token>` của người dùng (trừ `GET /api/pack`).
+Báo lỗi và góp ý qua [GitHub Issues](https://github.com/vku2-open-source-2026/junctura-workspace/issues). Xem [hướng dẫn đóng góp](CONTRIBUTING.md) trước khi gửi thay đổi; báo vấn đề bảo mật theo [SECURITY.md](SECURITY.md).
 
-| Nhóm | Endpoint tiêu biểu |
-| --- | --- |
-| Hồ sơ | `GET·POST /api/cases` · `GET /api/cases/{caseId}` · `…/history` · `…/notes` · `…/files` |
-| Việc | `GET /api/tasks` · `POST /api/tasks/{taskId}/claim` · `POST /api/tasks/{taskId}/complete` · `GET /api/tasks/events` |
-| Bảng tin | `GET·POST /api/notices` · `POST /api/notices/{noticeId}/pin` |
-| Danh bạ và tài liệu | `GET /api/directory` · `GET·POST /api/documents` · `GET /api/search` |
-| Cấu hình ngành | `GET /api/pack` (công khai) · `GET /api/me` |
-
-Lệnh tạo và hoàn tất việc cần `Idempotency-Key`. Đặc tả đầy đủ: [docs/API.md](docs/API.md) · [OpenAPI](docs/contracts/workspace-api.openapi.json).
-
-## Tài liệu
-
-| | |
-| --- | --- |
-| [Cổng và biến môi trường](docs/PORTAL.md) | Cổng, backend, cấp tư cách thành viên, chế độ đăng nhập |
-| [API Workspace](docs/API.md) | Hợp đồng cho Tầng 3 và các route của cổng |
-| [Vai trò và quyền](docs/ROLES.md) | Ai được đăng thông báo, ai cấp vai trò, vì sao Tầng 1 không giữ vai trò nghiệp vụ |
-| [Định dạng cấu hình ngành](docs/PACK_FORMAT.md) | Định dạng v1 và cách kiểm tra |
-| [Nghiệm thu](docs/ACCEPTANCE.md) | Kết quả chạy trên stack thật |
-| [Runbook](docs/RUNBOOK.md) · [Kế hoạch Tầng 2](docs/PLAN.md) | Chạy thử toàn bộ suite; kế hoạch triển khai |
-| [Đóng góp](CONTRIBUTING.md) · [Lịch sử thay đổi](CHANGELOG.md) · [Bảo mật](SECURITY.md) | Quy trình, phiên bản, báo lỗ hổng |
-
-## Cấu trúc thư mục
-
-```text
-app/            Cổng web (React, Vite, TypeScript)
-packages/ui/    Thư viện giao diện dùng chung @junctura/ui
-server/         API /api (Node 24): xác minh, quyền, ghi vào Tầng 1, giới hạn tần suất
-examples/       Hai cấu hình ngành mẫu (education, health) và ví dụ gọi API; chỉ dữ liệu tổng hợp
-schemas/        JSON Schema cho định dạng cấu hình ngành
-scripts/        Kiểm tra trung lập ngành, lưu trữ, hợp đồng, nghiệm thu, đóng gói phát hành
-docs/           Cổng, API, định dạng, nghiệm thu, kế hoạch, hình minh hoạ
-evidence/       Nhật ký nghiệm thu đã ẩn thông tin
-```
-
-## Đóng góp
-
-Báo lỗi và đề xuất tại [Issues](https://github.com/vku2-open-source-2026/junctura-workspace/issues); trước khi gửi Pull Request, đọc [CONTRIBUTING.md](CONTRIBUTING.md). CI từ chối commit mang danh tính bot hoặc công cụ, trailer đồng tác giả và dòng ghi nguồn công cụ trong commit hoặc PR.
-
-## Giấy phép
-
-Phát hành theo [Apache License 2.0](LICENSE), Copyright 2026 Junctura Contributors. Mỗi tệp mã nguồn ghi giấy phép bằng tiêu đề [SPDX](https://spdx.dev/); danh sách và nghĩa vụ của thành phần bên thứ ba ở [THIRD-PARTY.md](THIRD-PARTY.md) và [NOTICE](NOTICE).
+Mã nguồn phát hành theo [Apache License 2.0](LICENSE). Xem [NOTICE](NOTICE) và [danh sách thành phần bên thứ ba](THIRD-PARTY.md).
