@@ -45,7 +45,7 @@ function PackOpenFields({ fields, values, onChange }: {
           return (
             <SelectField key={field.id} {...common}
               options={(field.options ?? []).map(option => ({ value: option, label: option }))}
-              placeholder={field.required ? undefined : "—"}
+              placeholder={field.required ? s.selectPlaceholder : "—"}
               onChange={event => onChange(field.id, event.target.value)} />
           );
         }

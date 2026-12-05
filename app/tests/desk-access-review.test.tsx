@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Junctura Contributors
 // SPDX-License-Identifier: Apache-2.0
-import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DeskApi } from "../src/desk";
 import { DATA_ROUTES, dataPageFor } from "../src/desk/d";
 import type {
@@ -10,7 +10,7 @@ import type {
   ExceptionalAccessReviewResult,
 } from "../src/desk/d/logic";
 import { dataStrings as d } from "../src/desk/d/strings";
-import { EDUCATION_PACK, renderDeskPack, staffOf } from "./helpers";
+import { EDUCATION_PACK, fieldLabel, renderDeskPack, staffOf } from "./helpers";
 
 afterEach(() => { window.location.hash = ""; });
 
@@ -105,7 +105,10 @@ describe("exceptional access review page", () => {
     await screen.findByText(pending().justification);
     expect(fake.gets.filter(path => path.startsWith("/api/exceptional-accesses"))).toEqual(["/api/exceptional-accesses"]);
     expect(await screen.findByText("Phòng Điều hành · 2")).toBeTruthy();
-    expect(screen.getByText(pending().executionId)).toBeTruthy();
+    expect(screen.getByText("55555555…5555")).toBeTruthy();
+    expect(screen.getByRole("main").textContent).not.toContain(PENDING_ID);
+    expect(screen.getByRole("main").textContent).not.toContain(REVIEWED_ID);
+    expect(screen.getByRole("main").textContent).not.toContain(pending().capabilityId);
     expect(screen.getByText(pending().actor)).toBeTruthy();
     expect(screen.getByText(reviewed().reason!)).toBeTruthy();
     expect(screen.getByText(d.review.statePending)).toBeTruthy();
@@ -113,16 +116,48 @@ describe("exceptional access review page", () => {
     expect(screen.getByText(d.review.reviewerUnknown)).toBeTruthy();
   });
 
+  it("copies the full access id from its shortened reference", async () => {
+    const writeText = vi.fn(async () => {});
+    const clipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    try {
+      renderPage(makeApi({ items: [pending()] }).api);
+      fireEvent.click(await screen.findByRole("button", { name: "Sao chép mã lượt truy cập" }));
+      expect(writeText).toHaveBeenCalledWith(PENDING_ID);
+      expect(await screen.findByRole("button", { name: "Đã sao chép mã lượt truy cập" })).toBeTruthy();
+    } finally {
+      if (clipboard) Object.defineProperty(navigator, "clipboard", clipboard);
+      else Reflect.deleteProperty(navigator, "clipboard");
+    }
+  });
+
   it("saves a conclusion and shows the access, decision and verified reviewer", async () => {
     const fake = makeApi();
     renderPage(fake.api);
     await screen.findByText(pending().justification);
 
-    fireEvent.change(screen.getByLabelText(d.review.decisionLabel), { target: { value: "invalid" } });
+    const decision = screen.getByLabelText(fieldLabel(d.review.decisionLabel)) as HTMLSelectElement;
+    expect(decision.value).toBe("");
+    expect(decision.selectedOptions[0].textContent).toBe(d.review.decisionPlaceholder);
     fireEvent.change(screen.getByLabelText(d.review.reasonLabel), {
       target: { value: "Không có phiếu yêu cầu tương ứng." },
     });
-    fireEvent.click(screen.getByRole("button", { name: d.review.submit }));
+    const submit = screen.getByRole("button", { name: d.review.submit });
+    fireEvent.click(submit);
+    expect(fake.posts).toHaveLength(0);
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    fireEvent.change(decision, { target: { value: "invalid" } });
+    fireEvent.click(submit);
+    const confirmation = await screen.findByRole("dialog", { name: d.review.confirmTitle });
+    expect(within(confirmation).getByText(d.review.decisionInvalid)).toBeTruthy();
+    expect(within(confirmation).getByText("Không có phiếu yêu cầu tương ứng.")).toBeTruthy();
+    expect(fake.posts).toHaveLength(0);
+    fireEvent.click(within(confirmation).getByRole("button", { name: "Huỷ" }));
+    expect(fake.posts).toHaveLength(0);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(submit);
+    fireEvent.click(within(await screen.findByRole("dialog", { name: d.review.confirmTitle })).getByRole("button", { name: d.review.confirmSubmit }));
 
     await waitFor(() => expect(fake.posts).toEqual([{
       path: `/api/exceptional-accesses/${PENDING_ID}/review`,
@@ -139,6 +174,7 @@ describe("exceptional access review page", () => {
     const fake = makeApi();
     renderPage(fake.api);
     await screen.findByText(pending().justification);
+    fireEvent.change(screen.getByLabelText(fieldLabel(d.review.decisionLabel)), { target: { value: "valid" } });
     fireEvent.click(screen.getByRole("button", { name: d.review.submit }));
     expect(await screen.findByText(d.review.invalid)).toBeTruthy();
     expect(fake.posts).toHaveLength(0);

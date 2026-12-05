@@ -535,6 +535,32 @@ describe("today task inbox", () => {
     await waitFor(() => expect(screen.queryByRole("link", { name: TASK_MINE.name })).toBeNull());
   });
 
+  it("keeps a required task select empty until the staff chooses an option", async () => {
+    const api = makeTaskApi({ tasks: [TASK_MINE] });
+    const pack: typeof EDUCATION_PACK = {
+      ...EDUCATION_PACK,
+      workflows: EDUCATION_PACK.workflows.map(workflow => ({
+        ...workflow,
+        steps: workflow.steps.map(step => step.id === TASK_MINE.stepKey ? {
+          ...step,
+          form: { fields: [{ id: "ket-qua", label: "Kết quả tiếp nhận", type: "select", required: true, options: ["Đủ", "Thiếu"] }] },
+        } : step),
+      })),
+    };
+    renderDeskPack(pack, staffOf("phong-giao-duc", ["/phong-giao-duc/van-thu"]), <TodayPage />, api.api);
+    const select = await screen.findByLabelText(fieldLabel("Kết quả tiếp nhận")) as HTMLSelectElement;
+    expect(select.value).toBe("");
+    expect(select.selectedOptions[0].textContent).toBe(s.selectPlaceholder);
+    expect(select.checkValidity()).toBe(false);
+    fireEvent.change(screen.getByLabelText(fieldLabel(s.today.decisionLabel)), { target: { value: "tiep-nhan" } });
+    const submit = screen.getByRole("button", { name: s.today.submit });
+    fireEvent.click(submit);
+    expect(api.posts).toHaveLength(0);
+    fireEvent.change(select, { target: { value: "Đủ" } });
+    fireEvent.click(submit);
+    await waitFor(() => expect(api.posts[0]?.body).toMatchObject({ form: { "ket-qua": "Đủ" } }));
+  });
+
   it("requires a reason when the selected pack decision declares one", async () => {
     const api = makeTaskApi({ tasks: [TASK_MINE] });
     renderToday(api.api);

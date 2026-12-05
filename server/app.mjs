@@ -556,6 +556,7 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, rol
     const match = /^Bearer (\S+)$/.exec(String(req.headers.authorization ?? ""));
     if (!match) throw new ApiError(401, "unauthorized");
     const claims = await verifyToken(match[1]);
+    const isProfile = url.pathname === "/api/me" && req.method === "GET";
     if (url.pathname === "/api/unit-names" && req.method === "GET") checkQuery(url.searchParams, []);
     // `unit` is the DX-OS audit filter on inspection routes, so the portal
     // unit selection there travels as `portalUnit`; the directory takes no
@@ -564,6 +565,11 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, rol
       ? url.searchParams.get("portalUnit")
       : url.pathname === "/api/directory" ? null : url.searchParams.get("unit");
     const outcome = await staffFor(match[1], claims, requestedUnit);
+    if (isProfile && requestedUnit === null && !outcome.ok && outcome.units) {
+      throw new ApiError(outcome.status, outcome.code, {
+        units: outcome.units.map(id => ({ id, name: unitNames.find(unit => unit.id === id)?.name ?? null })),
+      });
+    }
     if (!outcome.ok) throw new ApiError(outcome.status, outcome.code);
     return { staff: outcome.staff, token: match[1], subject: typeof claims?.sub === "string" ? claims.sub : null };
   }

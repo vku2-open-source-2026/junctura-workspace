@@ -1,15 +1,15 @@
 // SPDX-FileCopyrightText: 2026 Junctura Contributors
 // SPDX-License-Identifier: Apache-2.0
-import { SignInPage, Skeleton } from "@junctura/ui";
+import { Button, Card, SelectField, SignInPage, Skeleton } from "@junctura/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { configureApi, getBlob, getJson, patchJson, postBytes, postForm, postJson, streamEvents } from "./api";
+import { ApiError, configureApi, getBlob, getJson, patchJson, postBytes, postForm, postJson, streamEvents } from "./api";
 import { auth, handleCallback, login, refreshSession, signOut, useSession } from "./auth";
-import { isDeskApiError, type DeskDirectoryCache } from "./desk/context";
+import { readableIdentifier, type DeskDirectoryCache } from "./desk/context";
 import { loadConfig, type PortalConfig } from "./config";
 import { ASSISTANT_ROUTE, DeskNotFound, DeskProvider, deskPageFor, isDeskRoute, type DeskApi } from "./desk";
 import { PublicHome } from "./pages/PublicHome";
 import { useHashRoute } from "./router";
-import { fetchStaffProfile, type Staff } from "./session";
+import { fetchStaffProfile, staffUnitsFromMe, type Staff, type StaffUnit } from "./session";
 import { PackProvider } from "./pack/data";
 import { RecordTypeDetailPage, RecordTypesPage, UnitsPage, WorkflowsPage } from "./space";
 import { strings } from "./strings";
@@ -39,38 +39,75 @@ function Splash() {
 /**
  * The signed-in gate of the desk: the backend resolves the caller's verified
  * Directory membership (`GET /api/me`); there is no client-side account list.
- * A refusal (403) means this account is not staff of the portal; any other
- * failure keeps a visible error with a retry, never a silent loading screen.
+ * A multi-unit account explicitly selects its unit before entering the desk.
  */
 function StaffGate({ config, children }: { config: PortalConfig; children: (staff: Staff) => React.ReactNode }) {
-  const [state, setState] = useState<"loading" | "ok" | "refused" | "failed">("loading");
+  const [state, setState] = useState<"loading" | "ok" | "choose" | "refused" | "failed">("loading");
   const [staff, setStaff] = useState<Staff | null>(null);
+  const [unit, setUnit] = useState(auth.chosenUnit);
+  const [units, setUnits] = useState<StaffUnit[]>([]);
+  const [selection, setSelection] = useState("");
 
   useEffect(() => {
     let live = true;
     setState("loading");
-    fetchStaffProfile(getJson)
+    fetchStaffProfile(getJson, unit?.id)
       .then(profile => {
         if (!live) return;
-        if (profile) {
-          setStaff(profile);
-          setState("ok");
-        } else {
-          setState("refused");
+        if (!profile || (unit && profile.facility !== unit.id)) {
+          setState("failed");
+          return;
         }
+        auth.chooseUnit(unit);
+        setStaff(unit ? { ...profile, unitName: unit.name ?? readableIdentifier(unit.id) } : profile);
+        setState("ok");
       })
       .catch(error => {
-        if (!live) return;
-        // A 401 already ended the session (back to sign-in); anything else shows
-        // the failure instead of waiting forever. A 403 is the refusal of a
-        // non-staff account, distinct from an unusable backend.
-        if (!auth.get()) return;
-        setState(isDeskApiError(error) && error.status === 403 ? "refused" : "failed");
+        if (!live || !auth.get()) return;
+        if (error instanceof ApiError && error.status === 403) {
+          if (unit) {
+            auth.chooseUnit(null);
+            setUnit(null);
+            setSelection("");
+            return;
+          }
+          if (error.details?.units !== undefined) {
+            const choices = staffUnitsFromMe(error.details);
+            if (choices) setUnits(choices);
+            setState(choices ? "choose" : "failed");
+            return;
+          }
+          setState("refused");
+        } else {
+          setState("failed");
+        }
       });
     return () => { live = false; };
-  }, []);
+  }, [unit]);
 
   if (state === "ok" && staff) return <>{children(staff)}</>;
+  if (state === "choose") {
+    return (
+      <main id="main" className="grid min-h-dvh place-items-center bg-app px-4 py-8 text-ink">
+        <Card title={strings.signIn.unitTitle} className="w-full max-w-md">
+          <form className="grid gap-4" onSubmit={event => {
+            event.preventDefault();
+            const choice = units.find(candidate => candidate.id === selection);
+            if (choice) setUnit(choice);
+          }}>
+            <p className="text-sm text-ink-2">{strings.signIn.unitHelp}</p>
+            <SelectField label={strings.signIn.unitLabel} placeholder={strings.signIn.unitPlaceholder}
+              value={selection} onChange={event => setSelection(event.target.value)} required
+              options={units.map(({ id, name }) => ({ value: id, label: name ?? readableIdentifier(id) }))} />
+            <div className="flex flex-wrap gap-2">
+              <Button type="submit">{strings.signIn.unitContinue}</Button>
+              <Button variant="secondary" onClick={() => { void signOut(config); }}>{strings.signIn.signOut}</Button>
+            </div>
+          </form>
+        </Card>
+      </main>
+    );
+  }
   if (state === "refused") {
     return (
       <SignInPage product={strings.app.name} title={strings.signIn.title} subtitle={strings.signIn.notStaff}

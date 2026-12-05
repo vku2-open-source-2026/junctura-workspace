@@ -271,6 +271,7 @@ function SameClientDetail({ id }: { id: string }) {
   const [sendingNote, setSendingNote] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [fileMessage, setFileMessage] = useState<string | null>(null);
+  const fileUploaded = fileMessage === s.detail.files.uploaded;
   const [uploading, setUploading] = useState(false);
   const noteAttempt = useRef<{ body: string; key: string } | null>(null);
   const fileAttempt = useRef<{ file: File; key: string } | null>(null);
@@ -644,7 +645,11 @@ function SameClientDetail({ id }: { id: string }) {
                 className="mt-1 block w-full rounded-lg border border-control bg-surface px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-brand-soft file:px-3 file:py-1 file:text-sm file:font-medium file:text-brand"
               />
             </label>
-            {fileMessage && <p id="case-file-message" role="alert" className="text-sm text-danger">{fileMessage}</p>}
+            {fileMessage && (
+              <p id="case-file-message" role={fileUploaded ? "status" : "alert"} className={fileUploaded ? "text-sm text-ok" : "text-sm text-danger"}>
+                {fileMessage}
+              </p>
+            )}
             <Button type="submit" loading={uploading}>{uploading ? s.detail.files.submitting : s.detail.files.submit}</Button>
           </form>
         </div>

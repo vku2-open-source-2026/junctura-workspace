@@ -313,6 +313,31 @@ describe("same-client open form", () => {
     await waitFor(() => expect(window.location.hash).toBe(`#/ho-so/${CASE_ID}`));
   });
 
+  it("requires a deliberate selection for a required case field", async () => {
+    const workflow = healthOptions.workflows[0];
+    const options: CaseOptions = { ...healthOptions, workflows: [{
+      ...workflow,
+      openForm: { fields: workflow.openForm.fields.map(field => field.type === "select" ? { ...field, required: true } : field) },
+    }] };
+    const api = makeApi({
+      get: path => path === "/api/cases/options" ? options : {},
+      post: () => summary(CASE_ID),
+    });
+    renderSameClient(HEALTH_PACK, <OpenCasePage />, api.api, staffOf("tram-y-te-y", ["/tram-y-te-y/y-ta"]));
+    const select = await screen.findByLabelText(fieldLabel("Mức ưu tiên")) as HTMLSelectElement;
+    expect(select.value).toBe("");
+    expect(select.selectedOptions[0].textContent).toBe(s.selectPlaceholder);
+    fireEvent.change(screen.getByLabelText(fieldLabel(s.openCase.subject)), { target: { value: SUBJECT_TEXT } });
+    fireEvent.change(screen.getByLabelText(fieldLabel("Lý do chuyển tuyến")), { target: { value: "Cần chuyển hồ sơ" } });
+    const submit = screen.getByRole("button", { name: s.openCase.submit });
+    fireEvent.click(submit);
+    await screen.findByText(s.openCase.requiredEmpty);
+    expect(api.posts).toHaveLength(0);
+    fireEvent.change(select, { target: { value: "Thường" } });
+    fireEvent.click(submit);
+    await waitFor(() => expect(api.posts[0]?.body).toMatchObject({ input: { "muc-uu-tien": "Thường" } }));
+  });
+
   it("disables the submit for a workflow without any eligible receiver unit", async () => {
     const api = makeApi({
       get: path => (path === "/api/cases/options"
@@ -520,7 +545,9 @@ describe("same-client case detail", () => {
     const file = new File(["pdf"], "giay-xac-nhan.pdf", { type: "application/pdf" });
     fireEvent.change(input, { target: { files: [file] } });
     fireEvent.click(screen.getByRole("button", { name: s.detail.files.submit }));
-    await screen.findByText(s.detail.files.failed);
+    const failure = await screen.findByText(s.detail.files.failed);
+    expect(failure.getAttribute("role")).toBe("alert");
+    expect(failure.classList.contains("text-danger")).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: s.detail.files.submit }));
     await waitFor(() => expect(api.forms).toHaveLength(2));
     expect(api.forms[0].path).toBe(`/api/cases/${CASE_ID}/files`);
@@ -531,7 +558,9 @@ describe("same-client case detail", () => {
     fireEvent.click(screen.getByRole("button", { name: s.detail.files.submit }));
     await waitFor(() => expect(api.forms).toHaveLength(3));
     await screen.findByText("giay-xac-nhan.pdf");
-    expect(screen.getByText(s.detail.files.uploaded)).toBeTruthy();
+    const success = screen.getByText(s.detail.files.uploaded);
+    expect(success.getAttribute("role")).toBe("status");
+    expect(success.classList.contains("text-ok")).toBe(true);
   });
 
   it("shows the scan-rejection message for an attachment whose scan failed", async () => {

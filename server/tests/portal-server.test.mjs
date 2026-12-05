@@ -262,7 +262,7 @@ test("several verified units fail closed unless the caller names one the members
     expectedTenant: TENANT,
     fetchIdentity: async () => ({ status: 200, body: identityBody({ units, groups, preferredUsername: undefined }) }),
   });
-  assert.deepEqual(await staffFor("t", { sub: "login-42", preferred_username: "ysi" }, null), { ok: false, status: 403, code: "forbidden" }, "several units without an explicit choice fail closed, whatever the order");
+  assert.deepEqual(await staffFor("t", { sub: "login-42", preferred_username: "ysi" }, null), { ok: false, status: 403, code: "forbidden", units }, "several units require an explicit choice");
   assert.deepEqual((await staffFor("t", { sub: "login-42", preferred_username: "ysi" }, "benh-vien")).staff, { username: "ysi", displayName: "Quản trị Sở Y tế", fullName: "Quản trị Sở Y tế", facility: "benh-vien", groups: [`/so-y-te/${BOARD_GROUP}`], roles: [], permissions: [], canPublish: false }, "an explicit unit of the verified membership is honoured");
   assert.deepEqual((await staffFor("t", { sub: "login-42", preferred_username: "ysi" }, "so-y-te")).staff.canPublish, true, "the publication right travels with the selected unit");
   assert.deepEqual(await staffFor("t", { sub: "login-42", preferred_username: "ysi" }, "nha-thuoc"), { ok: false, status: 403, code: "forbidden" }, "a unit outside the verified membership is refused");
@@ -296,6 +296,40 @@ test("GET /api/me exposes the verified fullName alongside the existing username 
   assert.equal(body.fullName, "Nguyễn Văn A");
   assert.equal(body.username, ADMIN.username);
   assert.equal(body.displayName, ADMIN.displayName);
+});
+
+test("GET /api/me offers only eligible verified units, then accepts an explicit choice", async () => {
+  const setup = (provided = deps({ units: ["office", "branch", "excluded"] })) => createApp({
+    ...provided,
+    staffFor: createStaffFor({
+      expectedTenant: TENANT, fetchIdentity: provided.fetchIdentity, facilities: new Set(["office", "branch", "other"]),
+    }),
+    units: [{ id: "office", name: "Văn phòng" }, { id: "other", name: "Đơn vị khác" }],
+  });
+  const app = setup();
+  const request = async (url, handler = app, headers = AUTH) => {
+    let result;
+    await handler({ method: "GET", url, headers }, {
+      writeHead(status) { result = { status }; },
+      end(payload) { result.body = JSON.parse(payload); },
+    });
+    return result;
+  };
+  assert.deepEqual(await request("/api/me"), {
+    status: 403,
+    body: { error: "forbidden", units: [{ id: "office", name: "Văn phòng" }, { id: "branch", name: null }] },
+  });
+  const selected = await request("/api/me?unit=branch");
+  assert.equal(selected.status, 200);
+  assert.equal(selected.body.facility, "branch");
+  assert.deepEqual(await request("/api/me?unit=other"), { status: 403, body: { error: "forbidden" } });
+  assert.deepEqual(await request("/api/me?unit=excluded"), { status: 403, body: { error: "forbidden" } });
+  assert.deepEqual(await request("/api/notices"), { status: 403, body: { error: "forbidden" } });
+  assert.deepEqual(await request("/api/me", setup(deps({ units: [] }))), { status: 403, body: { error: "forbidden" } });
+  assert.deepEqual(await request("/api/me", setup(deps({ units: ["office", "branch"], tokenSub: "other-subject" }))), {
+    status: 403, body: { error: "forbidden" },
+  });
+  assert.deepEqual(await request("/api/me", app, {}), { status: 401, body: { error: "unauthorized" } });
 });
 
 test("GET /api/unit-names requires staff authentication and returns only installed unit labels", async () => {

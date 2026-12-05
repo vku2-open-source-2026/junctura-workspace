@@ -1,0 +1,21 @@
+{
+  "operationId": "getStaffProfile",
+  "scenario": "success",
+  "description": "Hồ sơ nhân viên tại đơn vị đã chọn.",
+  "request": { "query": { "unit": "van-phong" }, "headers": {}, "body": null },
+  "response": {
+    "status": 200,
+    "body": {
+      "username": "nhanvien.a",
+      "displayName": "Nguyễn Văn A",
+      "fullName": "Nguyễn Văn A",
+      "facility": "van-phong",
+      "groups": ["/van-phong/tiep-nhan"],
+      "canPublish": false,
+      "roles": [],
+      "permissions": [],
+      "features": { "assistant": false },
+      "capabilities": { "operations": false, "audit": false, "accessReview": false, "dataMap": false }
+    }
+  }
+}
