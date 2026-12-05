@@ -1,7 +1,7 @@
 <!-- SPDX-FileCopyrightText: 2026 Junctura Contributors -->
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 
-# Runbook chạy Workspace 0.2.1
+# Runbook chạy Workspace 0.6.0
 
 Tài liệu cho người vận hành buổi demo. Ba mức dưới đây tăng dần; mức 1 chỉ cần DX-OS, mức 2 thêm Workspace với từng cấu hình ngành, mức 3 là toàn bộ suite Y tế. Mỗi mức chạy độc lập: dừng stack của mức trước rồi mới chuyển mức để tránh tranh cổng và dữ liệu.
 
@@ -33,12 +33,12 @@ Mở Console ở `http://127.0.0.1:3000/#/getting-started`, API ở `http://127.
 
 Mục tiêu: cùng một bản build Workspace trình bày hai cấu hình ngành khác nhau và mọi nhãn đến từ cấu hình ngành đang cài.
 
-Để dựng lại Workspace `0.2.1` từ [Releases](https://github.com/vku2-open-source-2026/junctura-workspace/releases), tải `junctura-workspace-0.2.1.tar.gz` và tệp checksum cùng tên có hậu tố `.sha256` rồi chạy:
+Để dựng lại Workspace `0.6.0` từ [Releases](https://github.com/vku2-open-source-2026/junctura-workspace/releases), tải `junctura-workspace-0.6.0.tar.gz` và tệp checksum cùng tên có hậu tố `.sha256` rồi chạy:
 
 ```sh
-sha256sum -c junctura-workspace-0.2.1.tar.gz.sha256
-tar -xzf junctura-workspace-0.2.1.tar.gz
-cd junctura-workspace-0.2.1
+sha256sum -c junctura-workspace-0.6.0.tar.gz.sha256
+tar -xzf junctura-workspace-0.6.0.tar.gz
+cd junctura-workspace-0.6.0
 ```
 
 Chuẩn bị một lần trong thư mục Workspace:
@@ -67,7 +67,7 @@ Lặp lại cho từng cấu hình ngành:
 
 Với cấu hình đăng nhập cùng client (`OIDC_PORTAL_MODE=same-client`), cài và kích hoạt gói bằng cùng định danh backend chạy Workspace. Chuẩn bị biến môi trường và quyền vận hành theo [hướng dẫn cài gói](PACK_FORMAT.md#cài-thật-và-kiểm-tra-bản-đã-cài-issue-12). `PACK_DIR` phải trỏ tới thư mục gói mà backend dùng.
 
-Archive của repo Health gắn tag `v0.2.0` chứa **pack `0.1.0`**. Để dựng cùng pack `0.2.0` đang chạy trên live, lấy thư mục `pack/` từ [commit Health `55ac969`](https://github.com/vku2-open-source-2026/junctura-health/tree/55ac969f9398bc2ef9b60b5688687b7a20b1099a/pack). Dùng SHA này khi cần dựng pack từ Git. Archive Health `0.3.0` chứa cùng pack `0.2.0` tại `pack/`.
+Archive của repo Health gắn tag `v0.2.0` chứa **pack `0.1.0`**. Để dựng cùng pack `0.2.0` đang chạy trên live, lấy thư mục `pack/` từ [commit Health `55ac969`](https://github.com/vku2-open-source-2026/junctura-health/tree/55ac969f9398bc2ef9b60b5688687b7a20b1099a/pack). Dùng SHA này khi cần dựng pack từ Git. Archive Health `0.6.0` chứa cùng pack `0.2.0` tại `pack/`.
 
 ```sh
 node scripts/pack-install.mjs "$PACK_DIR"
@@ -100,7 +100,7 @@ Mục tiêu: nhiều ứng dụng Tầng 3 cùng chạy trên một DX-OS, Works
 5. Tắt thử một ứng dụng Tầng 3 (ví dụ ứng dụng của đơn vị nhận) và lặp lại bước xử lý trong Workspace để chứng minh hồ sơ vẫn đi tiếp mà không phụ thuộc ứng dụng đó.
 6. Kết thúc ở `#/dieu-hanh/doi-soat` và `#/dieu-hanh/hau-kiem` bằng tài khoản có quyền đọc audit; dùng tài khoản chỉ xem để mở lại các trang này mà không thay đổi dữ liệu.
 
-Trước buổi thật, chạy `npm run release:package` và `npm run release:verify` ở gốc Workspace để chốt tệp nguồn phát hành, SHA-256 và SBOM. Với bản `0.2.1`, đối chiếu `release/junctura-workspace-0.2.1.tar.gz.sha256` với bản đã ghi trong hồ sơ phát hành. Hoàn tất tag và phát hành trước khi trình diễn.
+Trước buổi thật, chạy `npm run release:package` và `npm run release:verify` ở gốc Workspace để chốt tệp nguồn phát hành, SHA-256 và SBOM. Với bản `0.6.0`, đối chiếu `release/junctura-workspace-0.6.0.tar.gz.sha256` với bản đã ghi trong hồ sơ phát hành. Dùng cùng tag với các thành phần trong [quy ước phát hành Suite](https://github.com/vku2-open-source-2026/junctura-health/blob/main/docs/SUITE.md#phát-hành-đồng-bộ). Hoàn tất tag và phát hành trước khi trình diễn.
 
 ## Tài khoản chỉ xem
 

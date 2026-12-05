@@ -5,6 +5,10 @@
 
 ## [Unreleased]
 
+## [0.6.0]
+
+- Use the shared Junctura Suite version for the component release.
+
 ## [0.2.1]
 
 - Package the public environment template and correct SBOM versions. Preserve font notices in the portal build.
