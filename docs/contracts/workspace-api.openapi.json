@@ -894,12 +894,13 @@
       "get": {
         "operationId": "listDirectory",
         "summary": "Read the shared directory",
-        "description": "Lists unit types, units, a unit's groups or a unit's members under the caller's delegated authority. The current DX-OS deployment blocks this route family for delegated application users and Workspace returns 403. Where DX-OS permits the read, Workspace applies a case- and diacritic-insensitive substring filter to names; the members API supplies the account subject. The unit parameter is required for groups and members.",
+        "description": "Lists unit types, units, a unit's groups or a unit's members under the caller's delegated authority. Select the Workspace unit with portalUnit. The unit parameter identifies the directory unit to look up for groups and members. The current DX-OS deployment blocks this route family for delegated application users and Workspace returns 403. Where DX-OS permits the read, Workspace applies a case- and diacritic-insensitive substring filter to names; the members API supplies the account subject.",
         "tags": ["directory"],
         "security": [{ "userBearer": [] }],
         "x-workspace-status": "implemented",
         "x-workspace-upstream": [
           "verify user token via JWKS",
+          "GET /v1/identity (caller bearer)",
           "POST /v1/token-exchange (exchangeUserToken)",
           "GET /v1/directory/unit-types (listDirectoryUnitType)",
           "GET /v1/directory/units (listDirectoryUnit)",
@@ -910,6 +911,7 @@
           { "$ref": "#/components/parameters/DirectoryType" },
           { "$ref": "#/components/parameters/DirectoryQuery" },
           { "$ref": "#/components/parameters/DirectoryUnit" },
+          { "$ref": "#/components/parameters/PortalUnit" },
           { "$ref": "#/components/parameters/PageLimit" },
           { "$ref": "#/components/parameters/PageCursor" }
         ],
@@ -922,6 +924,28 @@
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
+          "503": { "$ref": "#/components/responses/UpstreamUnavailable" }
+        }
+      }
+    },
+    "/api/unit-names": {
+      "get": {
+        "operationId": "listUnitNames",
+        "summary": "List installed Workspace unit names",
+        "description": "Returns the identifiers and display names of units in the installed pack. The caller must have a verified Workspace unit. This operation is available to staff without directory list permission.",
+        "tags": ["directory"],
+        "security": [{ "userBearer": [] }],
+        "x-workspace-status": "implemented",
+        "x-workspace-upstream": ["GET /v1/identity (caller bearer)"],
+        "parameters": [{ "$ref": "#/components/parameters/PortalUnit" }],
+        "responses": {
+          "200": {
+            "description": "Installed unit names, or an empty list if the pack provides none.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UnitNameList" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
           "503": { "$ref": "#/components/responses/UpstreamUnavailable" }
         }
       }
@@ -2063,6 +2087,25 @@
         "required": ["items", "nextCursor"],
         "additionalProperties": false
       },
+      "UnitNameList": {
+        "type": "object",
+        "required": ["items"],
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "name"],
+              "additionalProperties": false,
+              "properties": {
+                "id": { "$ref": "#/components/schemas/UnitId" },
+                "name": { "type": "string", "minLength": 1 }
+              }
+            }
+          }
+        }
+      },
       "DefinitionKey": {
         "type": "string",
         "pattern": "^[a-z][a-z0-9_]{2,63}$",
@@ -2420,7 +2463,14 @@
         "in": "query",
         "required": false,
         "schema": { "$ref": "#/components/schemas/UnitId" },
-        "description": "Required when type is groups or members."
+        "description": "Directory unit to look up. Required when type is groups or members."
+      },
+      "PortalUnit": {
+        "name": "portalUnit",
+        "in": "query",
+        "required": false,
+        "schema": { "$ref": "#/components/schemas/UnitId" },
+        "description": "Selects an eligible unit from the caller's verified membership. The backend selects a sole eligible unit automatically. With several eligible units and no selection, or with an ineligible selection, the operation returns 403."
       },
       "CaseIdPath": {
         "name": "caseId",

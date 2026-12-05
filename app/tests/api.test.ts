@@ -38,20 +38,22 @@ describe("getJson", () => {
     expect(calls[0].url).toBe("http://127.0.0.1:8080/v1/audit");
     configureApi("");
   });
-  it("uses the chosen unit for Workspace requests and keeps the separate audit filter", async () => {
+  it("uses the chosen unit for Workspace requests and preserves audit and directory filters", async () => {
     auth.set({ accessToken: "token-1" });
     auth.chooseUnit({ id: "office", name: "Văn phòng" });
     stubFetch(() => json(200, {}));
     await getJson("/api/tasks?limit=5");
     await getJson("/api/audit/events?unit=branch");
     await getJson("/api/directory?type=members&unit=branch");
+    await getJson("/api/unit-names");
     await getJson("/api/me");
     auth.clear("logout");
     await getJson("/api/tasks");
     expect(calls.map(call => call.url)).toEqual([
       "/api/tasks?limit=5&unit=office",
       "/api/audit/events?unit=branch&portalUnit=office",
-      "/api/directory?type=members&unit=branch",
+      "/api/directory?type=members&unit=branch&portalUnit=office",
+      "/api/unit-names?portalUnit=office",
       "/api/me",
       "/api/tasks",
     ]);

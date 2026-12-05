@@ -34,8 +34,9 @@ function withChosenUnit(path: string): string {
   const unit = auth.chosenUnit();
   if (!unit || !path.startsWith("/api/")) return path;
   const [pathname] = path.split("?", 1);
-  if (pathname === "/api/me" || pathname === "/api/directory" || pathname === "/api/unit-names") return path;
-  const selector = pathname.startsWith("/api/audit/") ? "portalUnit" : "unit";
+  if (pathname === "/api/me") return path;
+  const usesPortalUnit = pathname.startsWith("/api/audit/") || pathname === "/api/directory" || pathname === "/api/unit-names";
+  const selector = usesPortalUnit ? "portalUnit" : "unit";
   const params = new URLSearchParams(path.slice(pathname.length));
   if (params.has(selector)) return path;
   params.set(selector, unit.id);
