@@ -26,7 +26,7 @@ const exec = promisify(execFile);
 
 /**
  * The pinned pack's canonical id and its two definition keys
- * (`.junctura-health/pack/pack.json`, pack v0.1.0): the record type ids and
+ * (`.junctura-health/pack/pack.json`): the record type ids and
  * the hyphen-free workflow process ids the Workspace depends on, in order.
  * The pack's own group and unit type lists keep evolving with the Health
  * domain and are deliberately not pinned.

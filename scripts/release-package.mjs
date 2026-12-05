@@ -43,9 +43,9 @@ function excluded(name) {
 
 function collect(dir, prefix = "", files = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => compare(a.name, b.name))) {
-    if (excluded(entry.name)) continue;
     const path = join(dir, entry.name);
     const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+    if (rel !== ".env.example" && excluded(entry.name)) continue;
     if (entry.isDirectory()) collect(path, rel, files);
     else if (entry.isFile()) files.push(rel);
     else throw new Error(`unsupported file type in the source tree: ${rel}`);
@@ -99,6 +99,7 @@ function header(name, size) {
 
 function sourceArchive() {
   const files = collect(ROOT).sort(compare);
+  if (!files.includes(".env.example")) throw new Error("missing configuration template .env.example");
   const chunks = [];
   for (const file of files) {
     const bytes = readFileSync(join(ROOT, file));
@@ -156,19 +157,19 @@ function uuidFrom(hex) {
 
 function releaseSbom() {
   const components = new Map();
+  const packages = [[PACKAGE, "application"]];
   for (const dir of ["server", "app", "packages/ui"]) {
     const sbom = npmSbom(join(ROOT, dir));
+    packages.push([JSON.parse(readFileSync(join(ROOT, dir, "package.json"), "utf8")), dir === "app" ? "application" : "library"]);
     for (const component of sbom.components ?? []) {
       const key = component["bom-ref"] ?? `${component.name}@${component.version}`;
       components.set(key, component);
     }
   }
-  for (const component of [
-    { type: "application", name: "junctura-workspace", version: VERSION, "bom-ref": `junctura-workspace@${VERSION}`, purl: `pkg:npm/junctura-workspace@${VERSION}` },
-    { type: "application", name: "junctura-workspace-portal", version: VERSION, "bom-ref": `junctura-workspace-portal@${VERSION}`, purl: `pkg:npm/junctura-workspace-portal@${VERSION}` },
-    { type: "library", name: "junctura-workspace-portal-server", version: VERSION, "bom-ref": `junctura-workspace-portal-server@${VERSION}`, purl: `pkg:npm/junctura-workspace-portal-server@${VERSION}` },
-    { type: "library", name: "@junctura/ui", version: VERSION, "bom-ref": `@junctura/ui@${VERSION}`, purl: `pkg:npm/%40junctura/ui@${VERSION}` },
-  ]) components.set(component["bom-ref"], component);
+  for (const [{ name, version }, type] of packages) {
+    const ref = `${name}@${version}`;
+    components.set(ref, { type, name, version, "bom-ref": ref, purl: `pkg:npm/${name.replace(/^@/, "%40")}@${version}` });
+  }
 
   const bom = {
     $schema: "http://cyclonedx.org/schema/bom-1.5.schema.json",

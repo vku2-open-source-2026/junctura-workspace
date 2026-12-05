@@ -1,6 +1,6 @@
 {
   "name": "junctura-workspace",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "Repo-level CI guards of the Junctura Workspace portal (no dependencies, no build): the sector-neutral and storage boundary checks with their fixture tests, plus the deterministic source release.",
   "license": "Apache-2.0",

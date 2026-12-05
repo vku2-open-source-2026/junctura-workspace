@@ -141,14 +141,19 @@ docker compose up -d --build
 
 Các bước đầy đủ cho người vận hành, kể cả cấp tư cách thành viên đơn vị và chạy thử toàn bộ suite: [docs/PORTAL.md](docs/PORTAL.md) · [docs/RUNBOOK.md](docs/RUNBOOK.md). Mọi biến môi trường có mẫu ở [`.env.example`](.env.example).
 
+Để dựng từ archive mã nguồn, tải đúng phiên bản trong [Runbook](docs/RUNBOOK.md), kiểm tra SHA-256 rồi giải nén. Trong thư mục đã giải nén, bắt đầu từ `npm --prefix packages/ui ci` ở trên. Gói có sẵn `.env.example` để tạo cấu hình portal.
+
+Với gói Health, quy trình bốn vai bắt đầu ở **Mở hồ sơ mới** trong Workspace. Sau khi cài và kích hoạt pack, tài khoản trạm y tế chọn quy trình và đơn vị nhận. Theo dõi cùng mã hồ sơ qua tiếp nhận, khám, phản hồi và đối soát ở Core. Luồng gửi phiếu từ Clinic sang Hospital có [hướng dẫn riêng](https://github.com/vku2-open-source-2026/junctura-health/blob/main/docs/SUITE.md#luồng-chuyển-tuyến-để-demo).
+
 ### Kiểm tra
 
 ```sh
 npm --prefix packages/ui test && npm --prefix packages/ui run typecheck
 npm --prefix server test
 npm --prefix app test && npm --prefix app run typecheck && npm --prefix app run build
-npm run check:neutral && npm run check:storage && npm run test:guards
 ```
+
+Trong checkout Git, chạy thêm `npm run check:neutral`, `npm run check:storage` và `npm run test:guards` để kiểm tra các ràng buộc của kho mã.
 
 ### Hướng dẫn theo vai trò
 
