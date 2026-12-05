@@ -20,7 +20,7 @@ import { PortalApp } from "../src/App";
 import { auth } from "../src/auth";
 import { CaseDetailPage, ExecutionsPage, OpenCasePage, type DeskApi } from "../src/desk";
 import { deskStrings as s } from "../src/desk/strings";
-import type { CaseAttachment, CaseNoteEntry, CaseOptions, CaseSummary } from "../src/desk/data";
+import type { CaseAttachment, CaseNoteEntry, CaseOptions, CaseSummary, Task } from "../src/desk/data";
 import { EDUCATION_PACK, HEALTH_PACK, EDUCATION_OFFICER, fieldLabel, renderDeskPack, staffOf, workflowOf } from "./helpers";
 
 afterEach(() => {
@@ -208,6 +208,7 @@ const detailPaths = (caseId: string) => [
 ];
 
 const detailGet = (caseId: string) => (path: string): unknown => {
+  if (path === "/api/tasks?limit=100") return { items: [], nextCursor: null };
   if (path === `/api/cases/${caseId}`) return DETAIL;
   if (path === `/api/cases/${caseId}/history`) return HISTORY;
   if (path === `/api/cases/${caseId}/notes?limit=100`) return NOTES;
@@ -460,6 +461,95 @@ describe("same-client case detail", () => {
     expect(screen.queryByRole("button", { name: s.detail.recordDetails })).toBeNull();
     expect(screen.queryByRole("button", { name: new RegExp(s.detail.completeStep) })).toBeNull();
     expect(screen.getByRole("link", { name: `← ${s.detail.backToList}` }).getAttribute("href")).toBe("#/ho-so");
+  });
+
+  it("shows completed form values and file references inside the step's timeline entry", async () => {
+    const workflow = workflowOf(EDUCATION_PACK, "capbansaohocba");
+    const api = makeApi({
+      get: path => {
+        if (path === `/api/cases/${CASE_ID}`) return { ...DETAIL, recordType: workflow.recordType, input: {} };
+        if (path === `/api/cases/${CASE_ID}/history`) return {
+          ...HISTORY,
+          items: [{
+            ...HISTORY.items[0], stepKey: "cap-ban-sao", decision: "dong-y-cap",
+            form: { "so-vao-so": "07/2026", "so-ban": 0 },
+            files: [{ fieldId: "ban-sao-hoc-ba", objectId: FILE.id }],
+          }],
+        };
+        return detailGet(CASE_ID)(path);
+      },
+    });
+    renderSameClient(EDUCATION_PACK, <CaseDetailPage id={CASE_ID} />, api.api);
+    const timeline = within(await screen.findByRole("list", { name: s.detail.timeline.label }));
+    const step = within(timeline.getByText("Đồng ý cấp bản sao").closest("li")!);
+    expect(step.getByText("Số vào sổ cấp bản sao")).toBeTruthy();
+    expect(step.getByText("07/2026")).toBeTruthy();
+    expect(step.getByText("0")).toBeTruthy();
+    expect(step.getByText("Tệp bản sao học bạ")).toBeTruthy();
+    expect(step.getByText(FILE.id)).toBeTruthy();
+    expect(step.queryByRole("button", { name: s.detail.files.download })).toBeNull();
+  });
+
+  it("claims and completes only the current case's task and refreshes its timeline", async () => {
+    const staff = staffOf("phong-giao-duc-huyen-a", ["/phong-giao-duc-huyen-a/lanh-dao"]);
+    const task: Task = {
+      taskId: "task-for-case", taskRef: "task-reference", caseId: CASE_ID, executionId: DETAIL.executionId,
+      definitionKey: EDU_WORKFLOW.id, stepKey: "xet-duyet", name: "Xét duyệt chuyển trường",
+      unit: staff.facility, candidateGroups: ["lanh-dao"], dueAt: null, overdue: false, claimedBy: null, claimedUntil: null,
+    };
+    const other = { ...task, taskId: "task-for-other-case", caseId: CASE_ID_3, stepKey: "other-step", name: "Việc của hồ sơ khác" };
+    let current: Task | null = task;
+    let finishOldPage!: (page: typeof HISTORY) => void;
+    const oldPage = new Promise<typeof HISTORY>(resolve => { finishOldPage = resolve; });
+    const api = makeApi({
+      get: path => {
+        if (path === "/api/tasks?limit=100") return { items: [other], nextCursor: "page-2" };
+        if (path === "/api/tasks?limit=100&cursor=page-2") return { items: current ? [current] : [], nextCursor: null };
+        if (path === `/api/cases/${CASE_ID}/history?cursor=old-page`) return oldPage;
+        if (path === `/api/cases/${CASE_ID}/history`) {
+          return current ? { ...HISTORY, nextCursor: "old-page" } : {
+            items: [{
+              ...HISTORY.items[0], taskId: task.taskId, stepKey: task.stepKey, decision: "chap-nhan",
+              form: { "so-cong-van": "CV-07" },
+            }],
+            nextCursor: null,
+          };
+        }
+        return detailGet(CASE_ID)(path);
+      },
+      post: path => {
+        if (path.endsWith("/claim")) {
+          const claim = { taskId: task.taskId, claimedBy: staff.displayName, claimedUntil: "2099-01-01T00:00:00Z" };
+          current = { ...task, ...claim };
+          return claim;
+        }
+        current = null;
+        return { taskId: task.taskId, caseId: CASE_ID, completionStatus: "pending" };
+      },
+    });
+    renderSameClient(EDUCATION_PACK, <CaseDetailPage id={CASE_ID} />, api.api, staff);
+    const section = within(await screen.findByRole("region", { name: s.detail.currentStep }));
+    await section.findByText(task.name);
+    fireEvent.click(screen.getByRole("button", { name: s.detail.historyLoadMore }));
+    expect(section.queryByText(other.name)).toBeNull();
+    expect(section.queryByRole("button", { name: s.today.submit })).toBeNull();
+    fireEvent.click(section.getByRole("button", { name: s.today.claim }));
+    expect(api.posts[0]).toMatchObject({ path: `/api/tasks/${task.taskId}/claim`, body: { taskRef: task.taskRef } });
+    fireEvent.change(await section.findByLabelText(fieldLabel(s.today.decisionLabel)), { target: { value: "chap-nhan" } });
+    fireEvent.change(section.getByLabelText("Số công văn"), { target: { value: "CV-07" } });
+    fireEvent.click(section.getByRole("button", { name: s.today.submit }));
+    await section.findByText(s.today.completionAccepted);
+    expect(api.posts[1]).toMatchObject({
+      path: `/api/tasks/${task.taskId}/complete`,
+      body: { taskRef: task.taskRef, decision: "chap-nhan", form: { "so-cong-van": "CV-07" } },
+      opts: { idempotencyKey: expect.any(String) },
+    });
+    const timeline = within(screen.getByRole("list", { name: s.detail.timeline.label }));
+    expect(await timeline.findByText("CV-07")).toBeTruthy();
+    await act(async () => finishOldPage({ items: [{ ...HISTORY.items[0], reason: "Trang lịch sử cũ" }], nextCursor: null }));
+    expect(timeline.queryByText("Trang lịch sử cũ")).toBeNull();
+    expect(section.queryByRole("button", { name: s.today.submit })).toBeNull();
+    expect(api.gets.filter(path => path.includes("/notes?"))).toHaveLength(1);
   });
 
   it("links each individual note and attachment detail to its Core record", async () => {

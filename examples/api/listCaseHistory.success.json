@@ -1,18 +1,23 @@
 {
   "operationId": "listCaseHistory",
   "scenario": "success",
-  "description": "Bên tham gia đọc lịch sử các bước đã hoàn tất của hồ sơ.",
+  "description": "Bên tham gia đọc dữ liệu biểu mẫu và mã tệp của bước đã hoàn tất.",
   "request": { "headers": {}, "query": { "limit": "20" }, "body": null },
   "response": {
     "status": 200,
     "body": {
       "items": [{
-        "taskId": "chuyentruong:12:1:task-1",
-        "stepKey": "tiep-nhan-ho-so",
-        "unit": "phong-giao-duc-huyen-a",
-        "decision": "tiep-nhan",
+        "taskId": "capbansaohocba:12:1:task-1",
+        "stepKey": "cap-ban-sao",
+        "unit": "truong-tieu-hoc-a1",
+        "decision": "dong-y-cap",
         "reason": null,
-        "completedAt": "2026-11-27T09:00:00Z"
+        "completedAt": "2026-11-27T09:00:00Z",
+        "form": { "so-vao-so": "07/2026" },
+        "files": [{
+          "fieldId": "ban-sao-hoc-ba",
+          "objectId": "7a2d3e4f-5b6c-4d7e-8f90-1a2b3c4d5e6f"
+        }]
       }],
       "nextCursor": null
     }

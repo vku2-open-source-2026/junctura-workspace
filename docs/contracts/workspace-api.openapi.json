@@ -190,7 +190,7 @@
       "get": {
         "operationId": "listCaseHistory",
         "summary": "List completed steps of a case",
-        "description": "Resolves the exact caseId under the caller's delegated authority and returns completed steps newest first.",
+        "description": "Resolves the exact caseId under the caller's delegated case-read authority and returns confirmed completed steps newest first. Each step may include flat form values and file references from the submitted output. The projection considers up to 32 fields and omits unsupported values or values beyond the 8 KiB combined form and file budget per step.",
         "tags": ["cases"],
         "x-workspace-status": "same-client",
         "x-workspace-upstream": [
@@ -546,14 +546,14 @@
       "get": {
         "operationId": "listTasks",
         "summary": "List the caller's pending step tasks",
-        "description": "Lists pending tasks in the selected verified unit for the caller's candidate groups, deadline ascending with undated tasks last. Pass nextCursor unchanged with the same filters. Each task carries a signed taskRef. Same-client case links use an execution read scoped to the caller; caseId is null if the authorized execution supplies no case UUID or the caller has task access only.",
+        "description": "Lists pending tasks in the selected verified unit for the caller's candidate groups, deadline ascending with undated tasks last. Pass nextCursor unchanged with the same filters. Each task carries a signed taskRef. Same-client case links use an execution read scoped to the caller; caseId is null if the authorized execution supplies no case UUID or the caller has task access only. The optional subject, senderUnit and createdAt are added only for a case that passes the delegated case lookup and has usable case metadata.",
         "tags": ["tasks"],
         "security": [{ "userBearer": [] }],
         "x-workspace-status": "implemented",
         "x-workspace-upstream": [
           "verify user token via JWKS and GET /v1/identity",
           "GET /v1/workflows/tasks (login bearer, selected verified unit, cursor and overdue passed through)",
-          "In same-client mode: POST /v1/token-exchange and GET /v1/identity, then GET /v1/workflows/executions/{executionId} (delegated bearer for participant-scoped case links)"
+          "In same-client mode: POST /v1/token-exchange and GET /v1/identity, then GET /v1/workflows/executions/{executionId} and GET /v1/workflows/executions?caseId= (delegated case links and labels)"
         ],
         "parameters": [
           {
@@ -1542,7 +1542,29 @@
                 "unit": { "$ref": "#/components/schemas/UnitId" },
                 "decision": { "type": ["string", "null"], "minLength": 1, "maxLength": 120 },
                 "reason": { "type": ["string", "null"], "minLength": 1, "maxLength": 500 },
-                "completedAt": { "$ref": "#/components/schemas/DateTime" }
+                "completedAt": { "$ref": "#/components/schemas/DateTime" },
+                "form": {
+                  "type": "object",
+                  "minProperties": 1,
+                  "maxProperties": 32,
+                  "propertyNames": { "$ref": "#/components/schemas/TaskId" },
+                  "additionalProperties": { "type": ["string", "number"], "maxLength": 2000 }
+                },
+                "files": {
+                  "type": "array",
+                  "description": "Object references from file fields in the step form.",
+                  "minItems": 1,
+                  "maxItems": 32,
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "fieldId": { "$ref": "#/components/schemas/TaskId" },
+                      "objectId": { "$ref": "#/components/schemas/Uuid" }
+                    },
+                    "required": ["fieldId", "objectId"],
+                    "additionalProperties": false
+                  }
+                }
               },
               "required": ["taskId", "stepKey", "unit", "completedAt"],
               "additionalProperties": false
@@ -1632,6 +1654,9 @@
             ],
             "description": "Authorized case UUID when DX-OS exposes it, otherwise null."
           },
+          "subject": { "type": "string", "minLength": 1, "maxLength": 255 },
+          "senderUnit": { "$ref": "#/components/schemas/UnitId" },
+          "createdAt": { "$ref": "#/components/schemas/DateTime" },
           "executionId": { "$ref": "#/components/schemas/ExecutionId" },
           "definitionKey": {
             "$ref": "#/components/schemas/DefinitionKey"
