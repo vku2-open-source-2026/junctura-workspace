@@ -234,7 +234,7 @@ async function startMockCore({ identities = {}, seeds = [], faults = {} } = {}) 
       const execution = executionOfId(decodeURIComponent(historyMatch[1]));
       if (!execution || !visibleTo(identity, execution)) return reply(404, { error: "not_found" });
       return reply(200, {
-        items: [{
+        items: execution.history ?? [{
           taskId: `${execution.id}:task-1`, stepKey: execution.stepIds[0] ?? "step",
           unit: execution.receiverUnit, decision: null, reason: null, completedAt: execution.startedAt, actorSubject: "private-subject", group: "private-group",
         }],
@@ -471,6 +471,64 @@ test("education transfer: both participant sides see the same execution; summari
     assert.deepEqual(list.items.map(item => item.caseId), [created.caseId]);
     const history = await (await get(base, `/api/cases/${created.caseId}/history`)).json();
     assert.equal(history.items.length, 1);
+  });
+});
+
+test("completed step history returns bounded form values and object references to case participants", async () => {
+  const setup = await deployment({ packState: EDUCATION, workflowId: "capbansaohocba", definitionId: "capbansaohocba:1:1" });
+  const { workflow, sender, receiver, core, junctura, clock } = setup;
+  const staffGroups = [`/${sender.id}/${workflow.open.role}`];
+  const objectId = "7a2d3e4f-5b6c-4d7e-8f90-1a2b3c4d5e6f";
+  const completedStep = {
+    taskId: "task-completed", stepKey: "cap-ban-sao", unit: receiver.id,
+    decision: "dong-y-cap", reason: null, completedAt: STAMP,
+  };
+  const multibyte = "ấ".repeat(2000);
+  const manyFields = Object.fromEntries(Array.from({ length: 33 }, (_, index) => [`field-${index}`, index]));
+  const seeded = {
+    ...executionOf({
+      workflow, definitionId: "capbansaohocba:1:1", senderId: sender.id, receiverId: receiver.id,
+      input: { subject: "Hồ sơ kiểm thử", openedBy: { displayName: "Người mở", unit: sender.id }, form: {} },
+      overrides: expectedTaskUnits(workflow, sender, receiver),
+    }),
+    history: [
+      {
+        ...completedStep, actorSubject: "private-subject", group: "private-group",
+        output: {
+          internal: "private-output",
+          form: {
+            "so-vao-so": "07/2026", "so-ban": 0, "ban-sao-hoc-ba": objectId,
+            nested: { data: ["private-nested"] }, array: ["private-array"], oversized: "x".repeat(2001),
+            "bang-chu": multibyte, "vuot-ngan-sach": multibyte,
+          },
+        },
+      },
+      { ...completedStep, taskId: "task-legacy", output: { form: { "ban-sao-hoc-ba": "invalid-ref" } } },
+      { ...completedStep, taskId: "task-many-fields", output: { form: manyFields } },
+    ],
+  };
+  core.state.executions.push(seeded);
+  const path = `/api/cases/${seeded.caseId}/history`;
+  await withPortal({ packState: EDUCATION, staffUnit: sender.id, staffGroups, core, junctura, clock }, async request => {
+    assert.equal((await get(request, `/api/cases/${seeded.caseId}`)).status, 200);
+    const response = await get(request, path);
+    assert.equal(response.status, 200);
+    const { items, nextCursor } = await response.json();
+    assert.equal(items.length, 3);
+    assert.deepEqual(items[0], {
+      ...completedStep,
+      form: { "so-vao-so": "07/2026", "so-ban": 0, "bang-chu": multibyte },
+      files: [{ fieldId: "ban-sao-hoc-ba", objectId }],
+    });
+    assert.deepEqual(items[1], { ...completedStep, taskId: "task-legacy" });
+    assert.deepEqual(items[2].form, Object.fromEntries(Object.entries(manyFields).slice(0, 32)));
+    assert.equal(nextCursor, null);
+  });
+  const unrelated = await startMockCore({ identities: { "delegated-good": identityOf({ unit: sender.id, groups: [] }) }, seeds: [seeded] });
+  await withPortal({ packState: EDUCATION, staffUnit: sender.id, staffGroups, core: unrelated, junctura, clock }, async request => {
+    const response = await get(request, path);
+    assert.equal(response.status, 404);
+    assert.deepEqual(await response.json(), { error: "not_found" });
   });
 });
 

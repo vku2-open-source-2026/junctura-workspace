@@ -604,12 +604,12 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, rol
       !task.candidateGroups.some(group => staff.groups.includes(`/${task.unit}/${group}`)))) {
       throw new ApiError(503, "junctura_unavailable");
     }
-    const caseIds = cases && tasks.length
-      ? await cases.taskCaseIds(caller, [...new Set(tasks.map(task => task.executionId))])
+    const taskCases = cases && tasks.length
+      ? await cases.taskCases(caller, [...new Set(tasks.map(task => task.executionId))])
       : new Map();
     const items = tasks.map(task => {
-      const caseId = caseIds.get(task.executionId) ?? null;
-      return { ...task, caseId, taskRef: taskReferences.issue({ ...task, caseId }, subject) };
+      const linkedCase = taskCases.get(task.executionId) ?? { caseId: null };
+      return { ...task, ...linkedCase, taskRef: taskReferences.issue({ ...task, caseId: linkedCase.caseId }, subject) };
     });
     return { items, nextCursor: upstream.nextCursor };
   }

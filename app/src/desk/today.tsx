@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEv
 import { Badge, Button, Card, SelectField, TextAreaField, TextField, formatDateTime } from "@junctura/ui";
 import { fieldsOf, openableWorkflows, recordTypeOf, usePack } from "../pack/data";
 import type { PackFormField, PackStep } from "../pack/types";
-import { isDeskApiError, useDesk, useLabel, type DeskLabel } from "./context";
+import { isDeskApiError, readableIdentifier, useDesk, useLabel } from "./context";
 import {
   type CaseListPage,
   type ExecutionDetail,
@@ -64,14 +64,12 @@ const taskError = (error: unknown): string => {
   return s.today.completeFailed;
 };
 
-function TodayTasks() {
-  const label = useLabel();
+function useTaskInbox(caseId?: string, afterCompletion?: () => void) {
   const { api, staff } = useDesk();
   const [tasks, setTasks] = useState<readonly Task[] | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [claiming, setClaiming] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [view, setView] = useState<"list" | "board">("list");
   const [now, setNow] = useState(Date.now);
   const pending = useRef<Promise<void> | null>(null);
   const needsRefresh = useRef(false);
@@ -88,7 +86,9 @@ function TodayTasks() {
             const items = new Map<string, Task>();
             for (;;) {
               const page = await api.getJson<TaskList>(path);
-              for (const task of page.items) items.set(task.taskId, task);
+              for (const task of page.items) {
+                if (caseId === undefined || task.caseId === caseId) items.set(task.taskId, task);
+              }
               if (!page.nextCursor) break;
               if (cursors.has(page.nextCursor)) throw new Error("Repeated task cursor");
               cursors.add(page.nextCursor);
@@ -106,7 +106,7 @@ function TodayTasks() {
       }
     })();
     return pending.current;
-  }, [api]);
+  }, [api, caseId]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -183,13 +183,50 @@ function TodayTasks() {
     setTasks(current => current?.filter(task => task.taskId !== taskId) ?? current);
     setMessage(s.today.completionAccepted);
     void load();
+    afterCompletion?.();
   };
-
-  if (error) return <DeskError error={error} onRetry={() => void load()} />;
-  if (!tasks) return <DeskLoading lines={5} />;
 
   // The Core holder label is its verified preferredUsername for portal users.
   const isMine = (task: Task) => hasClaim(task, now) && task.claimedBy === staff.displayName;
+  return { tasks, error, now, claiming, message, claim, completed, load, isMine };
+}
+
+function TaskItems({ inbox, items, inCase = false }: {
+  inbox: ReturnType<typeof useTaskInbox>;
+  items: readonly Task[];
+  inCase?: boolean;
+}) {
+  return (
+    <ul className="mt-2 divide-y divide-line">
+      {items.map(task => (
+        <TaskItem key={task.taskId} task={task} inCase={inCase} mine={inbox.isMine(task)}
+          now={inbox.now} claiming={inbox.claiming !== null} onClaim={() => void inbox.claim(task)}
+          onCompleted={inbox.completed} onRefresh={inbox.load} />
+      ))}
+    </ul>
+  );
+}
+
+export function CaseCurrentTasks({ caseId, onCompleted }: { caseId: string; onCompleted: () => void }) {
+  const inbox = useTaskInbox(caseId, onCompleted);
+  return (
+    <Card className="mt-6" title={s.detail.currentStep}>
+      {inbox.message && <p role="status" className="mt-2 text-sm text-ink-2">{inbox.message}</p>}
+      {inbox.error ? <DeskError error={inbox.error} onRetry={() => void inbox.load()} />
+        : !inbox.tasks ? <DeskLoading lines={2} />
+        : inbox.tasks.length > 0 ? <TaskItems inbox={inbox} items={inbox.tasks} inCase />
+        : <p className="mt-2 text-sm text-ink-2">Bạn không có bước nào cần xử lý trong hồ sơ này.</p>}
+    </Card>
+  );
+}
+
+function TodayTasks() {
+  const [view, setView] = useState<"list" | "board">("list");
+  const inbox = useTaskInbox();
+  const { tasks, error, load, now, message, isMine } = inbox;
+  if (error) return <DeskError error={error} onRetry={() => void load()} />;
+  if (!tasks) return <DeskLoading lines={5} />;
+
   const mine = tasks.filter(isMine);
   const group = tasks.filter(task => !isMine(task));
   const waiting = group.filter(task => !isDue(task, now));
@@ -200,14 +237,7 @@ function TodayTasks() {
     <Card title={title}>
       {tasks.length === 0 ? (
         <p className="mt-3 text-sm text-ink-2">{empty}</p>
-      ) : (
-        <ul className="mt-2 divide-y divide-line">
-          {tasks.map(task => (
-            <TaskItem key={task.taskId} task={task} label={label} mine={isMine(task)}
-              now={now} claiming={claiming !== null} onClaim={() => void claim(task)} onCompleted={completed} onRefresh={load} />
-          ))}
-        </ul>
-      )}
+      ) : <TaskItems inbox={inbox} items={tasks} />}
     </Card>
   );
 
@@ -401,9 +431,9 @@ function TodayNotices() {
   );
 }
 
-function TaskItem({ task, label, mine, now, claiming, onClaim, onCompleted, onRefresh }: {
+function TaskItem({ task, inCase, mine, now, claiming, onClaim, onCompleted, onRefresh }: {
   task: Task;
-  label: DeskLabel;
+  inCase: boolean;
   mine: boolean;
   now: number;
   claiming: boolean;
@@ -412,6 +442,7 @@ function TaskItem({ task, label, mine, now, claiming, onClaim, onCompleted, onRe
   onRefresh: () => Promise<void>;
 }) {
   const pack = usePack();
+  const label = useLabel();
   const { sameClient } = useDesk();
   const detailId = sameClient ? task.caseId
     : /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(task.executionId) ? task.executionId : null;
@@ -425,9 +456,22 @@ function TaskItem({ task, label, mine, now, claiming, onClaim, onCompleted, onRe
     <li className="py-4">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <div className="min-w-0">
-          {detailId ? (
+          {detailId && !inCase ? (
             <a href={`#/ho-so/${detailId}`} className="font-medium text-brand hover:underline">{step?.name ?? task.name}</a>
           ) : <span className="font-medium">{step?.name ?? task.name}</span>}
+          {!inCase && task.caseId && (
+            <p className="mt-0.5 break-words text-sm text-ink-2">
+              {task.subject && <span className="mr-2 font-medium">{task.subject}</span>}
+              <span className="whitespace-nowrap">{s.cases.code} {task.caseId.slice(0, 8)}</span>
+            </p>
+          )}
+          {!inCase && (task.senderUnit || task.createdAt) && (
+            <p className="mt-0.5 text-xs text-muted">
+              {task.senderUnit && <span>{s.cases.sender}: {label(task.senderUnit, "unit") || readableIdentifier(task.senderUnit)}</span>}
+              {task.senderUnit && task.createdAt && " · "}
+              {task.createdAt && <span>Ngày mở <time dateTime={task.createdAt}>{formatDateTime(task.createdAt)}</time></span>}
+            </p>
+          )}
           {unit && <p className="mt-0.5 text-sm text-ink-2">{unit}</p>}
         </div>
         {overdue && <Badge tone="danger">{s.today.overdue}</Badge>}

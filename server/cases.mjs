@@ -38,6 +38,9 @@ const FILE_NAME_CONTROL = /[\u0000-\u001f\u007f]/u;
 const DELEGATED_TIMEOUT = 10_000;
 const DEFAULT_PAGE_LIMIT = 50;
 const MAX_PAGE_LIMIT = 100;
+const MAX_HISTORY_FIELDS = 32;
+const MAX_HISTORY_TEXT = 2000;
+const MAX_HISTORY_DETAIL_BYTES = 8192;
 const SEARCH_QUERY = { min: 1, max: 256 };
 // A search scans at most this many participant-scoped execution pages in one
 // request; when the cap is reached the cursor continues from the last page.
@@ -359,6 +362,39 @@ const workflowOfRecordType = (pack, recordTypeId) =>
   pack?.manifest?.workflows?.find(workflow => workflow.recordType === recordTypeId) ?? null;
 
 const workflowOfKey = (pack, key) => pack?.manifest?.workflows?.find(workflow => workflow.id === key) ?? null;
+
+/** The completion form stores clean file object IDs in the slots declared as files. */
+function historyFormOf(output, step) {
+  const input = output?.form;
+  if (input === null || typeof input !== "object" || Array.isArray(input)) return {};
+  const fileFields = new Set(step?.form?.fields.filter(field => field.type === "file").map(field => field.id));
+  const form = Object.create(null);
+  const files = [];
+  let remaining = MAX_HISTORY_DETAIL_BYTES - Buffer.byteLength('{"form":{},"files":[]}');
+  for (const fieldId of Object.keys(input).slice(0, MAX_HISTORY_FIELDS)) {
+    if (!matches(ENGINE_ID, fieldId)) continue;
+    const value = input[fieldId];
+    if (fileFields.has(fieldId)) {
+      if (!matches(UUID, value)) continue;
+      const file = { fieldId, objectId: value };
+      const size = Buffer.byteLength(JSON.stringify(file)) + 1;
+      if (size > remaining) continue;
+      remaining -= size;
+      files.push(file);
+    } else if (Number.isFinite(value) ||
+      (typeof value === "string" && value.length <= MAX_HISTORY_TEXT * 2 && value.isWellFormed() &&
+        within(value, { min: 0, max: MAX_HISTORY_TEXT }))) {
+      const size = Buffer.byteLength(JSON.stringify([fieldId, value]));
+      if (size > remaining) continue;
+      remaining -= size;
+      form[fieldId] = value;
+    }
+  }
+  return {
+    ...(Object.keys(form).length ? { form } : {}),
+    ...(files.length ? { files } : {}),
+  };
+}
 
 const recordTypeNameOf = (pack, recordTypeId) =>
   pack?.manifest?.recordTypes?.find(recordType => recordType.id === recordTypeId)?.name ?? null;
@@ -792,10 +828,10 @@ export function createCaseService({ junctura, juncturaUrl, expectedTenant, pack,
       });
     },
 
-    /** Look up case links for the already authorized task page under the same participant scope. */
-    async taskCaseIds(caller, executionIds) {
+    /** Join the already authorized tasks to case links and participant-visible labels. */
+    async taskCases(caller, executionIds) {
       const { bearer } = await authorize(caller);
-      const caseIds = new Map();
+      const cases = new Map();
       for (let offset = 0; offset < executionIds.length; offset += 10) {
         await Promise.all(executionIds.slice(offset, offset + 10).map(async executionId => {
           const result = await call(bearer, `/v1/workflows/executions/${encodeURIComponent(executionId)}`);
@@ -804,10 +840,26 @@ export function createCaseService({ junctura, juncturaUrl, expectedTenant, pack,
           if (result.body?.id !== executionId || (result.body.caseId != null && !matches(UUID, result.body.caseId))) {
             throw unavailable("the delegated execution does not match the task");
           }
-          if (result.body.caseId) caseIds.set(executionId, result.body.caseId);
+          const { caseId } = result.body;
+          if (!caseId) return;
+          cases.set(executionId, { caseId });
+          try {
+            const item = await caseItemOf(bearer, caseId);
+            if (item.id !== executionId || !matches(ENGINE_ID, item.definition?.id) ||
+              item.definition.id !== result.body.definitionId) return;
+            const summary = summaryOf(pack, item, now().getTime());
+            const metadata = summary && metadataFromInput(result.body.input, summary.senderUnit);
+            if (metadata) {
+              const { senderUnit, createdAt } = summary;
+              cases.set(executionId, { caseId, subject: metadata.subject, senderUnit, createdAt });
+            }
+          } catch (error) {
+            // Keep the task link when the optional label lookup fails.
+            if (!(error instanceof CaseServiceError)) throw error;
+          }
         }));
       }
-      return caseIds;
+      return cases;
     },
 
     /** Authorized options: openable workflows with forms, the installed receiver unit ids/names, unit types and groups. */
@@ -1251,7 +1303,8 @@ export function createCaseService({ junctura, juncturaUrl, expectedTenant, pack,
       }
       const { bearer } = await authorize(caller);
       const item = await caseItemOf(bearer, caseId);
-      if (!workflowOfKey(pack, item.definition?.key)) throw new CaseServiceError(404, "not_found");
+      const workflow = workflowOfKey(pack, item.definition?.key);
+      if (!workflow) throw new CaseServiceError(404, "not_found");
       const query = params.size === 0 ? "" : `?${params}`;
       const history = await call(bearer, `/v1/workflows/executions/${encodeURIComponent(item.id)}/history${query}`);
       mapUpstreamStatus(history.status, history.body?.error, "reading the case history");
@@ -1267,8 +1320,9 @@ export function createCaseService({ junctura, juncturaUrl, expectedTenant, pack,
           throw unavailable("the delegated case history carries an unusable entry");
         }
       }
-      const items = body.items.map(({ taskId, stepKey, unit, decision, reason, completedAt }) => ({
+      const items = body.items.map(({ taskId, stepKey, unit, decision, reason, completedAt, output }) => ({
         taskId, stepKey, unit, decision, reason, completedAt,
+        ...historyFormOf(output, workflow.steps.find(step => step.id === stepKey)),
       }));
       return { items, nextCursor: body.nextCursor };
     },

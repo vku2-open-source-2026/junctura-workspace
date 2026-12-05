@@ -376,12 +376,32 @@ describe("today task inbox", () => {
     expect(screen.queryByText("CH-100002")).toBeNull();
   });
 
-  it("links waiting group work to its case detail in same-client mode", async () => {
-    const task = { ...TASK_MINE, claimedBy: null, claimedUntil: null };
-    const api = makeTaskApi({ tasks: [task] });
+  it("distinguishes same-client tasks at the same step and links each to its case", async () => {
+    const senderUnit = "truong-tieu-hoc-a1";
+    const task = {
+      ...TASK_MINE, claimedBy: null, claimedUntil: null, senderUnit,
+      subject: "Hồ sơ số một", createdAt: "2026-11-19T10:00:00Z",
+    };
+    const other = {
+      ...task, taskId: TASK_GROUP.taskId, caseId: TASK_GROUP.caseId,
+      subject: "Hồ sơ số hai", createdAt: "2026-11-20T09:00:00Z",
+    };
+    const senderName = "Tiểu học A1";
+    const api = makeApi(path => {
+      if (path === "/api/tasks?limit=100") return { items: [task, other], nextCursor: null };
+      if (path === "/api/unit-names") return { items: [{ id: senderUnit, name: senderName }] };
+      return { items: [], nextCursor: null };
+    });
     renderDeskPack(EDUCATION_PACK, staffOf("phong-giao-duc", ["/phong-giao-duc/van-thu"]), <TodayPage />, api.api, () => {}, true);
-    const link = await screen.findByRole("link", { name: task.name });
-    expect(link.getAttribute("href")).toBe(`#/ho-so/${task.caseId}`);
+    await screen.findByText(task.subject);
+    await screen.findAllByText(`${s.cases.sender}: ${senderName}`);
+    for (const item of [task, other]) {
+      const row = within(screen.getByText(item.subject).closest("li")!);
+      expect(row.getByRole("link", { name: item.name }).getAttribute("href")).toBe(`#/ho-so/${item.caseId}`);
+      expect(row.getByText(`${s.cases.code} ${item.caseId.slice(0, 8)}`)).toBeTruthy();
+      expect(row.getByText(`${s.cases.sender}: ${senderName}`)).toBeTruthy();
+      expect(row.getByText("Ngày mở").querySelector("time")?.dateTime).toBe(item.createdAt);
+    }
   });
 
   it("shows tasks, same-client cases and bulletin notices together", async () => {

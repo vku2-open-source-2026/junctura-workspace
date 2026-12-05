@@ -23,6 +23,8 @@ const { pack } = await readPack(PACK_DIR);
 const PACK = projectPack(pack);
 const CASE_ID = "9f1d2c3a-1111-4222-8333-444455556666";
 const CASE_ID_2 = "11111111-2222-4333-8444-555555555555";
+const OPENED_AT = "2026-11-19T10:00:00Z";
+const SENDER_UNIT = "truong-tieu-hoc-a1";
 const TASK_ID = "task-12-tiep-nhan-ho-so";
 const TASK_ID_2 = "task-13-xet-duyet";
 const HEADERS = { authorization: "Bearer good", "content-type": "application/json" };
@@ -67,8 +69,14 @@ const staff = {
   canPublish: false,
 };
 
+const caseLabels = caseId => ({
+  subject: caseId === CASE_ID ? "Hồ sơ thứ nhất" : "Hồ sơ thứ hai",
+  senderUnit: SENDER_UNIT,
+  createdAt: OPENED_AT,
+});
+
 /** A stateful mock of the DX-OS user-bearer surface the task core calls. */
-function mockCore({ tasks = [taskOne], cases = { [taskOne.executionId]: CASE_ID, [taskTwo.executionId]: CASE_ID_2 }, claim = null, complete = null, listStatus = 0, completeStatus = 0, claimStatus = 0, streamStatus = 0 } = {}) {
+function mockCore({ tasks = [taskOne], cases = { [taskOne.executionId]: CASE_ID, [taskTwo.executionId]: CASE_ID_2 }, caseLookupStatus, claim = null, complete = null, listStatus = 0, completeStatus = 0, claimStatus = 0, streamStatus = 0 } = {}) {
   const state = { tasks, cases, claim, complete, listStatus, completeStatus, claimStatus, streamStatus, calls: [], receipts: new Map() };
   const base = "https://core.example.test";
   const fetcher = async (url, request) => {
@@ -92,11 +100,33 @@ function mockCore({ tasks = [taskOne], cases = { [taskOne.executionId]: CASE_ID,
         units: [staff.facility], unitPaths: [{ id: staff.facility, path: `/example/${staff.facility}` }],
       });
     }
+    if (request.method === "GET" && url.pathname === "/v1/workflows/executions") {
+      if (headers.authorization !== "Bearer delegated") return json(403, { error: "forbidden" });
+      if (caseLookupStatus) return json(caseLookupStatus, { error: "unavailable" });
+      const caseId = url.searchParams.get("caseId");
+      const link = Object.entries(state.cases).find(([, candidate]) => candidate === caseId);
+      if (!link) return json(200, { items: [], nextCursor: null });
+      return json(200, {
+        items: [{
+          caseId, id: link[0], definition: { id: "chuyentruong:1:1", key: "chuyentruong" },
+          status: "running", senderUnit: SENDER_UNIT, receiverUnit: staff.facility,
+          dueAt: null, startedAt: OPENED_AT, updatedAt: OPENED_AT,
+        }],
+        nextCursor: null,
+      });
+    }
     if (request.method === "GET" && url.pathname.startsWith("/v1/workflows/executions/")) {
       if (headers.authorization !== "Bearer delegated") return json(403, { error: "forbidden" });
       const id = decodeURIComponent(url.pathname.split("/").at(-1));
       if (!state.cases[id]) return json(404, { error: "not_found" });
-      return json(200, { id, caseId: state.cases[id] });
+      return json(200, {
+        id, caseId: state.cases[id], definitionId: "chuyentruong:1:1",
+        input: {
+          subject: caseLabels(state.cases[id]).subject,
+          openedBy: { displayName: "Người gửi", unit: SENDER_UNIT },
+          form: { "noi-dung": "Nội dung riêng của hồ sơ" },
+        },
+      });
     }
     if (headers.authorization !== "Bearer good") return json(401, { error: "not_authenticated" });
 
@@ -214,7 +244,7 @@ const post = (request, path, body, headers = HEADERS) => request(path, {
   body: body === undefined ? undefined : Buffer.from(JSON.stringify(body)),
 });
 
-test("GET /api/tasks lists the caller's inbox with authorized case links, deadlines and claims", async () => {
+test("GET /api/tasks lists the caller's inbox with authorized case labels, deadlines and claims", async () => {
   await withApp({ tasks: [taskOne, taskTwo] }, async (base, core) => {
     const response = await get(base, "/api/tasks?limit=50");
     assert.equal(response.status, 200);
@@ -224,6 +254,7 @@ test("GET /api/tasks lists the caller's inbox with authorized case links, deadli
         {
           taskId: TASK_ID,
           caseId: CASE_ID,
+          ...caseLabels(CASE_ID),
           taskRef: reference(),
           executionId: "chuyentruong:12:345",
           definitionKey: "chuyentruong",
@@ -239,6 +270,7 @@ test("GET /api/tasks lists the caller's inbox with authorized case links, deadli
         {
           taskId: TASK_ID_2,
           caseId: CASE_ID_2,
+          ...caseLabels(CASE_ID_2),
           taskRef: reference(taskTwo, CASE_ID_2),
           executionId: "chuyentruong:13:346",
           definitionKey: "chuyentruong",
@@ -259,11 +291,28 @@ test("GET /api/tasks lists the caller's inbox with authorized case links, deadli
     const reads = core.state.calls.filter(call => call.path.startsWith("/v1/workflows/executions/"));
     assert.equal(reads.length, 2);
     assert.ok(reads.every(call => call.headers.authorization === "Bearer delegated"));
+    const lookups = core.state.calls.filter(call => call.path === "/v1/workflows/executions");
+    assert.deepEqual(lookups.map(call => new URLSearchParams(call.query).get("caseId")).sort(), [CASE_ID_2, CASE_ID]);
+    assert.ok(lookups.every(call => call.headers.authorization === "Bearer delegated"));
     assert.equal(core.state.calls.filter(call => call.path === "/v1/token-exchange").length, 1);
     assert.equal(new URLSearchParams(listCall.query).get("unit"), staff.facility);
     assert.equal(new URLSearchParams(listCall.query).get("limit"), "50");
     assert.equal(new URLSearchParams(listCall.query).get("overdue"), null);
   });
+});
+
+test("GET /api/tasks omits case labels when the delegated case lookup is denied or unavailable", async () => {
+  for (const caseLookupStatus of [403, 404, 503]) {
+    await withApp({ caseLookupStatus }, async request => {
+      assert.equal((await get(request, `/api/cases/${CASE_ID}`)).status, caseLookupStatus);
+      const response = await get(request, "/api/tasks");
+      assert.equal(response.status, 200);
+      assert.deepEqual(await response.json(), {
+        items: [{ ...taskOne, caseId: CASE_ID, taskRef: reference() }],
+        nextCursor: null,
+      });
+    });
+  }
 });
 
 test("an authorized task remains actionable when Core has no accessible case ID", async () => {

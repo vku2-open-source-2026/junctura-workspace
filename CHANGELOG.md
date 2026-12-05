@@ -5,6 +5,7 @@
 
 ## [Unreleased]
 
+- Distinguish inbox tasks by case, share task actions with case detail, and show completed step forms and file references.
 - Let staff with multiple verified units choose their working unit for the session.
 - Use the selected verified unit when loading the directory and unit names.
 - Require an explicit selection in case and task forms.

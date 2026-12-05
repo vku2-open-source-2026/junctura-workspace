@@ -188,6 +188,8 @@ export interface CaseHistoryEntry {
   decision?: string | null;
   reason?: string | null;
   completedAt: string;
+  form?: Record<string, string | number>;
+  files?: readonly { fieldId: string; objectId: string }[];
 }
 
 export interface CaseHistoryPage {
@@ -327,6 +329,9 @@ export interface Task {
   taskId: string;
   taskRef: string;
   caseId: string | null;
+  subject?: string;
+  senderUnit?: string;
+  createdAt?: string;
   executionId: string;
   definitionKey: string;
   stepKey: string;

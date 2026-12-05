@@ -25,6 +25,7 @@ import {
 import { DeskPage } from "./layout";
 import { DeskError, DeskLoading } from "./states";
 import { deskStrings as s, statusLabel, type ExecutionStatus } from "./strings";
+import { CaseCurrentTasks } from "./today";
 
 const STATUS_TONES: Readonly<Record<ExecutionStatus, Tone>> = {
   running: "brand",
@@ -37,7 +38,7 @@ const STATUS_TONES: Readonly<Record<ExecutionStatus, Tone>> = {
  * opener's input with the pack's field labels, the notes and the attachments.
  * In same-client mode (Workspace #15) the authorized case record, its history,
  * notes and attachments come from the `/api/cases*` routes under the caller's
- * delegated authority; task completion stays with its own issue.
+ * delegated authority; current tasks use the same inbox actions as Today.
  */
 
 /** One readable line of the opener's input: pack label when known, raw key otherwise. */
@@ -276,43 +277,51 @@ function SameClientDetail({ id }: { id: string }) {
   const noteAttempt = useRef<{ body: string; key: string } | null>(null);
   const fileAttempt = useRef<{ file: File; key: string } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const historyVersion = useRef(0);
 
-  const load = useCallback(() => {
+  const load = useCallback((keepVisible = false) => {
+    const version = ++historyVersion.current;
     setError(null);
-    setDetail(null);
-    setHistory(null);
     setHistoryCursor(null);
-    setNotes(null);
-    setFiles(null);
+    setLoadingMore(false);
+    if (!keepVisible) {
+      setDetail(null);
+      setHistory(null);
+      setNotes(null);
+      setFiles(null);
+    }
     return Promise.all([
       api.getJson<SameClientCaseDetail>(`/api/cases/${id}`),
       api.getJson<CaseHistoryPage>(`/api/cases/${id}/history`),
-      api.getJson<CaseNotePage>(`/api/cases/${id}/notes?limit=100`),
-      api.getJson<CaseAttachmentPage>(`/api/cases/${id}/files?limit=100`),
+      keepVisible ? null : api.getJson<CaseNotePage>(`/api/cases/${id}/notes?limit=100`),
+      keepVisible ? null : api.getJson<CaseAttachmentPage>(`/api/cases/${id}/files?limit=100`),
     ])
       .then(([detailResult, historyPage, notePage, filePage]) => {
+        if (version !== historyVersion.current) return;
         setDetail(detailResult);
         setHistory(historyPage.items);
         setHistoryCursor(historyPage.nextCursor);
-        setNotes(notePage.items);
-        setFiles(filePage.items);
+        if (notePage) setNotes(notePage.items);
+        if (filePage) setFiles(filePage.items);
       })
-      .catch(setError);
+      .catch(loadError => { if (version === historyVersion.current) setError(loadError); });
   }, [api, id]);
 
   useEffect(() => { void load(); }, [load]);
 
   const loadMoreHistory = useCallback(() => {
     if (!historyCursor || loadingMore) return;
+    const version = historyVersion.current;
     setLoadingMore(true);
     api.getJson<CaseHistoryPage>(`/api/cases/${id}/history?${new URLSearchParams({ cursor: historyCursor })}`)
       .then(page => {
+        if (version !== historyVersion.current) return;
         setHistory(current => [...(current ?? []), ...page.items]);
         setHistoryCursor(page.nextCursor);
         setError(null);
       })
-      .catch(setError)
-      .finally(() => setLoadingMore(false));
+      .catch(loadError => { if (version === historyVersion.current) setError(loadError); })
+      .finally(() => { if (version === historyVersion.current) setLoadingMore(false); });
   }, [api, id, historyCursor, loadingMore]);
 
   const sendNote = async () => {
@@ -432,6 +441,7 @@ function SameClientDetail({ id }: { id: string }) {
     ...history.map(entry => {
       const step = workflow?.steps.find(step => step.id === entry.stepKey);
       const decision = step?.decisions.find(decision => decision.id === entry.decision);
+      const fieldLabel = (id: string) => step?.form?.fields.find(field => field.id === id)?.label ?? id;
       return {
         id: `history-${entry.taskId}`,
         time: entry.completedAt,
@@ -441,6 +451,25 @@ function SameClientDetail({ id }: { id: string }) {
             <span>{label(entry.unit, "unit")}</span>
             {entry.decision && <span className="ml-2">{decision?.label ?? entry.decision}</span>}
             {entry.reason && <span className="mt-1 block whitespace-pre-line">{entry.reason}</span>}
+            {Object.entries(entry.form ?? {}).map(([id, value]) => (
+              <span key={id} className="mt-2 block break-words">
+                <span className="block text-xs font-medium text-muted">{fieldLabel(id)}</span>
+                <span className="whitespace-pre-line">{value}</span>
+              </span>
+            ))}
+            {entry.files && entry.files.length > 0 && (
+              <span className="mt-3 block">
+                <span className="block font-medium">Tệp đính kèm của bước</span>
+                <span role="list" className="mt-1 grid gap-1">
+                  {entry.files.map(file => (
+                    <span key={file.fieldId} role="listitem" className="flex flex-wrap items-center gap-2">
+                      <span>{fieldLabel(file.fieldId)}</span>
+                      <IdChip value={file.objectId} />
+                    </span>
+                  ))}
+                </span>
+              </span>
+            )}
           </>
         ),
         tone: "brand" as const,
@@ -565,6 +594,8 @@ function SameClientDetail({ id }: { id: string }) {
           </div>
         </dl>
       </div>
+
+      {detail.status === "running" && <CaseCurrentTasks caseId={detail.caseId} onCompleted={() => void load(true)} />}
 
       <div className="mt-6 rounded-lg border border-line bg-surface p-5 shadow-card">
         <h3 className="text-base font-semibold">{s.detail.form.title}</h3>
