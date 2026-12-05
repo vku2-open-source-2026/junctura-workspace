@@ -18,8 +18,8 @@ const EXAMPLES = fileURLToPath(new URL("../../examples/packs/", import.meta.url)
 const EDUCATION = path.join(EXAMPLES, "education");
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const VERSION_FILE = path.join(ROOT, ".junctura-health-version");
-const PIN = "a89170316c81af0df76d549999bb2f4e81aef758";
-const OTHER_HEAD = "a24c8eb36c4719beaabe549eb033168eba705d12";
+const PIN = "55ac969f9398bc2ef9b60b5688687b7a20b1099a";
+const OTHER_HEAD = "a89170316c81af0df76d549999bb2f4e81aef758";
 
 /** Copies the Education fixture into a throwaway pack dir and hands its paths to `run`. */
 async function withPackCopy(run) {
