@@ -556,14 +556,12 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, rol
     const match = /^Bearer (\S+)$/.exec(String(req.headers.authorization ?? ""));
     if (!match) throw new ApiError(401, "unauthorized");
     const claims = await verifyToken(match[1]);
-    const isProfile = url.pathname === "/api/me" && req.method === "GET";
-    if (url.pathname === "/api/unit-names" && req.method === "GET") checkQuery(url.searchParams, []);
-    // `unit` is the DX-OS audit filter on inspection routes, so the portal
-    // unit selection there travels as `portalUnit`; the directory takes no
-    // unit selector; elsewhere `unit` stays the verified-unit selector.
-    const requestedUnit = url.pathname.startsWith("/api/audit/")
-      ? url.searchParams.get("portalUnit")
-      : url.pathname === "/api/directory" ? null : url.searchParams.get("unit");
+    const { pathname } = url;
+    const isProfile = pathname === "/api/me" && req.method === "GET";
+    if (pathname === "/api/unit-names" && req.method === "GET") checkQuery(url.searchParams, ["portalUnit"]);
+    // Audit and directory reserve `unit` for filtering; unit names use the same selector.
+    const usesPortalUnit = pathname.startsWith("/api/audit/") || pathname === "/api/directory" || pathname === "/api/unit-names";
+    const requestedUnit = url.searchParams.get(usesPortalUnit ? "portalUnit" : "unit");
     const outcome = await staffFor(match[1], claims, requestedUnit);
     if (isProfile && requestedUnit === null && !outcome.ok && outcome.units) {
       throw new ApiError(outcome.status, outcome.code, {
@@ -1057,7 +1055,7 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, rol
     }
 
     if (workspace && path === "/api/directory" && method === "GET") {
-      checkQuery(url.searchParams, ["type", "unit", "q", "limit", "cursor"]);
+      checkQuery(url.searchParams, ["type", "unit", "q", "limit", "cursor", "portalUnit"]);
       return [200, await workspace.listDirectory({
         token,
         type: url.searchParams.get("type") ?? "units",

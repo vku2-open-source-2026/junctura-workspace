@@ -1,0 +1,19 @@
+{
+  "operationId": "listUnitNames",
+  "scenario": "success",
+  "description": "Nhân viên chọn Văn phòng làm đơn vị làm việc để tải tên hiển thị của các đơn vị.",
+  "request": {
+    "headers": {},
+    "query": { "portalUnit": "van-phong" },
+    "body": null
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "items": [
+        { "id": "van-phong", "name": "Văn phòng" },
+        { "id": "chi-nhanh", "name": "Chi nhánh" }
+      ]
+    }
+  }
+}

@@ -359,6 +359,42 @@ test("GET /api/unit-names requires staff authentication and returns only install
   });
 });
 
+test("directory and unit names require a verified selection for staff with several units", async () => {
+  const units = [{ id: "office", name: "Văn phòng" }, { id: "branch", name: "Chi nhánh" }];
+  const directoryCalls = [];
+  const page = { items: [{ kind: "group", unit: "other", group: "support", name: "Hỗ trợ" }], nextCursor: null };
+  const workspace = {
+    async listDirectory(options) {
+      directoryCalls.push(options);
+      return page;
+    },
+  };
+  const app = appOf({ ...deps({ units: ["office", "branch"] }), units, workspace });
+  const request = async (url, handler = app) => {
+    let result;
+    await handler({ method: "GET", url, headers: AUTH }, {
+      writeHead(status) { result = { status }; },
+      end(payload) { result.body = JSON.parse(payload); },
+    });
+    return result;
+  };
+  const directory = "/api/directory?type=groups&unit=other";
+  const unitNames = "/api/unit-names";
+  for (const [url, separator, response] of [[directory, "&", page], [unitNames, "?", { items: units }]]) {
+    const withQuery = keyValue => `${url}${separator}${keyValue}`;
+    const forbidden = { status: 403, body: { error: "forbidden" } };
+    const badRequest = { status: 400, body: { error: "invalid_input" } };
+    assert.deepEqual(await request(url), forbidden);
+    assert.deepEqual(await request(withQuery("portalUnit=other")), forbidden);
+    assert.deepEqual(await request(withQuery("portalUnit=")), badRequest);
+    assert.deepEqual(await request(withQuery("portalUnit=office&portalUnit=branch")), badRequest);
+    assert.deepEqual(await request(withQuery("portalUnit=office")), { status: 200, body: response });
+  }
+  assert.deepEqual(directoryCalls, [{ token: "good", type: "groups", unit: "other", q: null, limit: null, cursor: null }]);
+  const singleUnitApp = appOf({ ...deps({ units: ["office"] }), workspace });
+  assert.deepEqual(await request(directory, singleUnitApp), { status: 200, body: page });
+});
+
 test("GET /api/me answers the staff identity of the token, groups included", async () => {
   const noCaps = { operations: false, audit: false, accessReview: false, dataMap: false };
   await withServer(deps(), async base => {

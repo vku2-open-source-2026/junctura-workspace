@@ -6,6 +6,7 @@
 ## [Unreleased]
 
 - Let staff with multiple verified units choose their working unit for the session.
+- Use the selected verified unit when loading the directory and unit names.
 - Require an explicit selection in case and task forms.
 - Label waiting cases by candidate group in the operations overview.
 - Require confirmation of access-review decisions and shorten copyable references.

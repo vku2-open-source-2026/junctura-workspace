@@ -1,17 +1,17 @@
 {
   "operationId": "listDirectory",
   "scenario": "success",
-  "description": "Tìm đơn vị trong danh bạ với bộ lọc q=benh do Workspace áp trên các trang directory của DX-OS; kết quả trả về một trang duy nhất.",
+  "description": "Nhân viên chọn Văn phòng làm đơn vị làm việc và tìm trong danh bạ các nhóm của Chi nhánh.",
   "request": {
     "headers": {},
-    "query": { "type": "units", "q": "benh", "limit": "50" },
+    "query": { "type": "groups", "unit": "chi-nhanh", "portalUnit": "van-phong", "limit": "50" },
     "body": null
   },
   "response": {
     "status": 200,
     "body": {
       "items": [
-        { "kind": "unit", "unit": "benh-vien-b", "unitType": "benh-vien", "name": "Bệnh viện B" }
+        { "kind": "group", "unit": "chi-nhanh", "group": "ho-tro", "name": "Hỗ trợ" }
       ],
       "nextCursor": null
     }

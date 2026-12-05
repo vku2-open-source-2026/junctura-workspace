@@ -162,6 +162,10 @@ describe("workspace gate", () => {
         ] }, { status: 403 });
       }
       if (url.pathname === "/api/pack") return Response.json(EDUCATION_PACK);
+      if (url.searchParams.get("portalUnit") === "truong") {
+        if (url.pathname === "/api/unit-names") return Response.json({ items: [{ id: "van-phong", name: "Văn phòng" }] });
+        if (url.pathname === "/api/directory") return Response.json({ items: [], nextCursor: null });
+      }
       if (["/api/tasks", "/api/notices"].includes(url.pathname)) return Response.json({ items: [], nextCursor: null });
       return new Response("{}", { status: 403 });
     }));
@@ -179,7 +183,11 @@ describe("workspace gate", () => {
     fireEvent.change(select, { target: { value: "truong" } });
     fireEvent.click(screen.getByRole("button", { name: strings.signIn.unitContinue }));
     await screen.findAllByText("Học vụ · Trường Nội Thành");
-    await waitFor(() => expect(requests.some(url => url.pathname === "/api/tasks" && url.searchParams.get("unit") === "truong")).toBe(true));
+    await waitFor(() => {
+      expect(requests.some(url => url.pathname === "/api/tasks" && url.searchParams.get("unit") === "truong")).toBe(true);
+      expect(requests.some(url => url.pathname === "/api/directory" && url.searchParams.get("portalUnit") === "truong")).toBe(true);
+      expect(requests.some(url => url.pathname === "/api/unit-names" && url.searchParams.get("portalUnit") === "truong")).toBe(true);
+    });
     unmount();
 
     render(<PortalApp />);
