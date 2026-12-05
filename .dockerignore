@@ -8,6 +8,7 @@
 !app/tsconfig.json
 !app/vite.config.ts
 !app/public/**
+!app/scripts/copy-font-notices.mjs
 !app/src/**
 !server/*.mjs
 !server/package*.json
