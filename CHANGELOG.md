@@ -8,6 +8,7 @@
 ## [0.6.0]
 
 - Use the shared Junctura Suite version for the component release.
+- Include full browser dependency and font license notices in the built application and verify them in the runtime image.
 
 ## [0.2.1]
 

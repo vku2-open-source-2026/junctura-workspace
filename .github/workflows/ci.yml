@@ -125,10 +125,13 @@ jobs:
           npm --prefix app run typecheck
           npm --prefix app test
           npm --prefix app run build
-      - name: Verify the packaged portal keeps font licenses
+      - name: Verify browser licenses in the runtime image
         run: |
           docker build -t junctura-portal-ci .
           docker run --rm --entrypoint sh junctura-portal-ci -ec '
+            cd /srv/portal/notices
+            grep -Fq "=== react " THIRD-PARTY-NOTICES.txt
+            grep -Fq "Permission is hereby granted, free of charge" THIRD-PARTY-NOTICES.txt
             for family in inter jetbrains-mono; do
-              grep -q "SIL OPEN FONT LICENSE" "/srv/portal/notices/fontsource-variable__$family/LICENSE"
+              grep -Fq "SIL OPEN FONT LICENSE" "fontsource-variable__$family/LICENSE"
             done'
