@@ -19,6 +19,7 @@ import { createCaseService } from "./cases.mjs";
 import { createUserCore } from "./core-user.mjs";
 import { createDocumentService } from "./documents.mjs";
 import { createVerifier } from "./jwt.mjs";
+import { packContentHash } from "./pack-lifecycle.mjs";
 import { projectPack } from "./pack-projection.mjs";
 import { readPack } from "./packs.mjs";
 import { createRoleService } from "./roles.mjs";
@@ -118,7 +119,7 @@ try {
   process.exit(1);
 }
 const packProjection = projectPack(pack);
-console.log(`Serving the pack projection of "${packProjection.pack.name}" (${packProjection.pack.id} ${packProjection.pack.version}) from ${packDir}`);
+console.log(`Serving ${packProjection.pack.id} ${packProjection.pack.version} (${packContentHash(pack)}) from ${packDir}`);
 
 /** The caller's verified identity on Layer 1, with the caller's own token; never logged. */
 const fetchIdentity = async token => {

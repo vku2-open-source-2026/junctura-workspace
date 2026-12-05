@@ -71,10 +71,11 @@ export class CaseServiceError extends Error {
 }
 
 const invalidInput = () => new CaseServiceError(400, "invalid_input");
-const unavailable = (message, cause) => {
+const unavailable = (message, cause, stage) => {
   const error = new CaseServiceError(503, "junctura_unavailable");
   if (message) error.message = message;
   if (cause !== undefined) error.cause = cause;
+  if (stage) error.stage = stage;
   return error;
 };
 
@@ -278,13 +279,15 @@ async function exchangeBearer(junctura, subjectToken) {
   try {
     response = await junctura.request("/v1/token-exchange", { method: "POST", json: { subjectToken } });
   } catch (error) {
-    throw mapUpstreamError(error, "exchanging the delegated bearer");
+    const mapped = mapUpstreamError(error, "exchanging the delegated bearer");
+    if (mapped.status === 503) mapped.stage = "delegated-token-exchange";
+    throw mapped;
   }
   const body = await response.json().catch(() => null);
   const accessToken = body?.access_token;
   if (!matches(/^[A-Za-z0-9._~-]+$/, accessToken) || accessToken === subjectToken ||
     typeof body.token_type !== "string" || body.token_type.toLowerCase() !== "bearer") {
-    throw unavailable("the token exchange did not return a usable delegated bearer");
+    throw unavailable("the token exchange did not return a usable delegated bearer", undefined, "delegated-token-exchange");
   }
   return accessToken;
 }
@@ -338,7 +341,9 @@ async function delegatedAuthority(call, expectedTenant, bearer, caller) {
   const { status, body } = await call(bearer, "/v1/identity");
   if (status === 401) throw new CaseServiceError(401, "unauthorized");
   if (status === 403) throw new CaseServiceError(403, "forbidden");
-  if (status !== 200 || !isVerifiedIdentity(body)) throw unavailable("the delegated identity is not a verified identity");
+  if (status !== 200 || !isVerifiedIdentity(body)) {
+    throw unavailable("the delegated identity is not a verified identity", undefined, "delegated-identity");
+  }
   if (body.tenantId !== expectedTenant || body.subject !== caller.subject ||
     body.units.length !== 1 || body.units[0] !== caller.staff.facility) {
     throw new CaseServiceError(403, "forbidden");
@@ -431,20 +436,20 @@ async function activePackRecord(junctura, pack, mountedHash) {
   try {
     pointer = await readActiveSelection(junctura);
   } catch (error) {
-    throw unavailable("the active pack selection could not be read", error);
+    throw unavailable("the active pack selection could not be read", error, "pack-selection-read");
   }
   if (!pointer || pointer.packId !== pack.manifest.id ||
     pointer.version !== pack.manifest.version || pointer.contentHash !== mountedHash) {
-    throw unavailable(`the mounted pack ${pack.manifest.id} ${pack.manifest.version} is not the active selection`);
+    throw unavailable(`the mounted pack ${pack.manifest.id} ${pack.manifest.version} is not the active selection`, undefined, "pack-selection-mismatch");
   }
   let installed;
   try {
     installed = await readInstalledPack(junctura, pointer);
   } catch (error) {
-    throw unavailable("the installed pack could not be read", error);
+    throw unavailable("the installed pack could not be read", error, "pack-install-read");
   }
   if (installed?.status !== "available" || installed.contentHash !== mountedHash) {
-    throw unavailable(`the selected pack ${pack.manifest.id} ${pack.manifest.version} is not a complete install`);
+    throw unavailable(`the selected pack ${pack.manifest.id} ${pack.manifest.version} is not a complete install`, undefined, "pack-install-incomplete");
   }
   return installed;
 }
