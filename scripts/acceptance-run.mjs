@@ -15,7 +15,8 @@ import { dirname, join } from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { call, randomUUID, readJsonFile, sessionFor, waitFor, writePublicJson } from "./acceptance-lib.mjs";
+import { call, randomUUID, readJsonFile, sessionFor, waitFor, writePrivateJson, writePublicJson } from "./acceptance-lib.mjs";
+import { operationKey } from "../server/idempotency.mjs";
 
 const OPTIONS = {
   phase: { type: "string", default: "full" },
@@ -209,7 +210,7 @@ class Report {
 
 async function openCase(client, state, extra = {}) {
   const sender = state.scenario.sender.username;
-  const key = randomUUID();
+  const key = extra.key ?? randomUUID();
   const body = {
     recordType: state.scenario.open.recordType,
     receiverUnit: state.scenario.open.receiverUnit,
@@ -243,14 +244,13 @@ async function taskFor(client, key, executionId, stepKey, { caseId = null, timeo
   }, { timeoutMs, intervalMs: 750 });
 }
 
-async function completeTask(client, key, task, { decision, reason, form }) {
+async function completeTask(client, key, task, { decision, reason, form }, keyId = randomUUID()) {
   const body = {
     taskRef: task.taskRef,
     decision,
     ...(reason ? { reason } : {}),
     ...(form && Object.keys(form).length ? { form } : {}),
   };
-  const keyId = randomUUID();
   const receipt = await client.json(key, `/api/tasks/${encodeURIComponent(task.taskId)}/complete`, {
     method: "POST",
     body,
@@ -259,6 +259,57 @@ async function completeTask(client, key, task, { decision, reason, form }) {
   });
   if (receipt?.taskId !== task.taskId || receipt?.completionStatus !== "pending") throw new Error("the completion receipt is malformed");
   return keyId;
+}
+
+async function caseOptions(client, state) {
+  const value = await client.json(state.scenario.sender.username, "/api/cases/options");
+  if (value?.senderUnit?.id !== state.scenario.sender.unit) throw new Error("the sender unit does not match the scenario");
+  const workflow = value?.workflows?.find(item => item.id === state.pack.workflowId);
+  if (!workflow) throw new Error(`workflow ${state.pack.workflowId} is not openable`);
+  if (!workflow.receiverUnits?.some(unit => unit.id === state.scenario.open.receiverUnit)) {
+    throw new Error(`receiver ${state.scenario.open.receiverUnit} is not offered`);
+  }
+  if (workflow.recordType !== state.scenario.open.recordType) throw new Error("record type mapping changed");
+  return workflow;
+}
+
+/** Prepare one synthetic case per pending step using the same routes as the desk. */
+export async function seedDemoCases(client, state, label) {
+  if (state.pack.id !== "health" || state.pack.workflowId !== "chuyentuyen" || state.steps.length !== 3) {
+    throw new Error("demo seed requires the Health referral scenario with three steps");
+  }
+  await caseOptions(client, state);
+  const { sender, open } = state.scenario;
+  const listed = await entries(client, sender.username, `/api/cases?recordType=${encodeURIComponent(open.recordType)}`);
+  const existing = new Map(listed.filter(item => item.senderUnit === sender.unit && item.receiverUnit === open.receiverUnit)
+    .map(item => [item.subject, item]));
+  const cases = [];
+
+  for (const [targetIndex, target] of state.steps.entries()) {
+    for (let attempt = 1; ; attempt++) {
+      const subject = `DEMO ${label} ${target.stepKey} ${attempt}`;
+      const key = operationKey(JSON.stringify([state.tenant, state.pack.id, sender.unit, open.receiverUnit, subject]));
+      const opened = existing.get(subject) ?? await openCase(client, state, { subject, key });
+      const detailPath = `/api/cases/${encodeURIComponent(opened.caseId)}`;
+      if ((await client.json(sender.username, detailPath)).status !== "running") continue;
+      for (const [index, step] of state.steps.slice(0, targetIndex + 1).entries()) {
+        const position = await waitFor(`demo ${step.stepKey}`, async () => {
+          const history = await client.json(sender.username, `${detailPath}/history?limit=100`);
+          if (history.items.some(item => item.stepKey === step.stepKey)) return { passed: true };
+          const tasks = await entries(client, step.username, "/api/tasks");
+          const task = tasks.find(item => item.caseId === opened.caseId && item.stepKey === step.stepKey && item.unit === step.unit);
+          return task ? { task } : null;
+        });
+        if (index === targetIndex) {
+          if (!position.passed) cases.push({ subject, caseId: opened.caseId, step: step.stepKey, unit: step.unit, username: state.users[step.username].username });
+        } else if (!position.passed) {
+          await completeTask(client, step.username, position.task, step, operationKey(`${key}|${position.task.taskId}`));
+        }
+      }
+      if (cases.length === targetIndex + 1) break;
+    }
+  }
+  return { sender: state.users[sender.username].username, open, cases };
 }
 
 async function caseUntil(client, key, caseId, predicate, label, timeoutMs = 120_000) {
@@ -320,13 +371,7 @@ async function fullRun(client, state, evidenceDir) {
   });
 
   await report.check("GET /api/cases/options theo gói", async () => {
-    const value = await client.json(sender, "/api/cases/options");
-    const workflow = value?.workflows?.find(item => item.id === state.pack.workflowId);
-    if (!workflow) throw new Error(`workflow ${state.pack.workflowId} is not openable`);
-    if (!workflow.receiverUnits?.some(unit => unit.id === state.scenario.open.receiverUnit)) {
-      throw new Error(`receiver ${state.scenario.open.receiverUnit} is not offered`);
-    }
-    if (workflow.recordType !== state.scenario.open.recordType) throw new Error("record type mapping changed");
+    const workflow = await caseOptions(client, state);
     return `${workflow.name} → ${workflow.receiverUnits.length} đơn vị nhận`;
   });
 
@@ -636,7 +681,7 @@ async function verifyRun(client, state, session, evidenceDir, label = null) {
 export async function main(argv = process.argv.slice(2)) {
   const { values } = parseArgs({ args: argv, options: OPTIONS });
   if (values.help) {
-    console.log("Usage: node scripts/acceptance-run.mjs --phase full|verify --base URL --state FILE --users FILE --session FILE --evidence DIR [--label NAME]");
+    console.log("Usage: node scripts/acceptance-run.mjs --phase full|verify|seed-demo --base URL --state FILE --users FILE --evidence DIR [--session FILE] [--label NAME]");
     return 0;
   }
   for (const required of ["base", "state", "users", "evidence"]) if (!values[required]) throw new Error(`--${required} is required`);
@@ -661,6 +706,11 @@ export async function main(argv = process.argv.slice(2)) {
       if (!values.session) throw new Error("--session is required for verify");
       const session = await readJsonFile(values.session);
       await verifyRun(client, state, session, values.evidence, label);
+    } else if (values.phase === "seed-demo") {
+      if (!label) throw new Error("--label is required for seed-demo");
+      const demo = await seedDemoCases(client, state, label);
+      await writePrivateJson(join(values.evidence, `demo-${label}.json`), demo);
+      console.log(`Prepared ${demo.cases.length} Workspace demo cases.`);
     } else {
       throw new Error(`unknown phase ${values.phase}`);
     }

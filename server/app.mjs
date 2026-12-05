@@ -1178,7 +1178,10 @@ export function createApp({ verifyToken, junctura, fetchExecution, staffFor, rol
         ...(error.requestId ? { requestId: error.requestId } : {}),
       });
       if (error instanceof RoleError) return send(res, error.status, { error: error.code });
-      if (error instanceof CaseServiceError) return send(res, error.status, { error: error.code });
+      if (error instanceof CaseServiceError) {
+        if (error.stage) console.warn(`Workspace case service: ${error.stage}`);
+        return send(res, error.status, { error: error.code });
+      }
       if (error instanceof DocumentServiceError) return send(res, error.status, { error: error.code });
       if (error instanceof SearchServiceError) return send(res, error.status, { error: error.code });
       if (error instanceof AssistantError) return send(res, error.status, { error: error.code });

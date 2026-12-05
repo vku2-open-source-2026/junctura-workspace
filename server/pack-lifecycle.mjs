@@ -80,6 +80,7 @@
 // publish time is reported; the reservation then stays incomplete and safe.
 import { createHash } from "node:crypto";
 import { createJuncturaClient, JuncturaError } from "@junctura/server-client";
+import { operationKey } from "./idempotency.mjs";
 
 /** DX-OS record collection holding one durable reservation per installed pack version. */
 export const WS_PACKS_COLLECTION = "ws_packs";
@@ -285,20 +286,7 @@ export function packContentHash(pack) {
     .digest("hex");
 }
 
-/**
- * Deterministic UUID for one durable operation, derived from the seed
- * `tenant|packId|version|op[|workflowId]|content`: the SHA-256 digest is
- * formatted as a version-4 UUID, so the same operation always reserves the
- * same Idempotency-Key across processes and reruns.
- */
-export function operationKey(seed) {
-  const digest = createHash("sha256").update(seed).digest("hex");
-  const chars = digest.slice(0, 32).split("");
-  chars[14] = "4";
-  chars[19] = ["8", "9", "a", "b"][parseInt(digest[32], 16) & 3];
-  const hex = chars.join("");
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-}
+export { operationKey };
 
 /** The readable seed of one operation; the exact key derivation of the builder below. */
 export const operationSeed = (tenant, packId, version, op, workflowId, content) =>

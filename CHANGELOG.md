@@ -5,6 +5,7 @@
 
 ## [Unreleased]
 
+- Report pack and delegation failures when opening cases and add a replayable command to prepare one synthetic Health case per pending step.
 - Distinguish inbox tasks by case, share task actions with case detail, and show completed step forms and file references.
 - Let staff with multiple verified units choose their working unit for the session.
 - Use the selected verified unit when loading the directory and unit names.
