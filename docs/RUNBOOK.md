@@ -1,7 +1,7 @@
 <!-- SPDX-FileCopyrightText: 2026 Junctura Contributors -->
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 
-# Runbook chạy Workspace 0.1.0
+# Runbook chạy Workspace 0.2.0
 
 Tài liệu cho người vận hành buổi demo. Ba mức dưới đây tăng dần; mức 1 chỉ cần DX-OS, mức 2 thêm Workspace với từng cấu hình ngành, mức 3 là toàn bộ suite Y tế. Mỗi mức chạy độc lập: dừng stack của mức trước rồi mới chuyển mức để tránh tranh cổng và dữ liệu.
 
@@ -33,6 +33,14 @@ Mở Console ở `http://127.0.0.1:3000/#/getting-started`, API ở `http://127.
 
 Mục tiêu: cùng một bản build Workspace trình bày hai cấu hình ngành khác nhau và mọi nhãn đến từ cấu hình ngành đang cài.
 
+Để dựng lại [bản phát hành v0.2.0](https://github.com/vku2-open-source-2026/junctura-workspace/releases/tag/v0.2.0), tải `junctura-workspace-0.2.0.tar.gz` và tệp checksum cùng tên có hậu tố `.sha256` rồi chạy:
+
+```sh
+sha256sum -c junctura-workspace-0.2.0.tar.gz.sha256
+tar -xzf junctura-workspace-0.2.0.tar.gz
+cd junctura-workspace-0.2.0
+```
+
 Chuẩn bị một lần trong thư mục Workspace:
 
 ```sh
@@ -57,6 +65,16 @@ Lặp lại cho từng cấu hình ngành:
 2. Cấu hình Giáo dục: dừng backend, chạy lại với `JUNCTURA_PACK_DIR=examples/packs/education`; tải lại trang, không build lại giao diện.
 3. Kiểm tra trang công khai `#/hop-dong`, `#/quy-trinh`, `#/co-so` đổi đúng loại hồ sơ, quy trình và loại đơn vị của cấu hình ngành; đăng nhập, xem `#/lam-viec`, `#/lam-viec/bang-tin`, `#/lam-viec/tim-kiem`, `#/ho-so`.
 
+Với cấu hình đăng nhập cùng client (`OIDC_PORTAL_MODE=same-client`), cài và kích hoạt gói bằng cùng định danh backend chạy Workspace. Chuẩn bị biến môi trường và quyền vận hành theo [hướng dẫn cài gói](PACK_FORMAT.md#cài-thật-và-kiểm-tra-bản-đã-cài-issue-12). `PACK_DIR` phải trỏ tới thư mục gói mà backend dùng. Với Health `0.2.0`, dùng thư mục `pack/` của [bản Health v0.2.0](https://github.com/vku2-open-source-2026/junctura-health/releases/tag/v0.2.0).
+
+```sh
+node scripts/pack-install.mjs "$PACK_DIR"
+node scripts/pack-install.mjs "$PACK_DIR" --select
+node scripts/pack-install.mjs --list
+```
+
+Đối chiếu `selection.version` và `selection.contentHash` với gói đã cài. `GET /api/pack` hiển thị gói đang được gắn vào Workspace. Đăng nhập bằng tài khoản nghiệp vụ và xác nhận `GET /api/cases/options` trả `200` cùng quy trình và đơn vị nhận.
+
 Tài khoản chỉ xem: dùng một tài khoản thành viên đơn vị không có nhóm vai trò của cấu hình ngành. Tài khoản này xem được việc, bảng tin, danh bạ, tài liệu được chia sẻ và hồ sơ tham gia, nhưng không mở được hồ sơ mới hay hoàn tất bước vì thiếu nhóm. Nếu cần một tài khoản chỉ xem cho người xem bấm thử, tạo trước bằng API Directory của DX-OS và chỉ gán tư cách thành viên đơn vị, không gán nhóm nghiệp vụ.
 
 Nếu bật trợ lý hỏi đáp, thêm vào tệp môi trường backend:
@@ -80,7 +98,7 @@ Mục tiêu: nhiều ứng dụng Tầng 3 cùng chạy trên một DX-OS, Works
 5. Tắt thử một ứng dụng Tầng 3 (ví dụ ứng dụng của đơn vị nhận) và lặp lại bước xử lý trong Workspace để chứng minh hồ sơ vẫn đi tiếp mà không phụ thuộc ứng dụng đó.
 6. Kết thúc ở `#/dieu-hanh/doi-soat` và `#/dieu-hanh/hau-kiem` bằng tài khoản có quyền đọc audit; dùng tài khoản chỉ xem để mở lại các trang này mà không thay đổi dữ liệu.
 
-Trước buổi thật, chạy `npm run release:package` và `npm run release:verify` ở gốc Workspace để chốt tệp nguồn phát hành 0.1.0, SHA-256 và SBOM; đối chiếu `release/junctura-workspace-0.1.0.tar.gz.sha256` với bản đã ghi trong hồ sơ phát hành. Không tag và không phát hành trong buổi demo.
+Trước buổi thật, chạy `npm run release:package` và `npm run release:verify` ở gốc Workspace để chốt tệp nguồn phát hành, SHA-256 và SBOM. Với bản `0.2.0`, đối chiếu `release/junctura-workspace-0.2.0.tar.gz.sha256` với bản đã ghi trong hồ sơ phát hành. Hoàn tất tag và phát hành trước khi trình diễn.
 
 ## Tài khoản chỉ xem
 
