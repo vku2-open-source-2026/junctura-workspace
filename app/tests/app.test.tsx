@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Junctura Contributors
 // SPDX-License-Identifier: Apache-2.0
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PortalApp } from "../src/App";
 import { auth } from "../src/auth";
@@ -144,6 +144,48 @@ describe("workspace gate", () => {
     render(<PortalApp />);
     expect(await screen.findByText(strings.signIn.failed, {}, { timeout: 4000 })).toBeTruthy();
     expect(screen.queryByText(strings.signIn.notStaff)).toBeNull();
+  });
+
+  it("prompts multi-unit staff, scopes workspace requests and remembers the choice for the session", async () => {
+    const profiles: string[] = [];
+    const requests: URL[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input), window.location.origin);
+      requests.push(url);
+      if (url.pathname === "/api/me") {
+        profiles.push(url.pathname + url.search);
+        if (url.searchParams.get("unit") === "truong") {
+          return Response.json({ username: "nv-truong", displayName: "Nguyễn Văn A", facility: "truong", groups: ["/truong/hoc-vu"], canPublish: false });
+        }
+        return Response.json({ error: "forbidden", units: [
+          { id: "truong", name: "Trường Nội Thành" }, { id: "van-phong", name: null },
+        ] }, { status: 403 });
+      }
+      if (url.pathname === "/api/pack") return Response.json(EDUCATION_PACK);
+      if (["/api/tasks", "/api/notices"].includes(url.pathname)) return Response.json({ items: [], nextCursor: null });
+      return new Response("{}", { status: 403 });
+    }));
+    auth.set({ accessToken: "e30.e30.sig" });
+    window.location.hash = "#/lam-viec";
+    const { unmount } = render(<PortalApp />);
+    const select = await screen.findByRole<HTMLSelectElement>("combobox", { name: /Đơn vị làm việc/ });
+    expect(select.value).toBe("");
+    expect(within(select).getAllByRole("option").map(option => option.textContent)).toEqual([
+      strings.signIn.unitPlaceholder, "Trường Nội Thành", "Van phong",
+    ]);
+    expect(screen.queryByText(strings.signIn.notStaff)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: strings.signIn.unitContinue }));
+    expect(profiles).toEqual(["/api/me"]);
+    fireEvent.change(select, { target: { value: "truong" } });
+    fireEvent.click(screen.getByRole("button", { name: strings.signIn.unitContinue }));
+    await screen.findAllByText("Học vụ · Trường Nội Thành");
+    await waitFor(() => expect(requests.some(url => url.pathname === "/api/tasks" && url.searchParams.get("unit") === "truong")).toBe(true));
+    unmount();
+
+    render(<PortalApp />);
+    await screen.findAllByText("Học vụ · Trường Nội Thành");
+    expect(profiles).toEqual(["/api/me", "/api/me?unit=truong", "/api/me?unit=truong"]);
+    expect(screen.queryByRole("heading", { name: strings.signIn.unitTitle })).toBeNull();
   });
 
   it("opens the desk with the identity the backend verified and redirects the old desk home", async () => {

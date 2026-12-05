@@ -24,6 +24,7 @@ export interface DeskStaff {
   displayName: string;
   fullName?: string;
   facility: string;
+  unitName?: string;
   groups: readonly string[];
   canPublish: boolean;
   roles?: readonly { id: string; name: string }[];
@@ -158,21 +159,28 @@ export function useDesk(): DeskContextValue {
   return value;
 }
 
-export type DeskLabel = (id: string, kind?: "unit") => string;
+export type DeskLabel = (id: string, kind?: "unit" | "group") => string;
 
 /** Looks up a role, unit type or unit name. A known unit can share an id with its type. */
 export function useResolvedLabel(): DeskLabel {
   const pack = usePack();
-  const { unitNames } = useDesk();
+  const { unitNames, staff } = useDesk();
   return useMemo<DeskLabel>(() => (id, kind) => {
-    const unitName = unitNames.get(id);
+    const unitName = unitNames.get(id) ?? (id === staff.facility ? staff.unitName : undefined);
     if (kind === "unit") return unitName ?? id;
     const groupId = /^\/[^/]+\/([^/]+)$/.exec(id)?.[1] ?? id;
-    return pack?.groups.find(group => group.id === groupId)?.name
+    const groupName = pack?.groups.find(group => group.id === groupId)?.name;
+    if (kind === "group") return groupName ?? unitName ?? readableIdentifier(id);
+    return groupName
       ?? pack?.unitTypes.find(unitType => unitType.id === id)?.name
       ?? unitName
       ?? id;
-  }, [pack, unitNames]);
+  }, [pack, staff.facility, staff.unitName, unitNames]);
+}
+
+export function readableIdentifier(id: string): string {
+  const words = id.replace(/[-_/]+/g, " ").trim();
+  return words ? words.charAt(0).toLocaleUpperCase("vi") + words.slice(1) : id;
 }
 
 /** Suppresses an unresolved identifier at the point where a label is displayed. */
@@ -182,5 +190,5 @@ export function visibleLabel(id: string, name = id): string {
 
 export function useLabel(): DeskLabel {
   const label = useResolvedLabel();
-  return useCallback((id, kind) => visibleLabel(id, label(id, kind)), [label]);
+  return useCallback((id, kind) => kind === "group" ? label(id, kind) : visibleLabel(id, label(id, kind)), [label]);
 }

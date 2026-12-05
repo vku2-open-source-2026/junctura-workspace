@@ -23,6 +23,7 @@ export interface Staff {
   fullName?: string;
   /** The verified unit of the caller, as the Directory advertises it. */
   facility: string;
+  unitName?: string;
   /** The verified group paths (`/{unit}/{group}`) of the caller. */
   groups: readonly string[];
   /** True when the caller may publish to the shared bulletin board. */
@@ -37,11 +38,27 @@ export interface Staff {
   capabilities?: StaffCapabilities;
 }
 
+export interface StaffUnit {
+  id: string;
+  name: string | null;
+}
+
 const isText = (value: unknown): value is string => typeof value === "string" && value.length > 0;
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 
-/** Validates a `/api/me` answer; anything else is unusable and means "not staff". */
+export function staffUnitsFromMe(value: unknown): StaffUnit[] | null {
+  if (!isRecord(value) || !Array.isArray(value.units) || value.units.length < 2) return null;
+  const units: StaffUnit[] = [];
+  for (const unit of value.units) {
+    if (!isRecord(unit) || typeof unit.id !== "string" || !/^[a-z][a-z0-9-]{1,63}$/.test(unit.id)
+      || (unit.name !== null && !isText(unit.name))) return null;
+    units.push({ id: unit.id, name: unit.name });
+  }
+  return new Set(units.map(unit => unit.id)).size === units.length ? units : null;
+}
+
+/** Validates a successful `/api/me` answer. */
 export function staffFromMe(value: unknown): Staff | null {
   if (!isRecord(value)) return null;
   const { username, displayName, facility, groups, canPublish, features, capabilities, roles, permissions } = value;
@@ -81,9 +98,9 @@ export function staffFromMe(value: unknown): Staff | null {
 }
 
 /**
- * The staff profile for a signed-in session, or null when the account is not
- * staff of this portal. Fetch errors surface through the caller.
+ * The staff profile for a signed-in session, or null for an unusable response.
+ * Fetch errors surface through the caller.
  */
-export async function fetchStaffProfile(getJson: (path: string) => Promise<unknown>): Promise<Staff | null> {
-  return staffFromMe(await getJson("/api/me"));
+export async function fetchStaffProfile(getJson: (path: string) => Promise<unknown>, unit?: string): Promise<Staff | null> {
+  return staffFromMe(await getJson(unit ? `/api/me?${new URLSearchParams({ unit })}` : "/api/me"));
 }

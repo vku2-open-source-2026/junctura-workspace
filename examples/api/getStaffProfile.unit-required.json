@@ -1,0 +1,13 @@
+{
+  "operationId": "getStaffProfile",
+  "scenario": "forbidden",
+  "description": "Tài khoản thuộc nhiều đơn vị và chưa chọn đơn vị làm việc.",
+  "request": { "headers": {}, "body": null },
+  "response": {
+    "status": 403,
+    "body": {
+      "error": "forbidden",
+      "units": [{ "id": "van-phong", "name": "Văn phòng" }, { "id": "chi-nhanh", "name": null }]
+    }
+  }
+}

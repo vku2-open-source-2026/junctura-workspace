@@ -28,6 +28,29 @@
     { "name": "access-reviews", "description": "Exceptional (break-glass) access post-audit review by the managing unit: queue, saved conclusions and reviewer traceability." }
   ],
   "paths": {
+    "/api/me": {
+      "get": {
+        "operationId": "getStaffProfile",
+        "summary": "Get the caller's verified Workspace staff profile",
+        "description": "Select a verified unit using the unit query parameter. With one eligible unit the backend selects it automatically. With several eligible units and no selection, the 403 response lists only eligible units verified for this caller.",
+        "x-workspace-status": "implemented",
+        "x-workspace-upstream": ["GET /v1/identity (caller bearer)"],
+        "parameters": [{ "$ref": "#/components/parameters/CaseUnit" }],
+        "responses": {
+          "200": {
+            "description": "Verified profile for the selected unit.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/StaffProfile" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": {
+            "description": "The caller cannot use the requested unit, or has several eligible units and must select one. A null unit name means no installed label is available.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/StaffProfileForbidden" } } }
+          },
+          "503": { "$ref": "#/components/responses/UpstreamUnavailable" }
+        }
+      }
+    },
     "/api/cases/options": {
       "get": {
         "operationId": "getCaseOptions",
@@ -1343,6 +1366,51 @@
         "required": ["error"],
         "additionalProperties": false,
         "description": "Workspace error codes: invalid_input (400), unauthorized (401), forbidden (403), not_found (404), feature_disabled (404), task_group_required (403), conflict (409), rate_limited (429), idempotency_key_reused (422), malware_detected (422), too_large (413), unsupported_type (415), junctura_unavailable (503), assistant_unavailable (503). DX-OS denial codes may surface as forbidden with a requestId; see docs/API.md."
+      },
+      "StaffProfile": {
+        "type": "object",
+        "required": ["username", "displayName", "fullName", "facility", "groups", "canPublish", "roles", "permissions", "features", "capabilities"],
+        "properties": {
+          "username": { "type": "string", "minLength": 1 },
+          "displayName": { "type": "string", "minLength": 1 },
+          "fullName": { "type": "string", "minLength": 1 },
+          "facility": { "$ref": "#/components/schemas/UnitId" },
+          "groups": { "type": "array", "items": { "type": "string" } },
+          "canPublish": { "type": "boolean" },
+          "roles": { "type": "array", "items": {
+            "type": "object", "required": ["id", "name"],
+            "properties": { "id": { "type": "string" }, "name": { "type": "string" } }
+          } },
+          "permissions": { "type": "array", "items": { "type": "string" } },
+          "features": { "type": "object", "required": ["assistant"], "properties": { "assistant": { "type": "boolean" } } },
+          "capabilities": {
+            "type": "object", "required": ["operations", "audit", "accessReview", "dataMap"],
+            "properties": {
+              "operations": { "type": "boolean" }, "audit": { "type": "boolean" },
+              "accessReview": { "type": "boolean" }, "dataMap": { "type": "boolean" }
+            }
+          }
+        }
+      },
+      "StaffProfileForbidden": {
+        "oneOf": [
+          { "type": "object", "required": ["error"], "properties": { "error": { "const": "forbidden" } }, "additionalProperties": false },
+          {
+            "type": "object",
+            "required": ["error", "units"],
+            "additionalProperties": false,
+            "properties": {
+              "error": { "const": "forbidden" },
+              "units": { "type": "array", "minItems": 2, "uniqueItems": true, "items": {
+                "type": "object", "required": ["id", "name"], "additionalProperties": false,
+                "properties": {
+                  "id": { "$ref": "#/components/schemas/UnitId" },
+                  "name": { "type": ["string", "null"], "minLength": 1 }
+                }
+              } }
+            }
+          }
+        ]
       },
       "TaskConflictError": {
         "type": "object",

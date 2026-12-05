@@ -9,7 +9,7 @@ import {
   durationStatsByWorkflow,
   emergencyEvents,
   eventFamilyCounts,
-  waitingByFacility,
+  waitingByGroup,
   type AppStats,
   type AuditEventItem,
   type AuditEventList,
@@ -207,19 +207,19 @@ describe("space D routing", () => {
 
 // ---------------------------------------------------------------- pure helpers
 
-describe("waiting per facility", () => {
+describe("waiting per group", () => {
   it("groups running cases by current-step groups and counts the ones older than 24 hours", () => {
-    const waiting = waitingByFacility(RUNNING.items, new Date());
+    const waiting = waitingByGroup(RUNNING.items, new Date());
     expect(waiting).toEqual([
-      { facility: "phong-giao-duc", total: 2, overdue: 1 },
-      { facility: "truong", total: 1, overdue: 0 },
+      { group: "phong-giao-duc", total: 2, overdue: 1 },
+      { group: "truong", total: 1, overdue: 0 },
     ]);
   });
 
   it("treats a missing updatedAt as overdue", () => {
     const item = runningItem("e4", ["truong"], hoursAgo(1));
-    const waiting = waitingByFacility([{ ...item, updatedAt: null }], new Date());
-    expect(waiting[0]).toEqual({ facility: "truong", total: 1, overdue: 1 });
+    const waiting = waitingByGroup([{ ...item, updatedAt: null }], new Date());
+    expect(waiting[0]).toEqual({ group: "truong", total: 1, overdue: 1 });
   });
 });
 
@@ -254,17 +254,18 @@ describe("audit classification", () => {
 // ---------------------------------------------------------------- D · Tổng quan
 
 describe("data overview page", () => {
-  const overviewApi = () => makeApi(path => {
+  const overviewApi = (running = RUNNING) => makeApi(path => {
     if (path === "/api/unit-names") {
       return { items: [
         { id: "phong-giao-duc", name: "Phòng Giáo dục Nội Thành" },
         { id: "truong", name: "Trường Nội Thành" },
+        { id: "hoc-vu", name: "Tên đơn vị trùng mã" },
       ] };
     }
     if (path === "/api/operations/summary") return OPERATIONS;
     if (path.includes("summary")) return SUMMARY;
     if (path.includes("applications/stats")) return STATS;
-    if (path.includes("status=running")) return RUNNING;
+    if (path.includes("status=running")) return running;
     if (path.includes("status=completed")) return COMPLETED;
     return {};
   });
@@ -279,6 +280,14 @@ describe("data overview page", () => {
     expect(screen.getByText(`1 ${d.overview.overdue}`)).toBeTruthy();
     expect(screen.getByText(d.overview.activeApps)).toBeTruthy();
     expect(screen.getByText(d.overview.updatedAt)).toBeTruthy();
+  });
+
+  it("uses the candidate group label and displays a readable fallback for an unknown group", async () => {
+    const api = overviewApi({ items: [runningItem("e1", ["hoc-vu", "nhom-moi"], hoursAgo(1))] });
+    renderPage(dataPageFor("/dieu-hanh")!, api.api);
+    expect(await screen.findByText("Học vụ", { selector: "li > span" })).toBeTruthy();
+    expect(screen.getByText("Nhom moi", { selector: "li > span" })).toBeTruthy();
+    expect(screen.queryByText("Tên đơn vị trùng mã")).toBeNull();
   });
 
   it("shows the per-workflow table with steps and unit names", async () => {

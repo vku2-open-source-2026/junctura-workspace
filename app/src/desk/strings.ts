@@ -7,6 +7,7 @@
 
 export const deskStrings = {
   product: "Cổng Junctura Workspace",
+  selectPlaceholder: "Chọn một mục",
   nav: {
     desk: "Không gian làm việc",
     spaces: "Không gian",

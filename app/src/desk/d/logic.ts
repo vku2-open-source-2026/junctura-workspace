@@ -93,32 +93,32 @@ export const auditPathFor = (range: ExchangeRange, now: Date = new Date()): stri
   return `${path}&since=${new Date(now.getTime() - milliseconds).toISOString()}`;
 };
 
-// ---------------------------------------------------------------- waiting per facility
+// ---------------------------------------------------------------- waiting per group
 
-/** Waiting work at one facility: how many running cases sit at its step, and how many for over 24 hours. */
-export interface WaitingFacility {
-  facility: string;
+/** Waiting work for one candidate group, including cases waiting for over 24 hours. */
+export interface WaitingGroup {
+  group: string;
   total: number;
   overdue: number;
 }
 
-/** Groups running executions by the candidate groups of their current step; busiest facility first. */
-export const waitingByFacility = (
+/** Groups running executions by the candidates of their current step, busiest group first. */
+export const waitingByGroup = (
   items: readonly ExecutionItem[],
   now: Date = new Date(),
-): readonly WaitingFacility[] => {
-  const byFacility = new Map<string, WaitingFacility>();
+): readonly WaitingGroup[] => {
+  const byGroup = new Map<string, WaitingGroup>();
   for (const item of items) {
     if (item.status !== "running") continue;
-    for (const facility of item.currentStep?.groups ?? []) {
-      const entry = byFacility.get(facility) ?? { facility, total: 0, overdue: 0 };
+    for (const group of item.currentStep?.groups ?? []) {
+      const entry = byGroup.get(group) ?? { group, total: 0, overdue: 0 };
       entry.total += 1;
       const updated = item.updatedAt == null ? Number.NaN : Date.parse(item.updatedAt);
       if (Number.isNaN(updated) || now.getTime() - updated > 86_400_000) entry.overdue += 1;
-      byFacility.set(facility, entry);
+      byGroup.set(group, entry);
     }
   }
-  return [...byFacility.values()].sort((a, b) => b.total - a.total || a.facility.localeCompare(b.facility));
+  return [...byGroup.values()].sort((a, b) => b.total - a.total || a.group.localeCompare(b.group));
 };
 
 // ---------------------------------------------------------------- processing time

@@ -14,7 +14,7 @@ import {
   durationStatsByWorkflow,
   formatClock,
   formatDuration,
-  waitingByFacility,
+  waitingByGroup,
   type AppStats,
 } from "./logic";
 import { OperationsReport } from "./report";
@@ -39,7 +39,7 @@ const WaitingBar = ({ total, share, overdue }: { total: number; share: number; o
 
 /**
  * D · Tổng quan điều hành: live headline counts from Layer 1, the waiting cases per
- * facility with the cases older than 24 hours, the processing time per medical
+ * candidate group with the cases older than 24 hours, the processing time per
  * workflow and the per-workflow table. Refreshes on demand and every 30 seconds
  * while the tab is visible.
  */
@@ -106,7 +106,7 @@ export function DataOverviewPage() {
     );
   }
 
-  const waiting = waitingByFacility(running);
+  const waiting = waitingByGroup(running);
   const busiest = Math.max(1, ...waiting.map(entry => entry.total));
   const durations = durationStatsByWorkflow(completed, pack == null ? [] : [...workflowKeys(pack)]);
   const definitions = summary.definitions.filter(definition => isPackKey(pack, definition.key));
@@ -143,8 +143,8 @@ export function DataOverviewPage() {
           ) : (
             <ul className="mt-3 space-y-3">
               {waiting.map(entry => (
-                <li key={entry.facility} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-                  <span className="text-sm font-medium">{label(entry.facility, "unit")}</span>
+                <li key={entry.group} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                  <span className="text-sm font-medium">{label(entry.group, "group")}</span>
                   <WaitingBar total={entry.total} share={entry.total / busiest} overdue={entry.overdue} />
                 </li>
               ))}

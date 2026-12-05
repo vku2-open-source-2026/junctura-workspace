@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Badge, Button, Card, formatDateTime, SelectField, TextAreaField } from "@junctura/ui";
+import { Badge, Button, Card, ConfirmDialog, formatDateTime, SelectField, TextAreaField } from "@junctura/ui";
 import { useDesk, useLabel, isDeskApiError, type DeskApi } from "../context";
 import { DeskPage } from "../layout";
 import { DeskError, DeskLoading } from "../states";
@@ -25,38 +25,70 @@ const STATE_TONES: Readonly<Record<ExceptionalAccessReview["state"], "ok" | "dan
 const stateLabel = (state: ExceptionalAccessReview["state"]): string =>
   state === "pending" ? d.review.statePending : state === "valid" ? d.review.stateValid : d.review.stateInvalid;
 
+const UUID = /[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}/i;
+
+function ReviewReference({ value, label }: { value: string; label: string }) {
+  const [copyLabel, setCopyLabel] = useState<string>(d.review.copy);
+  const id = value.match(UUID)?.[0];
+  if (!id) return <>{value}</>;
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopyLabel(d.review.copied);
+    } catch {
+      setCopyLabel(d.review.copyFailed);
+    }
+  };
+
+  return (
+    <span className="inline-flex items-center gap-2 rounded-md border border-line bg-surface-2 px-2 text-xs">
+      <span className="font-mono">{id.slice(0, 8)}…{id.slice(-4)}</span>
+      <button type="button" onClick={() => void copy()} className="min-h-8 cursor-pointer rounded font-medium text-brand hover:underline"
+        aria-label={`${copyLabel} ${label.toLocaleLowerCase("vi")}`}>{copyLabel}</button>
+    </span>
+  );
+}
+
 /** The pending conclusion form of one access; the server owns the decision trace. */
 function ReviewForm({ item, api, onSaved }: {
   item: ExceptionalAccessReview;
   api: DeskApi;
   onSaved: (result: ExceptionalAccessReviewResult) => void;
 }) {
-  const [decision, setDecision] = useState<"valid" | "invalid">("valid");
+  const [decision, setDecision] = useState<"" | "valid" | "invalid">("");
   const [reason, setReason] = useState("");
   const [invalid, setInvalid] = useState(false);
+  const [confirmation, setConfirmation] = useState<{ decision: "valid" | "invalid"; reason: string } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
-  const submit = async (event: FormEvent) => {
+  const submit = (event: FormEvent) => {
     event.preventDefault();
     const text = reason.trim();
-    if ([...text].length < 1 || [...text].length > 500) {
+    if (!decision || [...text].length < 1 || [...text].length > 500) {
       setInvalid(true);
       return;
     }
     setInvalid(false);
-    setSubmitting(true);
     setError(null);
+    setConfirmation({ decision, reason: text });
+  };
+
+  const save = async () => {
+    if (!confirmation || submitting) return;
+    setSubmitting(true);
     try {
       const result = await api.postJson<ExceptionalAccessReviewResult>(
         accessReviewDecisionPath(item.executionId),
-        { decision, reason: text },
+        confirmation,
       );
       if (!result || result.executionId !== item.executionId) throw new Error("review_receipt_invalid");
       onSaved(result);
     } catch (failure) {
       setError(failure);
     } finally {
+      setConfirmation(null);
       setSubmitting(false);
     }
   };
@@ -65,8 +97,13 @@ function ReviewForm({ item, api, onSaved }: {
     <form onSubmit={submit} className="mt-4 grid gap-3 sm:grid-cols-2">
       <SelectField
         label={d.review.decisionLabel}
+        placeholder={d.review.decisionPlaceholder}
+        required
         value={decision}
-        onChange={event => setDecision(event.target.value === "invalid" ? "invalid" : "valid")}
+        onChange={event => {
+          const value = event.target.value;
+          setDecision(value === "valid" || value === "invalid" ? value : "");
+        }}
         options={[
           { value: "valid", label: d.review.decisionValid },
           { value: "invalid", label: d.review.decisionInvalid },
@@ -91,6 +128,13 @@ function ReviewForm({ item, api, onSaved }: {
             : isDeskApiError(error) && error.status === 403 ? d.review.forbidden : d.review.failed}
         </p>
       )}
+      <ConfirmDialog open={confirmation !== null} title={d.review.confirmTitle}
+        description={confirmation && <>
+          <p>{d.review.confirmDescription} <strong>{stateLabel(confirmation.decision)}</strong></p>
+          <p className="mt-2 break-words">{confirmation.reason}</p>
+        </>}
+        confirmLabel={d.review.confirmSubmit} loading={submitting}
+        onConfirm={() => void save()} onCancel={() => setConfirmation(null)} />
     </form>
   );
 }
@@ -102,6 +146,8 @@ function ReviewCard({ item, api, onSaved }: {
   onSaved: (result: ExceptionalAccessReviewResult) => void;
 }) {
   const label = useLabel();
+  const reviewer = item.reviewer;
+  const reviewerUnit = reviewer ? label(reviewer.unit, "unit") : "";
   return (
     <Card
       title={formatDateTime(item.accessedAt)}
@@ -110,13 +156,13 @@ function ReviewCard({ item, api, onSaved }: {
     >
       <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-[12rem_1fr]">
         <dt className="text-muted">{d.review.columnExecution}</dt>
-        <dd className="break-all font-mono text-xs">{item.executionId}</dd>
+        <dd><ReviewReference value={item.executionId} label={d.review.columnExecution} /></dd>
         <dt className="text-muted">{d.review.columnActor}</dt>
-        <dd className="font-mono text-xs">{item.actor}</dd>
+        <dd><ReviewReference value={item.actor} label={d.review.columnActor} /></dd>
         <dt className="text-muted">{d.review.columnSubject}</dt>
-        <dd className="font-mono text-xs">{item.subjectId}</dd>
+        <dd><ReviewReference value={item.subjectId} label={d.review.columnSubject} /></dd>
         <dt className="text-muted">{d.review.columnCapability}</dt>
-        <dd className="break-all font-mono text-xs">{item.capabilityId}</dd>
+        <dd className="break-all"><ReviewReference value={item.capabilityId} label={d.review.columnCapability} /></dd>
         <dt className="text-muted">{d.review.columnJustification}</dt>
         <dd>{item.justification}</dd>
         {item.state !== "pending" && (
@@ -127,7 +173,13 @@ function ReviewCard({ item, api, onSaved }: {
               {item.reviewedAt && <span className="ml-2 text-xs text-muted">{formatDateTime(item.reviewedAt)}</span>}
             </dd>
             <dt className="text-muted">{d.review.columnReviewer}</dt>
-            <dd>{item.reviewer ? [item.reviewer.displayName, item.reviewer.subject, label(item.reviewer.unit, "unit")].filter(Boolean).join(" · ") : d.review.reviewerUnknown}</dd>
+            <dd>{reviewer ? <>
+              {reviewer.displayName && reviewer.displayName !== reviewer.subject && <>
+                <ReviewReference value={reviewer.displayName} label={d.review.columnReviewer} />{" · "}
+              </>}
+              <ReviewReference value={reviewer.subject} label={d.review.columnReviewer} />
+              {reviewerUnit && <> · {reviewerUnit}</>}
+            </> : d.review.reviewerUnknown}</dd>
           </>
         )}
       </dl>

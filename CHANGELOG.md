@@ -5,6 +5,12 @@
 
 ## [Unreleased]
 
+- Let staff with multiple verified units choose their working unit for the session.
+- Require an explicit selection in case and task forms.
+- Label waiting cases by candidate group in the operations overview.
+- Require confirmation of access-review decisions and shorten copyable references.
+- Display successful case uploads with the success color.
+
 ## [0.2.0] - 2026-12-04
 
 - Show unit names for signed-in staff without directory access, keep codes out of desk labels, and simplify the Today greeting and account initials.

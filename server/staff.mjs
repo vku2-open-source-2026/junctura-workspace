@@ -63,7 +63,8 @@ export function isVerifiedIdentity(identity) {
 
 /**
  * An async `staffFor(token, claims, requestedUnit)` over the Directory. The
- * outcome is `{ ok, staff }` or `{ ok: false, status, code }`; `requestedUnit`
+ * outcome is `{ ok, staff }` or `{ ok: false, status, code }`, with eligible
+ * `units` on an ambiguous selection; `requestedUnit`
  * (`null` when absent) is an explicit selection of a verified unit. `claims`
  * are the verified token claims: a nonempty `sub` bound exactly to the
  * response `subject` is required before any membership is granted.
@@ -92,7 +93,8 @@ export function createStaffFor({ expectedTenant, fetchIdentity, facilities = nul
       facility = requestedUnit;
     } else {
       const known = facilities == null ? identity.units : identity.units.filter(unit => facilities.has(unit));
-      if (known.length !== 1) return fail(403, "forbidden");
+      if (known.length > 1) return { ...fail(403, "forbidden"), units: known };
+      if (known.length === 0) return fail(403, "forbidden");
       facility = known[0];
     }
     const displayName = isText(identity.preferredUsername) ? identity.preferredUsername : username;

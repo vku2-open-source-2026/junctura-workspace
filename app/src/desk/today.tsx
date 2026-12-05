@@ -604,7 +604,8 @@ function TaskForm({ task, step, onCompleted, onRefresh }: {
         };
         if (field.type === "text-multiline") return <TextAreaField key={field.id} {...common} rows={3} />;
         if (field.type === "select") {
-          return <SelectField key={field.id} {...common} options={(field.options ?? []).map(option => ({ value: option, label: option }))} />;
+          return <SelectField key={field.id} {...common} placeholder={s.selectPlaceholder}
+            options={(field.options ?? []).map(option => ({ value: option, label: option }))} />;
         }
         return <TextField key={field.id} {...common} type={field.type === "number" ? "number" : field.type === "date" ? "date" : "text"}
           step={field.type === "number" ? "any" : undefined} />;

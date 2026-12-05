@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import type { PortalConfig } from "./config";
 import { readHash } from "./router";
+import type { StaffUnit } from "./session";
 
 /**
  * Sign-in with Junctura: OIDC Authorization Code + PKCE (S256), written small on purpose.
@@ -26,6 +27,7 @@ export interface Session {
 type Reason = "unauthorized" | "logout";
 
 let session: Session | null = null;
+let chosenUnit: StaffUnit | null = null;
 let clearedBy: Reason | null = null;
 const listeners = new Set<() => void>();
 
@@ -33,6 +35,8 @@ const emit = () => listeners.forEach(listener => listener());
 
 export const auth = {
   get: (): Session | null => session,
+  chosenUnit: (): StaffUnit | null => chosenUnit,
+  chooseUnit(unit: StaffUnit | null): void { chosenUnit = session ? unit : null; },
   /** Why the last session ended, for a friendly message after a 401. */
   clearedBy: (): Reason | null => clearedBy,
   set(next: Session): void {
@@ -42,6 +46,7 @@ export const auth = {
   },
   clear(reason: Reason): void {
     clearedBy = reason;
+    chosenUnit = null;
     if (session) { session = null; emit(); } else emit();
   },
   subscribe(listener: () => void): () => void {
@@ -149,6 +154,7 @@ export async function handleCallback(config: PortalConfig): Promise<string | nul
   if (!response.ok) throw new Error("token_exchange_failed");
   const value = (await response.json()) as Record<string, unknown>;
   if (typeof value.access_token !== "string") throw new Error("token_exchange_failed");
+  auth.chooseUnit(null);
   auth.set(sessionFrom(value));
   // Drop the OIDC query from the address, keep the hash the user started from.
   window.history.replaceState(null, "", window.location.pathname + window.location.hash);

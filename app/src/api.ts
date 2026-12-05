@@ -25,9 +25,21 @@ function refreshOnce(): Promise<boolean> {
 const RENEW_BEFORE_MS = 30_000;
 
 export class ApiError extends Error {
-  constructor(readonly status: number, readonly code: string | null = null) {
+  constructor(readonly status: number, readonly code: string | null = null, readonly details: Record<string, unknown> | null = null) {
     super(code ? `API ${status}: ${code}` : `API ${status}`);
   }
+}
+
+function withChosenUnit(path: string): string {
+  const unit = auth.chosenUnit();
+  if (!unit || !path.startsWith("/api/")) return path;
+  const [pathname] = path.split("?", 1);
+  if (pathname === "/api/me" || pathname === "/api/directory" || pathname === "/api/unit-names") return path;
+  const selector = pathname.startsWith("/api/audit/") ? "portalUnit" : "unit";
+  const params = new URLSearchParams(path.slice(pathname.length));
+  if (params.has(selector)) return path;
+  params.set(selector, unit.id);
+  return `${pathname}?${params}`;
 }
 
 /** Adds the Bearer token of the current session to every call, renewing it when needed. */
@@ -36,7 +48,7 @@ async function request(path: string, init: RequestInit = {}): Promise<Response> 
   if (expiresAt !== undefined && expiresAt - Date.now() < RENEW_BEFORE_MS) await refreshOnce();
   const send = () => {
     const token = auth.get()?.accessToken;
-    return fetch(`${base}${path}`, {
+    return fetch(`${base}${withChosenUnit(path)}`, {
       ...init,
       headers: { ...init.headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     });
@@ -47,11 +59,11 @@ async function request(path: string, init: RequestInit = {}): Promise<Response> 
   return response;
 }
 
-/** The server's error code ("error" field of a JSON error body); null when absent or unreadable. */
-async function errorCode(response: Response): Promise<string | null> {
+/** Reads a JSON error body when the server supplies one. */
+async function errorBody(response: Response): Promise<Record<string, unknown> | null> {
   try {
-    const value = (await response.clone().json()) as Record<string, unknown>;
-    return typeof value.error === "string" ? value.error : null;
+    const value: unknown = await response.json();
+    if (value && typeof value === "object" && !Array.isArray(value)) return value as Record<string, unknown>;
   } catch { /* error body is optional */ }
   return null;
 }
@@ -59,9 +71,10 @@ async function errorCode(response: Response): Promise<string | null> {
 /** Throws ApiError with the server's code; a 401 signs the session out first. */
 async function checked(response: Response): Promise<Response> {
   if (!response.ok) {
-    const code = await errorCode(response);
+    const details = await errorBody(response);
+    const code = typeof details?.error === "string" ? details.error : null;
     if (response.status === 401) auth.clear("unauthorized");
-    throw new ApiError(response.status, code);
+    throw new ApiError(response.status, code, details);
   }
   return response;
 }
