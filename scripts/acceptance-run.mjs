@@ -16,7 +16,7 @@ import process from "node:process";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { call, randomUUID, readJsonFile, sessionFor, waitFor, writePrivateJson, writePublicJson } from "./acceptance-lib.mjs";
-import { operationKey } from "../server/pack-lifecycle.mjs";
+import { operationKey } from "../server/idempotency.mjs";
 
 const OPTIONS = {
   phase: { type: "string", default: "full" },
