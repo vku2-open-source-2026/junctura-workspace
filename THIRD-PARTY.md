@@ -75,3 +75,7 @@ Caddy do dự án Caddy phát hành theo Apache-2.0 và được dùng nguyên b
 | --- | --- | --- |
 | Cấu hình ngành mẫu (`examples/packs/`) | Do dự án tự viết | Dữ liệu tổng hợp, không mô tả người thật hay tổ chức thật |
 | Hợp đồng và schema (`schemas/`, `docs/contracts/`) | Do dự án tự viết | Theo đặc tả JSON Schema Draft 2020-12 và OpenAPI 3.1 |
+
+## Thông báo đi cùng bản web
+
+Bản build phục vụ `/notices/THIRD-PARTY-NOTICES.txt`, kèm toàn văn OFL ở hai thư mục phông dưới `app/dist/notices/`. Các tệp lấy từ phiên bản phụ thuộc trong lockfile và đi cùng tài sản trình duyệt.
