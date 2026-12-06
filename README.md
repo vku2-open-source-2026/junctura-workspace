@@ -28,6 +28,17 @@ Workspace dùng dịch vụ định danh, quy trình, dữ liệu và tệp củ
 | --- | --- | --- |
 | Tầng 2 · Workspace | Tầng 1 · [DX-OS (Core)](https://github.com/vku2-open-source-2026/junctura-dxos) | Cổng web của nhân viên và các tích hợp Tầng 3 qua API Workspace. |
 
+## Xem nhanh
+
+Ảnh chụp từ bản demo, dữ liệu là dữ liệu giả lập.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/landing.png" alt="Trang chủ Workspace"><br><sub><b>Trang chủ Workspace</b></sub></td>
+    <td width="50%"><img src="docs/screenshots/landing-features.png" alt="Việc và hồ sơ liên đơn vị"><br><sub><b>Việc và hồ sơ liên đơn vị</b></sub></td>
+  </tr>
+</table>
+
 ## Điểm nổi bật
 
 - Hộp việc theo đơn vị và nhóm nhận cập nhật khi việc thay đổi.
