@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+- Correct dependency license records and document public OIDC configuration for local development and Compose.
+
 ## [0.6.0]
 
 - Use the shared Junctura Suite version for the component release.

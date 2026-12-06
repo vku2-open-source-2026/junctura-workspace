@@ -139,12 +139,27 @@ cd junctura-workspace
 npm --prefix packages/ui ci && npm --prefix packages/ui run build
 npm --prefix server ci
 npm --prefix app ci
-mkdir -p .junctura && cp .env.example .junctura/portal-api.env   # điền giá trị, xem docs/PORTAL.md
+mkdir -p .junctura && cp .env.example .junctura/portal-api.env
+cp app/public/config.example.json app/public/config.json
+```
+
+Điền thông tin đăng nhập đã đăng ký với DX-OS vào hai tệp vừa tạo. Khi dùng `OIDC_PORTAL_MODE=same-client` ở backend, đặt `"oidcMode": "same-client"` trong `app/public/config.json` và dùng cùng issuer và mã client với backend. Giữ bí mật của client trong tệp môi trường backend. Xem [hướng dẫn cấu hình](docs/CONFIGURATION.md#thiết-lập-cục-bộ).
+
+```sh
 node --env-file=.junctura/portal-api.env server/main.mjs &
 npm --prefix app run dev                                          # http://localhost:5180
 ```
 
 **Bằng Docker:** `compose.yaml` dựng cổng (Caddy); API chạy từ `server/Dockerfile` với tệp env của bạn.
+
+Tệp `app/public/config.json` nằm ngoài ngữ cảnh build. Nếu dùng `same-client`, tạo `compose.override.yaml` ở gốc repo để gắn tệp cấu hình công khai đã điền vào Caddy ở chế độ chỉ đọc.
+
+```yaml
+services:
+  portal:
+    volumes:
+      - ./app/public/config.json:/srv/portal/config.json:ro
+```
 
 ```sh
 docker compose up -d --build

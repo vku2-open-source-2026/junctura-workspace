@@ -24,7 +24,7 @@ Danh sách lấy từ trường `license` trong từng lockfile ở phiên bản
 
 | Thư viện | Phiên bản | Giấy phép | Dùng để |
 | --- | --- | --- | --- |
-| @junctura/server-client | ^0.1.0 | Apache-2.0 | Gọi lõi Junctura DX-OS |
+| @junctura/server-client | ^0.4.0 (khóa ở 0.4.0) | Apache-2.0 | Gọi lõi Junctura DX-OS |
 | ajv | 8.20.0 | MIT | Kiểm tra JSON Schema của cấu hình ngành |
 | fast-deep-equal, json-schema-traverse, require-from-string | 3.1.3 / 1.0.0 / 2.0.2 | MIT | Phụ thuộc của ajv |
 | fast-uri | 3.1.9 | BSD-3-Clause | Phụ thuộc của ajv |
@@ -45,11 +45,11 @@ Danh sách lấy từ trường `license` trong từng lockfile ở phiên bản
 
 ## 3. Công cụ phát triển và kiểm tra (không phân phối)
 
-Chỉ dùng khi build và kiểm thử giao diện: TypeScript, Vite, Vitest, Testing Library, jsdom, Tailwind CSS và phụ thuộc của chúng. Số thư viện theo giấy phép trong `app/package-lock.json`:
+Chỉ dùng khi build và kiểm thử giao diện: TypeScript, Vite, Vitest, Testing Library, jsdom, Tailwind CSS và phụ thuộc của chúng. Bảng đếm theo giấy phép các mục `node_modules/` có `dev: true` trong `app/package-lock.json`.
 
 | Giấy phép | Số thư viện |
 | --- | --- |
-| MIT | 207 |
+| MIT | 199 |
 | MPL-2.0 | 12 |
 | ISC | 8 |
 | Apache-2.0 | 6 |
