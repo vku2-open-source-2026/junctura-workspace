@@ -32,6 +32,17 @@ Bốn route điều hành/đối soát trên là route nội bộ của Cổng (
 
 **Lớp 2 — API Tầng 3 dự thảo** (tài liệu này): tên tài nguyên tiếng Anh ổn định, định danh người dùng thật và quyền chuyển tiếp qua DX-OS, hợp đồng có kiểm tra tự động. App Tầng 3 chỉ gọi lớp 2; lớp 1 không là một phần của cam kết này và sẽ được gỡ bỏ dần khi các module tương ứng chạy trên API mới.
 
+## Đường dẫn trên cổng web
+
+| Đường dẫn sau dấu `#` | Màn hình và tài liệu API |
+| --- | --- |
+| `/hop-dong`, `/quy-trinh`, `/co-so` | Thư viện loại hồ sơ, sơ đồ quy trình và loại đơn vị. Xem [dữ liệu công khai của cấu hình ngành](PORTAL.md#dữ-liệu-công-khai-của-cấu-hình-ngành-get-apipack). |
+| `/lam-viec` | Việc hôm nay và cập nhật hộp việc. Xem [làm mới Việc hôm nay](#làm-mới-việc-hôm-nay). |
+| `/ho-so`, `/ho-so/mo` | Danh sách và mở hồ sơ. Xem [API hồ sơ same-client](#luồng-same-client-đang-chạy-workspace-15). |
+| `/lam-viec/bang-tin`, `/lam-viec/danh-ba`, `/lam-viec/tai-lieu` | Trao đổi nội bộ. Xem [bản đồ mô-đun và các tuyến tương ứng](WORKSPACE_GUIDE.md#bản-đồ-hpdi). |
+| `/dieu-hanh`, `/dieu-hanh/hau-kiem` | Số liệu và đối soát qua [API cổng](#cổng-hiện-có-và-api-tầng-3), cùng [hậu kiểm truy cập ngoại lệ](#hậu-kiểm-truy-cập-ngoại-lệ-theo-đơn-vị-quản-lý). |
+| `/lam-viec/tro-ly` | [Trợ lý hỏi đáp](#trợ-lý-hỏi-đáp-tuỳ-chọn-tắt-mặc-định), nếu đã bật tính năng. |
+
 ## Định danh và chuyển tiếp quyền
 
 Mọi thao tác đều mang **token người dùng** (`Authorization: Bearer`, token truy cập của Junctura). Backend Workspace xác minh người gọi và dùng loại bearer mà mỗi họ route DX-OS yêu cầu.
