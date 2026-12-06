@@ -34,8 +34,8 @@ Workspace dùng dịch vụ định danh, quy trình, dữ liệu và tệp củ
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/landing.png" alt="Trang chủ Workspace"><br><sub><b>Trang chủ Workspace</b></sub></td>
-    <td width="50%"><img src="docs/screenshots/landing-features.png" alt="Việc và hồ sơ liên đơn vị"><br><sub><b>Việc và hồ sơ liên đơn vị</b></sub></td>
+    <td width="50%"><img src="docs/screenshots/preview-1.png" alt="Việc và hồ sơ liên đơn vị"><br><sub><b>Việc và hồ sơ liên đơn vị</b></sub></td>
+    <td width="50%"><img src="docs/screenshots/preview-2.png" alt="Loại hồ sơ và đơn vị tham gia"><br><sub><b>Loại hồ sơ và đơn vị tham gia</b></sub></td>
   </tr>
 </table>
 
