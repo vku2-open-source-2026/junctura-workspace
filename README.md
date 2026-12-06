@@ -70,7 +70,7 @@ Workspace đi theo thang bốn chiều **H–P–D–I**:
 ## Kiến trúc
 
 <p align="center">
-  <a href="docs/images/architecture.svg"><img src="docs/images/architecture.svg" alt="Vị trí của Junctura Workspace trong mô hình ba tầng: ứng dụng Tầng 3 gọi API Workspace, Workspace gọi Junctura DX-OS ở Tầng 1 bằng SDK server-client." width="860"></a>
+  <a href="docs/images/architecture.svg"><img src="docs/images/architecture.svg" alt="Vị trí của Junctura Workspace trong mô hình ba tầng: ứng dụng Tầng 3 gọi API Workspace, Workspace gọi Junctura DX-OS ở Tầng 1 bằng SDK server-client." width="100%"></a>
 </p>
 
 - **Tầng 1 · Junctura DX-OS.** Nền tảng headless; mọi trạng thái của Workspace nằm ở đây.
@@ -87,7 +87,7 @@ Workspace đi theo thang bốn chiều **H–P–D–I**:
 ### Bốn mô-đun H–P–D–I
 
 <p align="center">
-  <a href="docs/images/architecture-hpdi.svg"><img src="docs/images/architecture-hpdi.svg" alt="Kiến trúc Tầng 2: bốn mô-đun H Làm việc, P Hồ sơ, D Điều hành, I Trợ lý, mỗi mô-đun với các tuyến API và các dịch vụ Tầng 1 mà nó dùng." width="860"></a>
+  <a href="docs/images/architecture-hpdi.svg"><img src="docs/images/architecture-hpdi.svg" alt="Kiến trúc Tầng 2 Junctura Workspace: bốn mô-đun H Làm việc, P Hồ sơ, D Điều hành, I Trợ lý, cổng Caddy, bộ nạp Pack v1, Token Exchange và các dịch vụ Tầng 1 DX-OS." width="100%"></a>
 </p>
 
 | Mô-đun | Màn hình | Tuyến API | Dịch vụ Tầng 1 dùng |
