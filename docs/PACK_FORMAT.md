@@ -116,7 +116,7 @@ Quy trình dùng `senderUnitTypes` và `receiverUnitTypes` để xác định lo
 
 ## Kiểm tra chéo của bộ đọc cấu hình ngành (issue #8)
 
-Có những ràng buộc giữa các tệp hoặc giữa các phần tử trong một mảng mà schema của từng tài liệu không thể hoặc không nên kiểm. Các mục dưới đây mô tả những kiểm tra chéo của bộ đọc cấu hình ngành (issue #8), ngoài phần kiểm schema ở trên. Xem kiểu kết quả và mã lỗi ở phần [Bộ đọc cấu hình ngành và preflight](#bộ-đọc-gói-và-preflight-issue-8).
+Có những ràng buộc giữa các tệp hoặc giữa các phần tử trong một mảng mà schema của từng tài liệu không thể hoặc không nên kiểm. Các mục dưới đây mô tả những kiểm tra chéo của bộ đọc cấu hình ngành (issue #8), ngoài phần kiểm schema ở trên. Xem kiểu kết quả và mã lỗi ở phần [Bộ đọc cấu hình ngành và preflight](#bộ-đọc-cấu-hình-ngành-và-preflight-issue-8).
 
 1. Mỗi mảng `groups`, `unitTypes`, `recordTypes` và `workflows` không được có `id` trùng. Quy tắc này cũng áp dụng cho `steps`, `decisions` và `fields` trong phạm vi cha của từng mảng.
 2. `workflows[].recordType` phải là một `recordTypes[].id`.
@@ -181,7 +181,7 @@ Mã thoát phân biệt đầu vào sai với trường hợp chưa thể thực
 | `0` | Đã lập được kế hoạch dry-run, đã cài thật hoặc đã liệt kê bản ghi cấu hình ngành. |
 | `1` | `readPack()` hoặc bộ lập kế hoạch từ chối đầu vào, hoặc lệnh cài thật hay liệt kê thất bại. Mỗi lỗi có `code` và `message`, kèm cờ `uncertain` nếu kết quả chưa chắc chắn. |
 | `2` | Sai cú pháp do thiếu hoặc thừa tham số hay dùng tùy chọn lạ. |
-| `3` | Lệnh từ chối và không thay đổi gì nếu thiếu cấu hình lifecycle (`JUNCTURA_URL`, `JUNCTURA_TENANT`, `JUNCTURA_APP_CLIENT_ID`, `JUNCTURA_APP_CLIENT_SECRET`, `JUNCTURA_OPERATOR_TOKEN`). Xem [Cài thật và kiểm tra bản đã cài](#cài-thật-và-kiểm-tra-bản-đã-cài). |
+| `3` | Lệnh từ chối và không thay đổi gì nếu thiếu cấu hình lifecycle (`JUNCTURA_URL`, `JUNCTURA_TENANT`, `JUNCTURA_APP_CLIENT_ID`, `JUNCTURA_APP_CLIENT_SECRET`, `JUNCTURA_OPERATOR_TOKEN`). Xem [Cài thật và kiểm tra bản đã cài](#cài-thật-và-kiểm-tra-bản-đã-cài-issue-12). |
 
 ### Thứ tự và hình dạng bước
 
@@ -206,7 +206,7 @@ Bộ lập kế hoạch dùng ID quy trình làm khóa định nghĩa BPMN. ID p
 
 ### Ranh giới với đợt cài thật
 
-Dry-run chỉ lập kế hoạch. Để thực thi kế hoạch, xem [Cài thật và kiểm tra bản đã cài](#cài-thật-và-kiểm-tra-bản-đã-cài). Để nâng hoặc đổi phiên bản, chọn một phiên bản đã cài mà không cần cài lại theo cấu hình. Xem [Chọn phiên bản hoạt động và gỡ an toàn](#chọn-phiên-bản-hoạt-động-và-gỡ-an-toàn-issue-12). Các tệp kiểm tra tự động gồm `server/tests/pack-install.test.mjs` (dry-run), `server/tests/pack-lifecycle.test.mjs` (cài thật) và `server/tests/pack-selection.test.mjs` (chọn/gỡ, dùng mock DX-OS trên loopback).
+Dry-run chỉ lập kế hoạch. Để thực thi kế hoạch, xem [Cài thật và kiểm tra bản đã cài](#cài-thật-và-kiểm-tra-bản-đã-cài-issue-12). Để nâng hoặc đổi phiên bản, chọn một phiên bản đã cài mà không cần cài lại theo cấu hình. Xem [Chọn phiên bản hoạt động và gỡ an toàn](#chọn-phiên-bản-hoạt-động-và-gỡ-an-toàn-issue-12). Các tệp kiểm tra tự động gồm `server/tests/pack-install.test.mjs` (dry-run), `server/tests/pack-lifecycle.test.mjs` (cài thật) và `server/tests/pack-selection.test.mjs` (chọn/gỡ, dùng mock DX-OS trên loopback).
 
 ## Cài thật và kiểm tra bản đã cài (issue #12)
 
