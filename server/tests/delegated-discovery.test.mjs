@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Focused tests of the delegated discovery/replay fixture proof
 // (scripts/check-delegated-discovery.mjs,
-// docs/decisions/043-independent-participant-discovery-and-replay.md). The
+// decision #43). The
 // two known fixtures verify against the committed Education fixture pack and,
 // when the pinned Health checkout is present, the real pinned pack with the
 // complete HEAD/pin and clean-pack proof reused from checkHealthCheckout —

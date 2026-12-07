@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Junctura Contributors
 // SPDX-License-Identifier: Apache-2.0
 // Focused fixture proof for the Workspace #43 decision
-// (docs/decisions/043-independent-participant-discovery-and-replay.md): on the
+// (decision #43): on the
 // two real cross-unit pack workflows — the runnable Education transfer
 // (examples/packs/education) and the pinned Health referral
 // (.junctura-health/pack at .junctura-health-version) — one delegated POST

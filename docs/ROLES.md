@@ -3,25 +3,25 @@
 
 # Vai trò và quyền trong Workspace
 
-Workspace chia hai lớp, mỗi lớp thuộc đúng một tầng:
+Workspace chia dữ liệu thành hai lớp. Mỗi lớp thuộc một tầng.
 
 | Lớp | Thuộc | Nội dung |
 | --- | --- | --- |
-| Tài khoản, đơn vị, nhóm | Tầng 1 (DX-OS) | Ai là ai, thuộc đơn vị nào, thuộc nhóm nào. Engine quy trình giao việc theo nhóm. Workspace chỉ đọc, không ghi. |
-| Vai trò và quyền thao tác | Tầng 2 (Workspace) | Ai được gửi thông báo, ai được cấp vai trò. Workspace tự lưu, tự kiểm. |
+| Tài khoản, đơn vị, nhóm | Tầng 1 (DX-OS) | Thông tin tài khoản và đơn vị, nhóm mà tài khoản đó thuộc về. Engine quy trình giao việc theo nhóm. Workspace chỉ đọc lớp dữ liệu này. |
+| Vai trò và quyền thao tác | Tầng 2 (Workspace) | Ai được gửi thông báo, ai được cấp vai trò. Workspace tự lưu vai trò và kiểm tra quyền. |
 
-Tầng 1 không biết nghĩa nghiệp vụ của vai trò nào. Workspace chỉ lưu dữ liệu của mình ở Tầng 1 bằng API dữ liệu công khai (`/v2/data`), như `ws_notices`, và không sửa gì ở Tầng 1.
+Tầng 1 không cần biết từng vai trò dùng để làm gì. Workspace chỉ dùng API dữ liệu công khai (`/v2/data`) để lưu dữ liệu riêng ở Tầng 1, ví dụ `ws_notices`. Dữ liệu khác ở Tầng 1 giữ nguyên.
 
 ## Quyền
 
-Danh mục quyền do Workspace định nghĩa, không gắn với ngành nào.
+Workspace định nghĩa các quyền sau. Các quyền này dùng chung cho mọi ngành.
 
 | Quyền | Cho phép |
 | --- | --- |
 | `notices.publish` | Soạn, đăng và ghim thông báo trên Bảng tin của đơn vị mình. |
 | `roles.manage` | Xem bảng vai trò, cấp và thu hồi vai trò cho tài khoản. |
 
-Ai cũng đọc được tin gửi cho mình, nhận việc, mở hồ sơ, xem tài liệu và tìm kiếm; các việc đó không cần quyền thêm. Số liệu điều hành, nhật ký kiểm toán và rà soát truy cập ngoại lệ vẫn do DX-OS quyết định, vì đó là quyền đọc dữ liệu của Tầng 1.
+Ai cũng có thể đọc tin gửi cho mình, nhận việc, mở hồ sơ, xem tài liệu và tìm kiếm mà không cần thêm quyền. DX-OS vẫn quyết định ai được xem số liệu điều hành, xem nhật ký kiểm toán và rà soát truy cập ngoại lệ vì các thao tác này cần quyền đọc dữ liệu ở Tầng 1.
 
 ## Vai trò có sẵn
 
@@ -30,30 +30,30 @@ Ai cũng đọc được tin gửi cho mình, nhận việc, mở hồ sơ, xem 
 | Quản trị Workspace | `workspace-admin` | `roles.manage` |
 | Người đăng thông báo | `publisher` | `notices.publish` |
 
-Người không giữ vai trò nào là thành viên thường: đọc và làm việc, không có nút quản trị.
+Người dùng chưa có vai trò là thành viên thường. Họ vẫn đọc tin và làm việc, nhưng không thấy nút quản trị.
 
 ## Cấp vai trò
 
-- Mỗi lần cấp là một bản ghi trong bộ sưu tập `ws_role_grants` (tên đăng nhập, đơn vị, vai trò, người cấp, thời điểm). Thu hồi đặt `active=false` kèm người thu hồi, bản ghi vẫn còn để truy vết.
-- Vai trò có hiệu lực khi tên đăng nhập và đơn vị của người dùng khớp bản ghi. Một người ở đơn vị khác không hưởng vai trò của đơn vị này.
-- Chỉ người có `roles.manage` cấp hoặc thu hồi, qua màn "Vai trò và quyền" hoặc `POST /api/role-grants`.
-- Người quản trị đầu tiên khai lúc triển khai bằng `JUNCTURA_WORKSPACE_ADMINS` (danh sách tên đăng nhập cách nhau bằng dấu phẩy), vì lúc đó chưa ai có quyền cấp. Danh sách này không lưu ở đâu khác.
-- Nếu không đọc được bản ghi cấp vai trò (Tầng 1 lỗi), người dùng chỉ mất các quyền thao tác, vẫn đăng nhập và làm việc bình thường.
+- Mỗi lần cấp vai trò, Workspace tạo một bản ghi trong bộ sưu tập `ws_role_grants` (tên đăng nhập, đơn vị, vai trò, người cấp, thời điểm). Khi thu hồi vai trò, Workspace đặt `active=false`, ghi lại người thu hồi và giữ bản ghi để truy vết.
+- Vai trò chỉ có hiệu lực nếu cả tên đăng nhập và đơn vị của người dùng khớp với bản ghi.
+- Chỉ người có `roles.manage` mới được cấp hoặc thu hồi vai trò qua màn hình "Vai trò và quyền" hoặc `POST /api/role-grants`.
+- Người triển khai dùng `JUNCTURA_WORKSPACE_ADMINS` để khai báo quản trị viên đầu tiên vì lúc đó chưa ai có quyền cấp vai trò. Các tên đăng nhập trong danh sách cách nhau bằng dấu phẩy. Danh sách chỉ lưu trong biến này.
+- Nếu Tầng 1 gặp lỗi khiến Workspace không đọc được bản ghi cấp vai trò, người dùng chỉ mất quyền thao tác. Họ vẫn đăng nhập và làm việc bình thường.
 
 ## Gửi thông báo
 
-- Chỉ người có `notices.publish` thấy nút "Soạn tin mới" và nút Ghim; máy chủ kiểm lại ở mỗi lần gọi.
-- Tin chỉ đến người trong đơn vị của người đăng (cả đơn vị, hoặc một nhóm của đơn vị). Đây là ranh giới dữ liệu của Tầng 1: bản ghi thuộc đơn vị của người tạo.
-- Dòng người gửi ghi tên đăng nhập kèm vai trò, ví dụ "Đăng bởi lanhdao.bv · Người đăng thông báo", để bác sĩ, y sĩ hiểu tin từ đâu mà không cần biết mã.
+- Chỉ người có `notices.publish` thấy nút "Soạn tin mới" và nút Ghim. Máy chủ kiểm tra quyền ở mỗi lần gọi.
+- Người đăng chỉ có thể gửi tin cho cả đơn vị mình hoặc một nhóm trong đơn vị. Tầng 1 giới hạn phạm vi gửi vì bản ghi thuộc đơn vị của người tạo.
+- Dòng người gửi hiển thị tên đăng nhập và vai trò, ví dụ "Đăng bởi lanhdao.bv · Người đăng thông báo". Bác sĩ, y sĩ biết tin từ đâu mà không cần biết mã vai trò.
 
 ## Chưa làm: gửi từ cấp trên xuống đơn vị cấp dưới
 
-Danh bạ DX-OS hiện không có quan hệ đơn vị cha–con và không cho một đơn vị đọc tin do đơn vị khác tạo. Muốn cấp trên gửi xuống nhiều đơn vị cần Tầng 1 bổ sung hai thứ: quan hệ đơn vị cha–con và chia sẻ bản ghi theo cây đơn vị. Việc này thuộc Tầng 1 nên nằm ngoài phạm vi hiện tại; Workspace không giả lập bằng cách tự đọc dữ liệu liên đơn vị.
+Danh bạ DX-OS hiện chưa hỗ trợ quan hệ cha con giữa các đơn vị. Một đơn vị cũng không thể đọc tin do đơn vị khác tạo. Để cấp trên gửi tin xuống nhiều đơn vị, Tầng 1 cần bổ sung quan hệ cha con và cho phép chia sẻ bản ghi theo cây đơn vị. Phần việc này của Tầng 1 nằm ngoài phạm vi hiện tại. Workspace không tự đọc dữ liệu giữa các đơn vị để giả lập tính năng này.
 
 ## Biến môi trường
 
 | Biến | Ý nghĩa |
 | --- | --- |
-| `JUNCTURA_WORKSPACE_ADMINS` | Tuỳ chọn. Tên đăng nhập của người quản trị Workspace đầu tiên, cách nhau bằng dấu phẩy. |
+| `JUNCTURA_WORKSPACE_ADMINS` | Tùy chọn. Danh sách tên đăng nhập của những người quản trị Workspace đầu tiên, phân cách bằng dấu phẩy. |
 
-Hai biến `JUNCTURA_BOARD_UNIT` và `JUNCTURA_BOARD_GROUP` không còn được dùng: quyền đăng tin đi theo vai trò.
+Quyền đăng tin đi theo vai trò, nên Workspace không còn dùng hai biến `JUNCTURA_BOARD_UNIT` và `JUNCTURA_BOARD_GROUP`.
