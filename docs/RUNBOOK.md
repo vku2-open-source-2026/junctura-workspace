@@ -10,7 +10,7 @@ Nguyên tắc chung:
 - Dùng tài khoản giả lập của stack demo; không dùng dữ liệu người thật và không chiếu màn hình chứa token, mật khẩu hay tệp cấu hình bí mật.
 - Luôn có tài khoản chỉ xem để người xem tự bấm thử mà không làm thay đổi hồ sơ.
 - Chạy trước toàn bộ kịch bản một lần trên máy demo, sau đó xoá dữ liệu phiên và khởi động lại sạch trước buổi thật.
-- Nếu mạng hoặc stack lỗi tại buổi thật, chuyển sang video dự phòng ở cuối tài liệu; không sửa cấu hình trước mặt người xem.
+- Nếu mạng hoặc stack lỗi tại buổi thật, không sửa cấu hình trước mặt người xem; chuyển sang các ảnh chụp màn hình đã chuẩn bị.
 
 ## Mức 1 — chỉ DX-OS
 
@@ -106,17 +106,3 @@ Trước buổi thật, chạy `npm run release:package` và `npm run release:ve
 - **DX-OS:** `demo` do `local:demo` tạo là tài khoản chỉ xem của suite; mật khẩu nằm trong `.junctura/demo-accounts.json`, không in ra màn hình.
 - **Workspace:** tạo một tài khoản thành viên đơn vị không thuộc nhóm vai trò nào của cấu hình ngành. Chỉ dùng tài khoản này cho phần thao tác tự do; mọi thao tác ghi (mở hồ sơ, hoàn tất bước, đăng tin, tải tài liệu, cấp đồng thuận) phải dùng tài khoản nghiệp vụ riêng.
 - **Ứng dụng Tầng 3:** dùng tài khoản mẫu chỉ xem của từng ứng dụng nếu có; không dùng tài khoản quản trị để người xem bấm thử.
-
-## Video dự phòng
-
-Quay trước một video 6–8 phút, lưu cục bộ (không phát trực tiếp), có phụ đề tiếng Việt và không lộ token, mật khẩu hay tệp env:
-
-1. 0:00–0:40 — trang công khai của cấu hình ngành, mở `#/hop-dong` và một loại hồ sơ có sơ đồ.
-2. 0:40–1:40 — DX-OS Console, tài khoản `demo` chỉ xem, nhật ký và trạng thái.
-3. 1:40–3:00 — Workspace `#/lam-viec`: việc hôm nay, bảng tin, tìm kiếm hợp nhất và mở đúng bản ghi nguồn.
-4. 3:00–5:00 — mở hồ sơ, xử lý bước ở đơn vị nhận, ghi chú và tệp; quay lại lịch sử.
-5. 5:00–6:00 — `#/dieu-hanh`: số liệu, lọc đơn vị, xuất CSV; đối soát audit và hậu kiểm.
-6. 6:00–6:40 — đổi `JUNCTURA_PACK_DIR` sang cấu hình ngành còn lại và tải lại trang để thấy nhãn đổi theo cấu hình ngành, không build lại.
-7. 6:40–7:00 — câu kết: dữ liệu ở DX-OS, Workspace chỉ là tầng trình bày và điều phối.
-
-Trước khi chiếu, kiểm tra video phát được khi tắt mạng, âm lượng và phụ đề; chuẩn bị thêm ảnh chụp các màn hình chính trong cùng thư mục để dùng khi video không mở được.

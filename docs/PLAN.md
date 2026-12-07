@@ -96,6 +96,6 @@ Xác thực bằng token người dùng rồi gọi DX-OS thay mặt người đ
 - Kiểm tra cài trên máy sạch theo README. Mục tiêu là người mới cài được mỗi mức demo trong ba lệnh và dưới 15 phút. Quét bảo mật trước triển khai và xử lý lỗi mức cao. Hoàn thiện README, CONTRIBUTING, SECURITY và mẫu issue. Môi trường demo Workspace với cấu hình Y tế dùng `workspace.junctura.studio`, dữ liệu mẫu chuẩn hóa và tài khoản demo chỉ xem.
 - Mục tiêu phát hành là Workspace `0.1.0` và `@junctura/ui` `0.1.0`. tệp nguồn phát hành, SHA-256, SBOM và release notes đi qua workflow phát hành dùng chung của DX-OS. Cập nhật phiên bản đã kiểm chung trong `junctura-health/suite.json` cho Junctura Suite 2026.12.
 
-Diễn tập cả ba mức demo, chuẩn bị video dự phòng và chạy kiểm thử tích hợp của Junctura Health với đúng các phiên bản ghi trong `suite.json`.
+Diễn tập cả ba mức demo và chạy kiểm thử tích hợp của Junctura Health với đúng các phiên bản ghi trong `suite.json`.
 
 Mỗi việc có issue mô tả phạm vi, phụ thuộc và điều kiện hoàn thành. Push lên nhánh riêng, mở PR vào `main`, cập nhật CHANGELOG `Unreleased` và thêm SPDX cho tệp mới.
