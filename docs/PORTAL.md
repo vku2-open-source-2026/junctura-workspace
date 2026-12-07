@@ -40,7 +40,7 @@ Cổng là giao diện của Tầng 2, không gian làm việc chung cho các t�
 
 - Workspace là nơi làm việc của người trong tổ chức. Các trang để chủ dữ liệu quản lý đồng thuận và xem nhật ký truy cập chỉ có trong ứng dụng riêng ở Tầng 3.
 - MyHealth là ứng dụng Tầng 3 dành cho người dùng cuối của cấu hình Y tế. Bệnh nhân và người dùng cuối quản lý dữ liệu, đồng thuận và lịch sử truy cập trong MyHealth. Họ không đăng nhập vào Workspace. Với cùng một chủ thể, hai ứng dụng dùng chung nhóm API `/v1/me/*` của DX-OS. Lõi quyết định quyền dựa trên token đã xác minh. Hai ứng dụng không gọi API thay mặt nhau hay sao chép dữ liệu.
-- Lõi chưa cung cấp API khám phá năng lực/ứng dụng và phản hồi truy cập ngoại lệ. Xem [API.md](API.md#khoảng-trống-dx-os-cho-v1me). Đồng thuận tài nguyên và yêu cầu đồng thuận đang chờ đã có trong hợp đồng được ghim và trong lõi. MyHealth xử lý trực tiếp các luồng này cho chủ thể, nên không mở lại #24. Workspace không tự đặt endpoint hay làm cổng dữ liệu bệnh nhân thay MyHealth.
+- Lõi chưa cung cấp API khám phá năng lực/ứng dụng và phản hồi truy cập ngoại lệ. Xem [API.md](API.md#khoảng-trống-dx-os). Đồng thuận tài nguyên và yêu cầu đồng thuận đang chờ đã có trong hợp đồng được ghim và trong lõi. MyHealth xử lý trực tiếp các luồng này cho chủ thể, nên không mở lại #24. Workspace không tự đặt endpoint hay làm cổng dữ liệu bệnh nhân thay MyHealth.
 
 ## Dữ liệu công khai của cấu hình ngành (`GET /api/pack`)
 
