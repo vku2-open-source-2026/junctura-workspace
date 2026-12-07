@@ -41,7 +41,7 @@ Thứ tự của workflow `Checks` là chủ đích và giữ nguyên trên runn
 
 Dùng mẫu issue trong `.github/ISSUE_TEMPLATE/`:
 
-- **Việc** — công việc mới, theo cách tổ chức trong [docs/PLAN.md](docs/PLAN.md): mỗi việc có phạm vi, phụ thuộc và điều kiện nghiệm thu.
+- **Việc** — công việc mới,: mỗi việc có phạm vi, phụ thuộc và điều kiện nghiệm thu.
 - **Lỗi** — báo lỗi khi chạy cổng hoặc backend. Không dùng mẫu này để mô tả chi tiết lỗ hổng bảo mật — xem [SECURITY.md](SECURITY.md).
 
 Repo chỉ nhận issue theo hai mẫu trên, trừ một ngoại lệ: issue trống được dành riêng làm dự phòng báo cáo lỗ hổng bảo mật khi không có kênh báo cáo riêng tư — xem [SECURITY.md](SECURITY.md). Nếu chưa rõ thuộc mẫu nào, hãy mở **Việc** và mô tả thêm.

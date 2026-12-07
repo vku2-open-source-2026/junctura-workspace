@@ -201,7 +201,7 @@ Tham chiếu chi tiết: [API](docs/API.md) · [Cấu hình](docs/CONFIGURATION.
 | [Vai trò và quyền](docs/ROLES.md) | Ai được đăng thông báo, ai cấp vai trò, vì sao Tầng 1 không giữ vai trò nghiệp vụ |
 | [Định dạng cấu hình ngành](docs/PACK_FORMAT.md) | Định dạng v1 và cách kiểm tra |
 | [Nghiệm thu](docs/ACCEPTANCE.md) | Kết quả chạy trên stack thật |
-| [Runbook](docs/RUNBOOK.md) · [Kế hoạch Tầng 2](docs/PLAN.md) | Chạy thử toàn bộ suite; kế hoạch triển khai |
+| [Runbook](docs/RUNBOOK.md) | Chạy thử toàn bộ suite |
 | [Đóng góp](CONTRIBUTING.md) · [Lịch sử thay đổi](CHANGELOG.md) · [Bảo mật](SECURITY.md) | Quy trình, phiên bản, báo lỗ hổng |
 
 ## Cấu trúc thư mục

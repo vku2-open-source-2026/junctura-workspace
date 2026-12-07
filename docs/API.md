@@ -3,9 +3,9 @@
 
 # API Workspace cho ứng dụng Tầng 3 (bản dự thảo)
 
-API Workspace phục vụ ứng dụng **Tầng 3** xử lý hồ sơ liên đơn vị, việc, tệp biểu mẫu, tài liệu đơn vị, bảng tin và danh bạ. [Hợp đồng OpenAPI 3.1.1](contracts/workspace-api.openapi.json) mô tả các thao tác. Các route hồ sơ chạy ở chế độ same-client. Bảng tin, danh bạ, tài liệu đơn vị, hộp việc, tìm kiếm hợp nhất, trợ lý hỏi đáp tuỳ chọn và hậu kiểm truy cập ngoại lệ đã có triển khai trong backend. [Kế hoạch](PLAN.md)
+API Workspace phục vụ ứng dụng **Tầng 3** xử lý hồ sơ liên đơn vị, việc, tệp biểu mẫu, tài liệu đơn vị, bảng tin và danh bạ. [Hợp đồng OpenAPI 3.1.1](contracts/workspace-api.openapi.json) mô tả các thao tác. Các route hồ sơ chạy ở chế độ same-client. Bảng tin, danh bạ, tài liệu đơn vị, hộp việc, tìm kiếm hợp nhất, trợ lý hỏi đáp tuỳ chọn và hậu kiểm truy cập ngoại lệ đã có triển khai trong backend.
 
-Hợp đồng nền được đối chiếu với bản chép pinned của Junctura DX-OS tại `.junctura/dxos-reference/` — **commit `3e0ce519530057f47112f1a6b4f544202deb8bd9`**, tệp `docs/contracts/foundation-api.openapi.json` và SDK `@junctura/server-client` `0.3.0-rc.1` (`sdk/node/`). Luồng hồ sơ ủy quyền còn dùng hợp đồng DX-OS #116 được đối chiếu trong [quyết định #43](decisions/043-independent-participant-discovery-and-replay.md). Trường `x-workspace-upstream` ghi rõ các lời gọi thượng nguồn.
+Hợp đồng nền được đối chiếu với bản chép pinned của Junctura DX-OS tại `.junctura/dxos-reference/` — **commit `3e0ce519530057f47112f1a6b4f544202deb8bd9`**, tệp `docs/contracts/foundation-api.openapi.json` và SDK `@junctura/server-client` `0.3.0-rc.1` (`sdk/node/`). Luồng hồ sơ ủy quyền còn dùng hợp đồng DX-OS #116 được đối chiếu trong quyết định #43. Trường `x-workspace-upstream` ghi rõ các lời gọi thượng nguồn.
 
 ## Cổng hiện có và API Tầng 3
 
@@ -60,7 +60,7 @@ Workspace là tầng ứng dụng: nó không có kho riêng ngoài DX-OS. Trọ
 | Dữ liệu | Nguồn chuẩn (ưu tiên khi lệch nhau) | Nguồn bổ trợ |
 | --- | --- | --- |
 | Trạng thái hồ sơ | Execution workflow (`GET /v1/workflows/executions/{executionId}`) | Quyết định #43: execution là bản ghi hồ sơ; không có bản chiếu `ws_cases` cho same-client/Tầng 3 |
-| Danh sách hồ sơ | Danh sách execution theo quyền tham gia (`GET /v1/workflows/executions` với bearer ủy quyền — [quyết định #43](decisions/043-independent-participant-discovery-and-replay.md), D2/D4) | Lọc đúng UUID `caseId` đi qua cùng route có kiểm phạm vi; trang lọc rỗng vẫn có thể mang `nextCursor` |
+| Danh sách hồ sơ | Danh sách execution theo quyền tham gia (`GET /v1/workflows/executions` với bearer ủy quyền — quyết định #43, D2/D4) | Lọc đúng UUID `caseId` đi qua cùng route có kiểm phạm vi; trang lọc rỗng vẫn có thể mang `nextCursor` |
 | Hạn xử lý | `dueAt` trong biên nhận mở hồ sơ của lõi (từ `dueInDays` của cấu hình ngành); gửi lại cùng key trả lại đúng hạn đã lưu | `startedAt`/`updatedAt` bền vững của lõi là nguồn thời gian; Workspace không tự đặt lại hạn |
 | Việc đang chờ | `GET /v1/workflows/tasks` với đơn vị đã xác minh và bearer đăng nhập | `caseId` lấy từ execution đã xác minh quyền tham gia khi có, nếu thiếu trả `null` và việc vẫn xử lý được |
 | Bước đã hoàn tất, quyết định, lý do | Lịch sử workflow (`GET /v1/workflows/executions/{executionId}/history`) | Dòng thời gian ghép từ lịch sử + tệp + ghi chú |
@@ -192,7 +192,7 @@ SSE chuyển các sự kiện `workflow.task.created`, `workflow.task.due_soon` 
 
 | # | Khoảng trống | Bằng chứng từ hợp đồng pinned | Cách hợp đồng Workspace xử lý |
 | --- | --- | --- | --- |
-| 1 | **Không có lệnh liệt kê execution** — `/v1/workflows/executions` chỉ có `POST`; không có `GET /v1/workflows/executions` để liệt kê hồ sơ theo đơn vị/trạng thái | `paths` chỉ khai báo `post` cho `/v1/workflows/executions`; `GET` chỉ có ở `/v1/workflows/executions/{executionId}` | **Đã đền bù bởi DX-OS #116** với các lệnh execution ủy quyền (xem [quyết định #43](decisions/043-independent-participant-discovery-and-replay.md)): `GET /v1/workflows/executions` theo quyền tham gia là nguồn danh sách của same-client/Tầng 3 (D2/D4), kèm `GET …/{id}` và lịch sử; bản chiếu `ws_cases` bị thôi dùng cho luồng này |
+| 1 | **Không có lệnh liệt kê execution** — `/v1/workflows/executions` chỉ có `POST`; không có `GET /v1/workflows/executions` để liệt kê hồ sơ theo đơn vị/trạng thái | `paths` chỉ khai báo `post` cho `/v1/workflows/executions`; `GET` chỉ có ở `/v1/workflows/executions/{executionId}` | **Đã đền bù bởi DX-OS #116** với các lệnh execution ủy quyền (xem quyết định #43): `GET /v1/workflows/executions` theo quyền tham gia là nguồn danh sách của same-client/Tầng 3 (D2/D4), kèm `GET …/{id}` và lịch sử; bản chiếu `ws_cases` bị thôi dùng cho luồng này |
 | 2 | **Directory thiếu bộ lọc tên và tên hiển thị thành viên** | Chỉ nhận `limit`/`cursor`. Mục thành viên cung cấp `subject`, `unit` và `groups` | Workspace lọc theo tên đơn vị hoặc mã tài khoản trên các trang đã được cấp. Tìm người theo tên hiển thị cần DX-OS cung cấp trường đó |
 | 3 | **Quét hộp việc có trần** — mỗi lệnh `GET /v1/workflows/tasks` chỉ quét tối đa 20 trang × 100 task đang hoạt động trước khi lọc đơn vị/nhóm/quá hạn | Mô tả `listWorkflowTasks` | Hợp đồng giữ phân trang cursor bình thường nhưng ghi nhận: hộp việc quá lớn có thể hết cursor sớm; việc hiển thị "quá hạn" phụ thuộc lọc sau quét |
 | 4 | **Metadata tệp không có tên gốc** — `ObjectMetadata` của `/v2/objects` chỉ gồm `id`, `size`, `recordRef`, `tags` | Schema `ObjectMetadata` | Tên gốc và loại tệp nằm trong bản ghi `ws_case_files`. Workspace tạo bản ghi `pending` trước để lấy `recordRef`, tải object, rồi chuyển bản ghi sang `available`; sự cố giữa chừng để lại bản ghi `pending` không bao giờ được liệt kê, và lần thử lại cùng key hoàn tất đúng bản ghi/object đó |
@@ -257,7 +257,7 @@ Biên nhận của lõi gắn kết luận với đúng `taskId`/`executionId`, 
 
 ## Luồng same-client đang chạy (Workspace #15)
 
-Với `OIDC_PORTAL_MODE=same-client`, backend Cổng gắn các route hồ sơ same-client theo hợp đồng ở trên và [quyết định #43](decisions/043-independent-participant-discovery-and-replay.md); demo public-client giữ nguyên route cũ của nó:
+Với `OIDC_PORTAL_MODE=same-client`, backend Cổng gắn các route hồ sơ same-client theo hợp đồng ở trên và quyết định #43; demo public-client giữ nguyên route cũ của nó:
 
 | Route | Ý nghĩa |
 | --- | --- |
