@@ -31,7 +31,7 @@ Mở Console ở `http://127.0.0.1:3000/#/getting-started`, API ở `http://127.
 
 ## Mức 2 — DX-OS + Workspace với từng cấu hình ngành
 
-Mục tiêu: cùng một bản build Workspace trình bày hai cấu hình ngành khác nhau và mọi nhãn đến từ cấu hình ngành đang cài.
+Mục tiêu: cùng một bản build Workspace trình bày cấu hình ngành đang cài và mọi nhãn đến từ cấu hình ngành đang cài.
 
 Để dựng lại Workspace `0.6.0` từ [Releases](https://github.com/vku2-open-source-2026/junctura-workspace/releases), tải `junctura-workspace-0.6.0.tar.gz` và tệp checksum cùng tên có hậu tố `.sha256` rồi chạy:
 
@@ -62,8 +62,7 @@ Giao diện ở `http://localhost:5180`; backend ở `http://127.0.0.1:5190`. Tr
 Lặp lại cho từng cấu hình ngành:
 
 1. Cấu hình Y tế: `JUNCTURA_PACK_DIR=examples/packs/health node --env-file=.junctura/portal-api.env server/main.mjs`.
-2. Cấu hình Giáo dục: dừng backend, chạy lại với `JUNCTURA_PACK_DIR=examples/packs/education`; tải lại trang, không build lại giao diện.
-3. Kiểm tra trang công khai `#/hop-dong`, `#/quy-trinh`, `#/co-so` đổi đúng loại hồ sơ, quy trình và loại đơn vị của cấu hình ngành; đăng nhập, xem `#/lam-viec`, `#/lam-viec/bang-tin`, `#/lam-viec/tim-kiem`, `#/ho-so`.
+2. Kiểm tra trang công khai `#/hop-dong`, `#/quy-trinh`, `#/co-so` đổi đúng loại hồ sơ, quy trình và loại đơn vị của cấu hình ngành; đăng nhập, xem `#/lam-viec`, `#/lam-viec/bang-tin`, `#/lam-viec/tim-kiem`, `#/ho-so`.
 
 Với cấu hình đăng nhập cùng client (`OIDC_PORTAL_MODE=same-client`), cài và kích hoạt gói bằng cùng định danh backend chạy Workspace. Chuẩn bị biến môi trường và quyền vận hành theo [hướng dẫn cài gói](PACK_FORMAT.md#cài-thật-và-kiểm-tra-bản-đã-cài-issue-12). `PACK_DIR` phải trỏ tới thư mục gói mà backend dùng.
 

@@ -36,7 +36,7 @@ Landing trước đây liệt kê các ứng dụng Tầng 3 của kế hoạch 
 
 ## Cấp tư cách thành viên (provisioning)
 
-Mỗi tài khoản nhân viên phải được thêm vào đơn vị của mình qua **API Directory của DX-OS** (`POST /v1/directory/units/{unit}/members` bằng bearer ứng dụng backend), ví dụ `tram-y-te`, `benh-vien` cho cấu hình Y tế hoặc `truong`, `phong-giao-duc` cho cấu hình Giáo dục. Người đăng bảng tin cần đơn vị `so-y-te` **và** nhóm `ban-tin` của đơn vị đó. Khi triển khai thật, thay tài khoản mẫu bằng người dùng thật của tenant và cấp thành viên theo cùng cách; backend không đọc `seed/` lúc chạy.
+Mỗi tài khoản nhân viên phải được thêm vào đơn vị của mình qua **API Directory của DX-OS** (`POST /v1/directory/units/{unit}/members` bằng bearer ứng dụng backend), ví dụ `tram-y-te`, `benh-vien` cho cấu hình Y tế. Người đăng bảng tin cần đơn vị `so-y-te` **và** nhóm `ban-tin` của đơn vị đó. Khi triển khai thật, thay tài khoản mẫu bằng người dùng thật của tenant và cấp thành viên theo cùng cách; backend không đọc `seed/` lúc chạy.
 
 ## Backend (`server/`)
 
@@ -51,7 +51,7 @@ Backend Cổng (`/api`, cùng origin, Node 24, `node:http` và `@junctura/server
 | `OIDC_PORTAL_ORIGIN` | Bắt buộc khi bật `same-client`: origin chính xác của cổng (ví dụ `https://health.example.org`, không kèm đường dẫn); request tới broker phải có `Origin` khớp chính xác |
 | `OIDC_PORTAL_REDIRECT_URI` | Bắt buộc khi bật `same-client`: redirect URI chính xác đã đăng ký với client, khớp URL trình duyệt quay về sau đăng nhập (ví dụ `https://health.example.org/`) |
 | `JUNCTURA_TENANT` | Tenant mà danh tính đã xác minh phải thuộc (tệp env do `demo:setup` tạo đã mang sẵn) |
-| `JUNCTURA_PACK_DIR` | **Bắt buộc**, không có mặc định: thư mục cấu hình ngành đã cài để phục vụ `GET /api/pack`, ví dụ `examples/packs/education` hoặc `examples/packs/health` (hoặc cấu hình ngành khác theo đặc tả). Thiếu biến hoặc cấu hình ngành hỏng làm backend dừng. |
+| `JUNCTURA_PACK_DIR` | **Bắt buộc**, không có mặc định: thư mục cấu hình ngành đã cài để phục vụ `GET /api/pack`, ví dụ `examples/packs/health` (hoặc cấu hình ngành khác theo đặc tả). Thiếu biến hoặc cấu hình ngành hỏng làm backend dừng. |
 | `OIDC_WEB_CLIENT_ID` | Bắt buộc ở chế độ public client mặc định (không đặt `OIDC_PORTAL_MODE`): `azp` mà token của trình duyệt phải mang. Không dùng ở `same-client`, nơi client ứng dụng tự là client công khai. |
 | `JUNCTURA_WORKSPACE_ADMINS` | Tuỳ chọn: tên đăng nhập của những người quản trị Workspace đầu tiên, cách nhau bằng dấu phẩy. Họ có quyền `roles.manage` để cấp vai trò (xem [ROLES.md](ROLES.md)); quyền đăng bảng tin đi theo vai trò đã cấp, không còn theo đơn vị và nhóm cấu hình. Không đặt và chưa cấp vai trò nào thì bảng tin chỉ đọc (`POST /api/notices` trả 403). |
 | `JUNCTURA_ASSISTANT_ENABLED` | Tuỳ chọn, mặc định tắt: chỉ `true` mới bật trợ lý hỏi đáp; `false` hoặc bỏ hẳn là tắt. Giá trị khác làm backend dừng. Khi tắt, `POST /api/assistant/ask` trả 404 `feature_disabled`, giao diện ẩn trang và menu. |
@@ -93,7 +93,7 @@ npm --prefix app run dev
 
 Giao diện mở tại http://localhost:5180 và nạp phép chiếu cấu hình ngành qua `GET /api/pack` của backend (Vite chuyển tiếp `/api` tới `http://127.0.0.1:5190`), nên trang công khai hiện cấu hình ngành ngay cả khi chưa đăng nhập. Để đăng nhập và dùng các trang gọi API, chạy Junctura DX-OS rồi dùng `npm run demo:setup` trong checkout Junctura Health để đăng ký ứng dụng. Sao chép tệp `.junctura/demo/junctura-health-portal.env` mà lệnh tạo ở repo Health vào `.junctura/portal-api.env` ở Workspace. Thêm `JUNCTURA_PACK_DIR` (và `OIDC_WEB_CLIENT_ID` nếu không dùng `same-client`) vào tệp đó, rồi chạy backend bằng `node --env-file=.junctura/portal-api.env server/main.mjs`.
 
-Đổi cấu hình ngành đang trình bày bằng cấu hình backend: `JUNCTURA_PACK_DIR=examples/packs/education node --env-file=.junctura/portal-api.env server/main.mjs`. Bản build giao diện giữ nguyên — cùng một bundle hiển thị cấu hình ngành khác ngay sau khi backend đổi cấu hình và tải lại trang.
+Đổi cấu hình ngành đang trình bày bằng cấu hình backend: `JUNCTURA_PACK_DIR=examples/packs/health node --env-file=.junctura/portal-api.env server/main.mjs`. Bản build giao diện giữ nguyên — cùng một bundle hiển thị cấu hình ngành khác ngay sau khi backend đổi cấu hình và tải lại trang.
 
 ```sh
 npm --prefix server test
@@ -111,7 +111,7 @@ PORT=5391 \
 JUNCTURA_URL=http://127.0.0.1:18080 \
 OIDC_ISSUER=http://127.0.0.1:18080/identity \
 JUNCTURA_APP_CLIENT_ID=check JUNCTURA_APP_CLIENT_SECRET=check \
-OIDC_WEB_CLIENT_ID=check-web JUNCTURA_PACK_DIR=examples/packs/education \
+OIDC_WEB_CLIENT_ID=check-web JUNCTURA_PACK_DIR=examples/packs/health \
 JUNCTURA_TENANT=demo node server/main.mjs &
 server_pid=$!
 curl --retry 20 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:5391/api/pack
@@ -122,7 +122,7 @@ Cấu hình giả này không dùng để triển khai; chỉ route công khai `
 
 ## Docker
 
-Trong tệp `.junctura/portal-api.env`, đặt `JUNCTURA_URL` là địa chỉ HTTPS của DX-OS mà container truy cập được. Ảnh container chép sẵn các cấu hình mẫu và đặt `JUNCTURA_PACK_DIR=/workspace/examples/packs/health`; đặt `JUNCTURA_PACK_DIR` trong tệp env để chọn cấu hình ngành khác (ví dụ `/workspace/examples/packs/education`). Đặt thêm `JUNCTURA_WORKSPACE_ADMINS` (tên đăng nhập người quản trị đầu tiên) để có người cấp vai trò đăng bảng tin. Có thể chỉ định tệp cấu hình khác qua `PORTAL_API_ENV_FILE`. Nếu cần, đặt `JUNCTURA_UPSTREAM` cho Caddy.
+Trong tệp `.junctura/portal-api.env`, đặt `JUNCTURA_URL` là địa chỉ HTTPS của DX-OS mà container truy cập được. Ảnh container chép sẵn các cấu hình mẫu và đặt `JUNCTURA_PACK_DIR=/workspace/examples/packs/health`; đặt `JUNCTURA_PACK_DIR` trong tệp env để chọn cấu hình ngành khác (đường dẫn trong container). Đặt thêm `JUNCTURA_WORKSPACE_ADMINS` (tên đăng nhập người quản trị đầu tiên) để có người cấp vai trò đăng bảng tin. Có thể chỉ định tệp cấu hình khác qua `PORTAL_API_ENV_FILE`. Nếu cần, đặt `JUNCTURA_UPSTREAM` cho Caddy.
 
 ```sh
 docker compose up -d --build

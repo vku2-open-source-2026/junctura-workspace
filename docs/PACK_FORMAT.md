@@ -12,7 +12,7 @@ Cấu hình ngành là thứ cung cấp nhãn, vai trò, nhóm, loại đơn v�
   workflows/*.bpmn20.xml  Quy trình BPMN 2.0, một tệp cho mỗi quy trình
 ```
 
-Cặp cấu hình mẫu của Workspace nằm ở `examples/packs/education/` (Giáo dục) và `examples/packs/health/` (Y tế). Cả hai chỉ chứa dữ liệu tổng hợp, không có người hay đơn vị thật. Cấu hình Y tế thật của Junctura Health vẫn giữ ở kho `junctura-health` theo [PLAN.md](PLAN.md) và phải tuân theo đặc tả này: Workspace ghim đúng bản Health tương ứng trong `.junctura-health-version`, CI checkout cả `pack/` và kiểm cấu hình ngành thật qua `readPack` bằng `scripts/check-health-pack.mjs` — đối chiếu HEAD của checkout với bản ghim và cả mã cấu hình ngành `health` cùng hai khóa định nghĩa thật (`recordTypes`, `workflows`; danh sách nhóm và loại đơn vị của cấu hình ngành không được ghim) và dừng khi bản ghim không phải SHA đầy đủ, HEAD không khớp bản ghim, cấu hình ngành thiếu hoặc sai.
+Cấu hình mẫu của Workspace nằm ở `examples/packs/health/` (Y tế). Cấu hình này chỉ chứa dữ liệu tổng hợp, không có người hay đơn vị thật. Cấu hình Y tế thật của Junctura Health vẫn giữ ở kho `junctura-health` theo [PLAN.md](PLAN.md) và phải tuân theo đặc tả này: Workspace ghim đúng bản Health tương ứng trong `.junctura-health-version`, CI checkout cả `pack/` và kiểm cấu hình ngành thật qua `readPack` bằng `scripts/check-health-pack.mjs` — đối chiếu HEAD của checkout với bản ghim và cả mã cấu hình ngành `health` cùng hai khóa định nghĩa thật (`recordTypes`, `workflows`; danh sách nhóm và loại đơn vị của cấu hình ngành không được ghim) và dừng khi bản ghim không phải SHA đầy đủ, HEAD không khớp bản ghim, cấu hình ngành thiếu hoặc sai.
 
 ## Kiểm tra hợp đồng
 
@@ -40,7 +40,7 @@ ID nhóm trong cấu hình ngành chính là ID nhóm dùng trong Directory và 
 | Trường | Bắt buộc | Ý nghĩa |
 | --- | --- | --- |
 | `formatVersion` | Có | Phải là `1` với đặc tả này. Bộ đọc cấu hình ngành từ chối phiên bản khác thay vì đoán. |
-| `id` | Có | Định danh cấu hình ngành, ổn định vĩnh viễn (ví dụ `education`). Không đổi khi nâng phiên bản. |
+| `id` | Có | Định danh cấu hình ngành, ổn định vĩnh viễn (ví dụ `health`). Không đổi khi nâng phiên bản. |
 | `version` | Có | Chuỗi phiên bản `X.Y.Z` kèm tiền phát tùy chọn (ví dụ `0.1.0-rc.1`), theo mẫu kiểm trong schema. |
 | `name`, `description` | `name` | Nhãn hiển thị của cấu hình ngành. |
 | `language` | Có | Ngôn ngữ của mọi nhãn trong cấu hình ngành, hai chữ cái (ví dụ `vi`). |
@@ -166,8 +166,8 @@ Cách bộ đọc thực hiện: cấu trúc từng tài liệu được kiểm 
 Lệnh cài cấu hình ngành nằm ở `scripts/pack-install.mjs`; đợt đầu tiên chỉ bật chế độ dry-run, kế hoạch lập từ kết quả của bộ đọc cấu hình ngành ở trên:
 
 ```sh
-node scripts/pack-install.mjs examples/packs/education --dry-run
-npm run pack:install --prefix server -- ../examples/packs/education --dry-run
+node scripts/pack-install.mjs examples/packs/health --dry-run
+npm run pack:install --prefix server -- ../examples/packs/health --dry-run
 ```
 
 Lệnh **chỉ đọc**: kiểm cấu hình ngành trước (`readPack()`), không gọi HTTP, không ghi tệp, không cần cấu hình hay token; kế hoạch in ra stdout là JSON ổn định từng byte giữa các lần chạy (không có mốc thời gian). Nhóm và đơn vị giữ nguyên ID khai báo trong cấu hình ngành, nên chạy lại kế hoạch cài thật sẽ trỏ đúng tài nguyên đã tạo, không nhân đôi. Các bước `planned` mang hai loại chặn khác nhau: mỗi bước nạp BPMN chờ `blockedBy: "junctura-dxos#112"` vì Core chưa ghim thao tác triển khai định nghĩa nào (`/v1/workflows/definitions` chỉ đọc); còn `ws_packs.schema.register` và `ws_packs.packRecord.write` chờ `blockedBy: "junctura-workspace#12"` — endpoint data-schema của Core đã được ghim (`PUT /v2/data-schemas/{collection}`, thao tác `registerCollectionSchema`), cái còn thiếu là *thiết kế schema của `ws_packs`* do issue #12 chưa cung cấp. Mọi bước planned **không** có `method`/`path` — kế hoạch không bịa đường dẫn hay dữ liệu giả.
@@ -211,8 +211,8 @@ Cài thật đã có (xem [Cài thật và kiểm tra bản đã cài](#cài-th�
 Chạy không `--dry-run` là cài thật; `--list` đọc bản ghi cấu hình ngành đã ghi (cài đầy đủ lẫn chưa xong) mà không thay đổi gì:
 
 ```sh
-node scripts/pack-install.mjs examples/packs/education
-npm run pack:install --prefix server -- ../examples/packs/education
+node scripts/pack-install.mjs examples/packs/health
+npm run pack:install --prefix server -- ../examples/packs/health
 node scripts/pack-install.mjs --list
 npm run pack:list --prefix server
 ```
@@ -251,10 +251,10 @@ Kết quả stdout của cài thật là JSON `{ ok, outcome: "installed" | "rep
 Ba lệnh vận hành trạng thái hoạt động của app, dùng đúng cấu hình lifecycle như cài thật:
 
 ```sh
-node scripts/pack-install.mjs examples/packs/education --select   # chọn phiên bản của thư mục gói đang gắn
-npm --prefix server run pack:select -- ../examples/packs/education
-node scripts/pack-install.mjs --retire education 0.2.0            # gỡ an toàn một phiên bản đã cài
-npm --prefix server run pack:retire -- education 0.2.0
+node scripts/pack-install.mjs examples/packs/health --select   # chọn phiên bản của thư mục gói đang gắn
+npm --prefix server run pack:select -- ../examples/packs/health
+node scripts/pack-install.mjs --retire health 0.1.0            # gỡ an toàn một phiên bản đã cài
+npm --prefix server run pack:retire -- health 0.1.0
 node scripts/pack-install.mjs --list                              # trạng thái cài + lựa chọn hoạt động
 ```
 
@@ -275,7 +275,7 @@ Vì cả hai thao tác mang cùng ETag con trỏ vừa đọc, chọn đua và c
 
 ### Liên hệ với `JUNCTURA_PACK_DIR` (runtime #13, PR #38)
 
-Bản ghi chọn trong DX-OS là trạng thái gốc; portal Workspace Tầng 2 phục vụ `GET /api/pack` từ cấu hình ngành **đang được gắn** ở `JUNCTURA_PACK_DIR` (bắt buộc đặt; ảnh container mặc định trỏ tới cấu hình mẫu đã chép sẵn). Để nâng/đổi, người vận hành dùng `pack:select` để kiểm và chọn một thư mục phiên bản (ví dụ `packs/education/0.3.0`), trỏ `JUNCTURA_PACK_DIR` về đúng thư mục đó, rồi tải lại backend; có thể xem lại lựa chọn bằng `pack:list`. Runtime phục vụ đường dẫn đang được gắn, nên con trỏ đã lưu và cấu hình triển khai phải được phối hợp với nhau. PR này không gộp thay đổi frontend hay khởi động của #13.
+Bản ghi chọn trong DX-OS là trạng thái gốc; portal Workspace Tầng 2 phục vụ `GET /api/pack` từ cấu hình ngành **đang được gắn** ở `JUNCTURA_PACK_DIR` (bắt buộc đặt; ảnh container mặc định trỏ tới cấu hình mẫu đã chép sẵn). Để nâng/đổi, người vận hành dùng `pack:select` để kiểm và chọn một thư mục phiên bản (ví dụ `packs/health/0.2.0`), trỏ `JUNCTURA_PACK_DIR` về đúng thư mục đó, rồi tải lại backend; có thể xem lại lựa chọn bằng `pack:list`. Runtime phục vụ đường dẫn đang được gắn, nên con trỏ đã lưu và cấu hình triển khai phải được phối hợp với nhau. PR này không gộp thay đổi frontend hay khởi động của #13.
 
 ### Chưa thuộc PR này
 
