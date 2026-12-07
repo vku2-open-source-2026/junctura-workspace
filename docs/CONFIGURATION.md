@@ -7,7 +7,7 @@
 
 Dùng [mẫu môi trường backend](../.env.example) cho `.junctura/portal-api.env` và [mẫu cấu hình công khai](../app/public/config.example.json) cho `app/public/config.json`. Giữ bí mật của client trong tệp môi trường backend.
 
-Trong tệp môi trường, điền URL, tenant, issuer và thông tin client đã đăng ký với DX-OS. Đặt `JUNCTURA_PACK_DIR` vào thư mục cấu hình ngành, chẳng hạn [Giáo dục](../examples/packs/education) hoặc [Y tế](../examples/packs/health). Đối chiếu các trường đăng nhập trong cấu hình công khai với [hướng dẫn OIDC của cổng](PORTAL.md#backend-server).
+Trong tệp môi trường, điền URL, tenant, issuer và thông tin client đã đăng ký với DX-OS. Đặt `JUNCTURA_PACK_DIR` vào thư mục cấu hình ngành, chẳng hạn [Y tế](../examples/packs/health). Đối chiếu các trường đăng nhập trong cấu hình công khai với [hướng dẫn OIDC của cổng](PORTAL.md#backend-server).
 
 Để mở hồ sơ mới, đặt `OIDC_PORTAL_MODE=same-client` ở backend và `"oidcMode": "same-client"` trong cấu hình công khai. [Cài và kích hoạt cấu hình ngành](PACK_FORMAT.md) bằng cùng định danh backend. Tài khoản nhân viên cần [tư cách thành viên đơn vị](PORTAL.md#cấp-tư-cách-thành-viên-provisioning) và quyền tương ứng theo [Vai trò và quyền](ROLES.md).
 

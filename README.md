@@ -35,7 +35,7 @@ Workspace đi theo thang bốn chiều **H–P–D–I**:
 
 ### Ví dụ
 
-Đơn vị A mở một hồ sơ theo biểu mẫu của cấu hình ngành và gửi cho đơn vị B. Đơn vị B thấy việc "Tiếp nhận" trong **Việc hôm nay**, xử lý từng bước, rồi kết quả quay về đơn vị A; cả hai đơn vị cùng thấy một dòng thời gian, mỗi bước đều có người thực hiện và nhật ký. Với cấu hình mẫu Y tế, A là trạm y tế và B là bệnh viện (chuyển tuyến); với cấu hình mẫu Giáo dục, đó là chuyển trường. Cùng một mã nguồn, không sửa dòng nào.
+Đơn vị A mở một hồ sơ theo biểu mẫu của cấu hình ngành và gửi cho đơn vị B. Đơn vị B thấy việc "Tiếp nhận" trong **Việc hôm nay**, xử lý từng bước, rồi kết quả quay về đơn vị A; cả hai đơn vị cùng thấy một dòng thời gian, mỗi bước đều có người thực hiện và nhật ký. Với cấu hình mẫu Y tế, A là trạm y tế và B là bệnh viện (chuyển tuyến). Cùng một mã nguồn, không sửa dòng nào.
 
 ## Tính năng nổi bật
 
@@ -46,7 +46,7 @@ Workspace đi theo thang bốn chiều **H–P–D–I**:
 - Giao diện tiếng Việt, dùng được bằng bàn phím (có liên kết bỏ qua điều hướng), chế độ sáng/tối, chọn cỡ chữ, báo lỗi dễ hiểu và nút thử lại.
 
 **Trung lập ngành, cắm-rút**
-- Cài hoặc đổi cấu hình ngành mà không đổi mã nguồn; hai cấu hình mẫu (Giáo dục, Y tế) kèm sẵn để thử.
+- Cài hoặc đổi cấu hình ngành mà không đổi mã nguồn; cấu hình mẫu Y tế kèm sẵn để thử.
 - `npm run check:neutral` chặn từ ngữ riêng của ngành lọt vào mã chạy; danh sách ngoại lệ hiện để trống.
 - Hợp đồng API cho ứng dụng Tầng 3 (OpenAPI 3.1) và kiểm tra hợp đồng trong CI.
 
@@ -210,7 +210,7 @@ Tham chiếu chi tiết: [API](docs/API.md) · [Cấu hình](docs/CONFIGURATION.
 app/            Cổng web (React, Vite, TypeScript)
 packages/ui/    Thư viện giao diện dùng chung @junctura/ui
 server/         API /api (Node 24): xác minh, quyền, ghi vào Tầng 1, giới hạn tần suất
-examples/       Hai cấu hình ngành mẫu (education, health) và ví dụ gọi API; chỉ dữ liệu tổng hợp
+examples/       Cấu hình ngành mẫu và ví dụ gọi API; chỉ dữ liệu tổng hợp
 schemas/        JSON Schema cho định dạng cấu hình ngành
 scripts/        Kiểm tra trung lập ngành, lưu trữ, hợp đồng, nghiệm thu, đóng gói phát hành
 docs/           Cổng, API, định dạng, nghiệm thu, kế hoạch, hình minh hoạ

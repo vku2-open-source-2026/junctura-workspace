@@ -37,7 +37,7 @@ Xem [Vai trò và quyền](ROLES.md), [cấp tư cách thành viên và cấu h�
 2. Nhóm phụ trách của đơn vị nhận thấy bước đầu trong **Việc hôm nay**. Người xử lý chọn quyết định và điền biểu mẫu của bước.
 3. DX-OS chuyển hồ sơ theo quy trình. Các đơn vị tham gia xem cùng lịch sử xử lý, ghi chú và tệp đã qua quét.
 
-Trong cấu hình mẫu Giáo dục, hồ sơ có thể là chuyển trường. Với Health, trạm y tế mở hồ sơ chuyển tuyến trong Workspace, bệnh viện tiếp nhận rồi khám, sau đó trạm gửi phản hồi. Người có quyền có thể dùng cùng mã hồ sơ để đối soát với Core. Cài và kích hoạt gói Health ở chế độ `same-client` trước khi thực hành theo [Runbook](RUNBOOK.md). Luồng phiếu từ Clinic sang Hospital nằm trong [hướng dẫn Health](https://github.com/vku2-open-source-2026/junctura-health/blob/main/docs/SUITE.md#luồng-chuyển-tuyến-để-demo).
+Với Health, trạm y tế mở hồ sơ chuyển tuyến trong Workspace, bệnh viện tiếp nhận rồi khám, sau đó trạm gửi phản hồi. Người có quyền có thể dùng cùng mã hồ sơ để đối soát với Core. Cài và kích hoạt gói Health ở chế độ `same-client` trước khi thực hành theo [Runbook](RUNBOOK.md). Luồng phiếu từ Clinic sang Hospital nằm trong [hướng dẫn Health](https://github.com/vku2-open-source-2026/junctura-health/blob/main/docs/SUITE.md#luồng-chuyển-tuyến-để-demo).
 
 Khi đổi cấu hình ngành, chọn thư mục qua `JUNCTURA_PACK_DIR`, khởi động lại backend rồi tải lại trang. Cổng dùng lại cùng bản build và đọc cấu hình mới qua `GET /api/pack`.
 

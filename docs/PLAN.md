@@ -16,10 +16,10 @@ Workspace là không gian làm việc chung cho các tổ chức nhiều đơn v
 | Việc | Tệp chính | Xong khi |
 | --- | --- | --- |
 | Chuyển cổng từ Junctura Health và giữ lịch sử | `app/`, `server/`, Compose, Dockerfile và CI | Các luồng hiện có của cổng chạy được và CI, REUSE xanh |
-| Đặc tả định dạng cấu hình ngành | `docs/PACK_FORMAT.md`, `schemas/pack.schema.json` | Cấu hình Y tế và Giáo dục bản nháp đều qua schema |
+| Đặc tả định dạng cấu hình ngành | `docs/PACK_FORMAT.md`, `schemas/pack.schema.json` | Cấu hình Y tế bản nháp qua schema |
 | Tách giao diện dùng chung | `packages/ui/` | `@junctura/ui@0.1.0` có 21 thành phần, token, font và style. `@junctura/health-ui` build được với cấu hình ngành này |
 | Trung lập hóa nội dung, phiên và dữ liệu | `app/src/`, cấu hình Vite | Nhãn ngành, danh sách app, hợp đồng và quy trình lấy từ cấu hình ngành đã cài. `check:neutral` xanh |
-| Thêm bộ đọc cấu hình ngành và lệnh `pack:install` | `server/packs.mjs`, `scripts/pack-install.mjs` | Sau khi định dạng cấu hình ngành và API danh bạ, workflow sẵn sàng, cài được cấu hình Giáo dục nháp trên stack trống |
+| Thêm bộ đọc cấu hình ngành và lệnh `pack:install` | `server/packs.mjs`, `scripts/pack-install.mjs` | Sau khi định dạng cấu hình ngành và API danh bạ, workflow sẵn sàng, cài được cấu hình Y tế nháp trên stack trống |
 | Thêm kiểm tra trung lập và lưu trữ | `scripts/`, CI | `check:neutral` và `check:storage` chạy trong CI |
 | Đọc nhân sự qua danh bạ DX-OS | `server/staff.mjs` | Danh sách nhân sự lấy từ directory sau khi API sẵn sàng. `check:storage` xanh |
 
@@ -32,7 +32,7 @@ junctura-workspace/
   app/                         Giao diện
   server/                      Backend, API Workspace và bộ đọc gói
   packages/ui/                 @junctura/ui
-  examples/packs/education/    Gói Giáo dục mẫu
+  examples/packs/health/       Gói Y tế mẫu
   schemas/pack.schema.json
   scripts/                    Kiểm tra và cài gói
   docs/                       Định dạng gói, API và kiến trúc
@@ -44,8 +44,7 @@ Khung repo gồm Compose, Dockerfile, LICENSE, LICENSES, NOTICE, REUSE, README, 
 
 Cấu hình ngành gồm `pack.json`, BPMN và `units.json`. Manifest mô tả nhãn, loại đơn vị, loại hồ sơ, nhóm gửi và nhận, hạn xử lý, biểu mẫu và lựa chọn quyết định của từng bước. `pack:install` tạo loại đơn vị, nhóm và đơn vị mẫu qua API DX-OS, nạp BPMN và ghi `ws_packs`.
 
-- Cấu hình Giáo dục ở `examples/packs/education/` có hai trường, một phòng giáo dục và hai loại hồ sơ **chuyển trường** và **cấp bản sao học bạ**. Luồng chạy với DX-OS và Workspace.
-- Cấu hình Y tế ở `junctura-health/pack/` có quy trình **chuyển tuyến** và **thanh toán**. Dùng cả hai cấu hình ngành để kiểm chứng cài, nâng phiên bản, gỡ và đổi cấu hình ngành bằng cấu hình. Workspace ghim bản Health mang cấu hình ngành trong `.junctura-health-version` và CI kiểm cấu hình ngành thật bằng `readPack` qua `scripts/check-health-pack.mjs`.
+- Cấu hình Y tế ở `junctura-health/pack/` có quy trình **chuyển tuyến** và **thanh toán**. Dùng cấu hình ngành này để kiểm chứng cài, nâng phiên bản, gỡ và đổi cấu hình ngành bằng cấu hình. Workspace ghim bản Health mang cấu hình ngành trong `.junctura-health-version` và CI kiểm cấu hình ngành thật bằng `readPack` qua `scripts/check-health-pack.mjs`.
 
 | Dữ liệu Workspace | Lưu ở DX-OS |
 | --- | --- |
@@ -68,8 +67,8 @@ Báo cáo Điều hành đếm từ aggregate workflow execution (`GET /v1/workf
 | Danh bạ | Tìm đơn vị và người theo tên từ danh bạ DX-OS | Directory |
 | Tài liệu đơn vị | Tải lên, quét mã độc và liệt kê theo nhãn | Object storage, nhãn và liên kết bản ghi |
 | Hồ sơ liên đơn vị | Mở theo biểu mẫu cấu hình ngành, quyết định kèm lý do, tệp, ghi chú và dòng thời gian. Chạy được luồng chuyển tuyến trong Workspace | Hoàn tất bước, quyền nhóm, lịch sử workflow và tệp |
-| Thư viện loại hồ sơ | Xem sơ đồ, biểu mẫu, nhóm và hạn của cả hai cấu hình ngành | Bộ đọc cấu hình ngành |
-| Quản lý cấu hình ngành | Cài, nâng phiên bản, gỡ. Đổi Giáo dục ↔ Y tế bằng cấu hình | Lệnh cài cấu hình ngành và hai cấu hình mẫu |
+| Thư viện loại hồ sơ | Xem sơ đồ, biểu mẫu, nhóm và hạn của cấu hình ngành | Bộ đọc cấu hình ngành |
+| Quản lý cấu hình ngành | Cài, nâng phiên bản, gỡ. Đổi cấu hình ngành bằng cấu hình | Lệnh cài cấu hình ngành và cấu hình mẫu Y tế |
 | Điều hành và CSV | Số theo trạng thái, loại, đơn vị và ngày khớp dữ liệu. CSV mở được bằng bảng tính | API tổng hợp, hộp việc và hạn xử lý |
 | Đối soát audit | Tìm được lượt mở hồ sơ theo đơn vị, hành động và đối tượng. Xem kết quả xác minh và tải NDJSON kèm đầu chuỗi băm | Quyền đọc, xác minh và xuất audit |
 | API cho Tầng 3 | Test hợp đồng và tài liệu `docs/API.md` xanh | Hồ sơ liên đơn vị và hoàn tất bước kèm ghi bản ghi |
@@ -97,6 +96,6 @@ Xác thực bằng token người dùng rồi gọi DX-OS thay mặt người đ
 - Kiểm tra cài trên máy sạch theo README. Mục tiêu là người mới cài được mỗi mức demo trong ba lệnh và dưới 15 phút. Quét bảo mật trước triển khai và xử lý lỗi mức cao. Hoàn thiện README, CONTRIBUTING, SECURITY và mẫu issue. Môi trường demo Workspace với cấu hình Y tế dùng `workspace.junctura.studio`, dữ liệu mẫu chuẩn hóa và tài khoản demo chỉ xem.
 - Mục tiêu phát hành là Workspace `0.1.0` và `@junctura/ui` `0.1.0`. tệp nguồn phát hành, SHA-256, SBOM và release notes đi qua workflow phát hành dùng chung của DX-OS. Cập nhật phiên bản đã kiểm chung trong `junctura-health/suite.json` cho Junctura Suite 2026.12.
 
-Diễn tập cả ba mức demo, chuẩn bị video dự phòng và chạy kiểm thử tích hợp của Junctura Health với đúng các phiên bản ghi trong `suite.json`.
+Diễn tập cả ba mức demo và chạy kiểm thử tích hợp của Junctura Health với đúng các phiên bản ghi trong `suite.json`.
 
 Mỗi việc có issue mô tả phạm vi, phụ thuộc và điều kiện hoàn thành. Push lên nhánh riêng, mở PR vào `main`, cập nhật CHANGELOG `Unreleased` và thêm SPDX cho tệp mới.
