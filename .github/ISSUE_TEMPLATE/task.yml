@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Junctura Contributors
 # SPDX-License-Identifier: Apache-2.0
 name: Việc
-description: Công việc mới của Tầng 2, có phạm vi, phụ thuộc và điều kiện nghiệm thu (theo docs/PLAN.md).
+description: Công việc mới của Tầng 2, có phạm vi, phụ thuộc và điều kiện nghiệm thu.
 body:
   - type: markdown
     attributes:
