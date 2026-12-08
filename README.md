@@ -7,7 +7,7 @@
 
 # Junctura Workspace
 
-**Junctura Workspace là Tầng 2 của Junctura, chạy trên nền Junctura DX-OS. Đây là không gian làm việc chung, trung lập ngành, nơi nhiều đơn vị cùng xử lý hồ sơ, công việc và thông tin.**
+**Không gian làm việc dùng chung, trung lập ngành, giúp nhiều đơn vị cùng xử lý hồ sơ, công việc và thông tin. Workspace chạy trên Junctura DX-OS, hỗ trợ phân vai, chuyển hồ sơ và đối soát.**
 
 [![Checks](https://github.com/vku2-open-source-2026/junctura-workspace/actions/workflows/ci.yml/badge.svg)](https://github.com/vku2-open-source-2026/junctura-workspace/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/vku2-open-source-2026/junctura-workspace?color=176B80)](https://github.com/vku2-open-source-2026/junctura-workspace/releases)
@@ -43,6 +43,8 @@ Workspace tổ chức các tính năng theo bốn chiều **H–P–D–I**.
 - Với hồ sơ liên đơn vị, người dùng mở hồ sơ, giao việc và ra quyết định theo quy trình BPMN. Khi từ chối, người xử lý ghi rõ lý do. Hồ sơ có biểu mẫu theo từng bước, ghi chú và tệp đính kèm.
 - Người đăng có thể ghim bài và chọn đối tượng nhận tin (toàn bộ, một đơn vị hoặc một nhóm). Workspace có danh bạ liên thông và kho tài liệu đơn vị hỗ trợ chia sẻ chỉ đọc.
 - Người dùng tìm hồ sơ, bảng tin và tài liệu ở cùng một chỗ. Workspace luôn kiểm tra quyền của người tìm.
+- Workspace tự quản lý vai trò và quyền thao tác (đăng thông báo, cấp vai trò). Tầng 1 chỉ giữ tài khoản, đơn vị và nhóm. Xem [Vai trò và quyền](docs/ROLES.md).
+- Khi bật cấu hình `provenance`, tài liệu, ghi chú và tệp đính kèm có nút **Xem nguồn gốc** để mở màn nguồn gốc của Console.
 - Giao diện tiếng Việt hỗ trợ bàn phím và có liên kết bỏ qua điều hướng. Người dùng có thể chọn chế độ sáng/tối và cỡ chữ. Khi gặp lỗi, giao diện báo lỗi dễ hiểu và có nút thử lại.
 
 **Trung lập ngành, cắm-rút**
@@ -69,41 +71,24 @@ Các ảnh chụp từ bản demo dùng dữ liệu giả lập.
 
 ## Kiến trúc
 
-```mermaid
-flowchart TB
-  Staff["Nhân viên các đơn vị"] --> W
-  T3["Tầng 3: ứng dụng ngành<br/>(repo riêng)"] -->|"API Workspace"| W
-  Pack["Cấu hình ngành"] --> W
-  W["Tầng 2: Junctura Workspace<br/>giao diện và API"] -->|"@junctura/server-client"| T1["Tầng 1: Junctura DX-OS<br/>định danh, dữ liệu, tệp, quy trình, kiểm toán"]
-```
+<p align="center">
+  <a href="docs/images/architecture.svg"><img src="docs/images/architecture.svg" alt="Kiến trúc Tầng 2 Junctura Workspace: nhân viên đơn vị, ứng dụng Tầng 3 và cấu hình ngành đi qua Caddy vào giao diện và backend Workspace gồm bốn mô-đun H–P–D–I, rồi gọi Tầng 1 Junctura DX-OS qua cổng API" width="100%"></a>
+</p>
 
-- **Tầng 1 · Junctura DX-OS.** Nền tảng headless lưu toàn bộ trạng thái của Workspace.
-- **Tầng 2 · Junctura Workspace (repo này).** Workspace cung cấp giao diện trung lập ngành cho người dùng cuối và API cho Tầng 3.
-- **Tầng 3 · Nghiệp vụ ngành.** Các ứng dụng ngành nằm ở repo riêng. Chúng giao tiếp qua vé dùng một lần của Tầng 1 và không gọi trực tiếp lẫn nhau.
+- **Tầng 1 · Junctura DX-OS.** [junctura-dxos](https://github.com/vku2-open-source-2026/junctura-dxos) là nền tảng headless. Tầng này lưu toàn bộ trạng thái của Workspace và kiểm tra lại quyền ở mỗi lần gọi.
+- **Tầng 2 · Junctura Workspace (repo này).** Workspace cung cấp giao diện trung lập ngành cho nhân viên và API cho Tầng 3. Workspace không có cơ sở dữ liệu riêng và không ghi tệp lên đĩa.
+- **Tầng 3 · Nghiệp vụ ngành.** Cấu hình ngành và ứng dụng nằm ở repo riêng. Các ứng dụng trao đổi qua vé dùng một lần của Tầng 1, không gọi trực tiếp lẫn nhau.
+
+Chi tiết: [Kiến trúc](docs/ARCHITECTURE.md) · [Cổng và biến môi trường](docs/PORTAL.md) · [Mô hình ba tầng](https://github.com/vku2-open-source-2026/junctura-dxos/blob/main/docs/TIER_MODEL.md).
 
 | Luật | Cách thực hiện ở Tầng 2 |
 | --- | --- |
-| Tầng 2 → Tầng 1 | Backend gọi DX-OS qua `@junctura/server-client`. Khi đọc danh tính, hồ sơ và việc, backend dùng bearer token của người dùng. Khi ghi dữ liệu của ứng dụng, backend dùng định danh ứng dụng |
+| Tầng 2 → Tầng 1 | Backend gọi DX-OS qua `@junctura/server-client`. Khi đọc danh tính, hồ sơ và việc, backend dùng bearer của người dùng. Khi ghi dữ liệu của ứng dụng, backend dùng định danh ứng dụng |
 | Tầng 3 → Tầng 2 | Tầng 3 dùng API Workspace để làm việc với hồ sơ, việc, bảng tin, danh bạ và tài liệu đơn vị |
 | Không ghi cứng tên ngành | `check:neutral` chạy trong CI |
 | Không lưu trữ cục bộ | CI chạy `check:storage`. Tầng 1 lưu dữ liệu trong các collection `ws_*` |
 
 ### Bốn mô-đun H–P–D–I
-
-```mermaid
-flowchart LR
-  Browser["Trình duyệt<br/>(đăng nhập OIDC)"] --> Proxy["Cổng Caddy"] --> SPA["Giao diện Workspace"]
-  SPA --> API["Backend Workspace"]
-  Pack["Cấu hình ngành"] --> API
-  subgraph Modules["Bốn mô-đun"]
-    H["H: Làm việc"]
-    P["P: Hồ sơ"]
-    D["D: Điều hành"]
-    I["I: Trợ lý"]
-  end
-  API --> Modules
-  Modules --> Core["Tầng 1: DX-OS"]
-```
 
 | Mô-đun | Màn hình | Tuyến API | Dịch vụ Tầng 1 dùng |
 | --- | --- | --- | --- |
@@ -211,6 +196,7 @@ Xem thêm tài liệu về [API](docs/API.md), [Cấu hình](docs/CONFIGURATION.
 
 | | |
 | --- | --- |
+| [Kiến trúc](docs/ARCHITECTURE.md) | Vị trí Tầng 2, luồng yêu cầu, ranh giới tin cậy, dữ liệu `ws_*` ở Tầng 1, hạn chế |
 | [Cổng và biến môi trường](docs/PORTAL.md) | Cổng, backend, cấp tư cách thành viên, chế độ đăng nhập |
 | [API Workspace](docs/API.md) | Hợp đồng cho Tầng 3 và các route của cổng |
 | [Vai trò và quyền](docs/ROLES.md) | Ai được đăng thông báo, ai cấp vai trò, vì sao Tầng 1 không giữ vai trò nghiệp vụ |
@@ -228,7 +214,7 @@ server/         API /api (Node 24): xác minh, quyền, ghi vào Tầng 1, giớ
 examples/       Cấu hình ngành mẫu và ví dụ gọi API; chỉ dữ liệu tổng hợp
 schemas/        JSON Schema cho định dạng cấu hình ngành
 scripts/        Kiểm tra trung lập ngành, lưu trữ, hợp đồng, nghiệm thu, đóng gói phát hành
-docs/           Cổng, API, định dạng, nghiệm thu, kế hoạch, hình minh hoạ
+docs/           Kiến trúc, cổng, API, vai trò, định dạng, nghiệm thu, hình minh hoạ
 evidence/       Nhật ký nghiệm thu đã ẩn thông tin
 ```
 
