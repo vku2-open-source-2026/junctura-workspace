@@ -72,7 +72,7 @@ Các ảnh chụp từ bản demo dùng dữ liệu giả lập.
 ## Kiến trúc
 
 <p align="center">
-  <a href="docs/images/architecture.svg"><img src="docs/images/architecture.svg" alt="Kiến trúc Tầng 2 Junctura Workspace: nhân viên đơn vị, ứng dụng Tầng 3 và cấu hình ngành đi qua Caddy vào giao diện và backend Workspace gồm bốn mô-đun H–P–D–I, rồi gọi Tầng 1 Junctura DX-OS qua cổng API" width="100%"></a>
+  <a href="docs/images/architecture.png"><img src="docs/images/architecture.png" alt="Kiến trúc Tầng 2 Junctura Workspace: nhân viên đơn vị, ứng dụng Tầng 3 và cấu hình ngành đi qua Caddy vào giao diện và backend Workspace gồm bốn mô-đun H–P–D–I, rồi gọi Tầng 1 Junctura DX-OS qua cổng API" width="100%"></a>
 </p>
 
 - **Tầng 1 · Junctura DX-OS.** [junctura-dxos](https://github.com/vku2-open-source-2026/junctura-dxos) là nền tảng headless. Tầng này lưu toàn bộ trạng thái của Workspace và kiểm tra lại quyền ở mỗi lần gọi.
